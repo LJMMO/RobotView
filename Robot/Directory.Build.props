@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    解决方案位于 <repo>/Robot，统一将仓库根目录解析为 <repo>（即 E:\Robot），
+    避免输出落到 <repo>/Robot/bin。
+  -->
+  <PropertyGroup>
+    <RobotRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RobotRepoRoot>
+    <RobotSdkRoot>$(RobotRepoRoot)SDK\</RobotSdkRoot>
+  </PropertyGroup>
+</Project>

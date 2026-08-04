@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{C2E5A1F0-1111-4A2B-8C3D-000000000003}</ProjectGuid>
+    <Keyword>QtVS_v304</Keyword>
+    <RootNamespace>RobotModelViewer</RootNamespace>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">10.0</WindowsTargetPlatformVersion>
+    <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(LOCALAPPDATA)\QtMsBuild</QtMsBuild>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RobotDllExportDefine>ROBOTMODELVIEWER_EXPORTS</RobotDllExportDefine>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
+    <Import Project="$(QtMsBuild)\qt_defaults.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets;svg;concurrent</QtModules>
+    <QtBuildConfig>debug</QtBuildConfig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets;svg;concurrent</QtModules>
+    <QtBuildConfig>release</QtBuildConfig>
+  </PropertyGroup>
+  <Target Name="QtMsBuildNotFound" BeforeTargets="CustomBuild;ClCompile" Condition="!Exists('$(QtMsBuild)\qt.targets') or !Exists('$(QtMsBuild)\qt.props')">
+    <Message Importance="High" Text="QtMsBuild: could not locate qt.targets, qt.props; project may not build correctly." />
+  </Target>
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+    <Import Project="$(RobotSdkRoot)osg\RobotOsg.props" />
+    <Import Project="$(RobotSdkRoot)pcl\RobotPcl.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+    <Import Project="$(RobotSdkRoot)osg\RobotOsg.props" />
+    <Import Project="$(RobotSdkRoot)pcl\RobotPcl.props" />
+  </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
+      <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotFrontendBase\RobotFrontendBase.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotOCC\RobotOCC.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678902}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotPcl\RobotPcl.vcxproj">
+      <Project>{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotKinematics\RobotKinematics.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup Label="UserMacros">
+    <OsgRoot>$(RobotSdkRoot)osg\</OsgRoot>
+    <OsgIncludeDir>$(OsgRoot)include</OsgIncludeDir>
+    <OsgThirdPartyIncludeDir>$(OsgRoot)sdk</OsgThirdPartyIncludeDir>
+    <SpdlogRoot>$(RobotSdkRoot)spdlog\</SpdlogRoot>
+    <SpdlogIncludeDir>$(SpdlogRoot)include</SpdlogIncludeDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(ProjectDir)..\RobotKinematics\inc;$(OsgIncludeDir);$(OsgThirdPartyIncludeDir);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(ProjectDir)..\RobotKinematics\inc;$(OsgIncludeDir);$(OsgThirdPartyIncludeDir);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <QtMoc Include="inc\ui\RobotModelViewerModule.h" />
+    <QtMoc Include="inc\ui\RobotTrajectoryPlanningPanel.h" />
+    <QtMoc Include="inc\ui\RobotOsgViewerWidget.h" />
+    <QtMoc Include="inc\ui\RobotOsgGlCanvas.h" />
+    <QtMoc Include="inc\ui\RobotOsgModelPropertiesPanel.h" />
+    <QtMoc Include="inc\ui\properties\RobotPropertyPage.h" />
+    <QtMoc Include="inc\ui\properties\RobotEmptyPropertyPage.h" />
+    <QtMoc Include="inc\ui\properties\RobotSceneModelPropertyPage.h" />
+    <QtMoc Include="inc\ui\properties\RobotFloorGridPropertyPage.h" />
+    <QtMoc Include="inc\ui\properties\RobotLogicInstructionPropertyPage.h" />
+    <QtMoc Include="inc\ui\RobotOsgModelRenderDialog.h" />
+    <QtMoc Include="inc\ui\RobotOsgModelOperationDialog.h" />
+    <QtMoc Include="inc\ui\RobotOsgSketchEditorWidget.h" />
+    <QtMoc Include="inc\ui\RobotOsgSolidModelingDialog.h" />
+    <QtMoc Include="inc\ui\osg\RobotOsgSolidModelingController.h" />
+    <QtMoc Include="inc\ui\osg\RobotOsgModelEditController.h" />
+    <QtMoc Include="inc\ui\RobotOsgViewToolbar.h" />
+    <QtMoc Include="inc\ui\RobotOsgProgramToolbar.h" />
+    <QtMoc Include="inc\ui\RobotOsgSolidModelingToolbar.h" />
+    <ClInclude Include="inc\io\RobotPlyPointCloudLoader.h" />
+    <ClInclude Include="inc\io\RobotPlyPointCloudWriter.h" />
+    <ClInclude Include="inc\ui\RobotOsgExcavationDefaults.h" />
+    <ClInclude Include="inc\ui\RobotOsgMeshBuilder.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgBodyFrameCompassFactory.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgEeDragController.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgExcavationPreview.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgFillDirectionMode.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgModelEditTool.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgVisualHoleManager.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgModelSurfacePicker.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneUnits.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgModelInfo.h" />
+    <ClInclude Include="inc\ui\properties\RobotPropertyFormUtils.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgModelRenderManager.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgModelSelectionManager.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneModelData.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneModelFactory.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgTrackballManipulator.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgViewProjection.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgArticulatedArmBuilder.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgWorldAxesFactory.h" />
+    <ClInclude Include="inc\ui\osg\RobotOsgWorldFloorGridFactory.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\io\RobotPlyPointCloudLoader.cpp" />
+    <ClCompile Include="src\io\RobotPlyPointCloudWriter.cpp" />
+    <ClCompile Include="src\ui\RobotModelViewerModule.cpp" />
+    <ClCompile Include="src\ui\RobotTrajectoryPlanningPanel.cpp" />
+    <ClCompile Include="src\ui\RobotOsgViewerWidget.cpp" />
+    <ClCompile Include="src\ui\RobotOsgGlCanvas.cpp" />
+    <ClCompile Include="src\ui\RobotOsgViewToolbar.cpp" />
+    <ClCompile Include="src\ui\RobotOsgProgramToolbar.cpp" />
+    <ClCompile Include="src\ui\RobotOsgSolidModelingToolbar.cpp" />
+    <ClCompile Include="src\ui\RobotOsgModelRenderDialog.cpp" />
+    <ClCompile Include="src\ui\RobotOsgModelOperationDialog.cpp" />
+    <ClCompile Include="src\ui\RobotOsgSketchEditorWidget.cpp" />
+    <ClCompile Include="src\ui\RobotOsgSolidModelingDialog.cpp" />
+    <ClCompile Include="src\ui\RobotOsgExcavationDefaults.cpp" />
+    <ClCompile Include="src\ui\RobotOsgModelPropertiesPanel.cpp" />
+    <ClCompile Include="src\ui\properties\RobotPropertyPage.cpp" />
+    <ClCompile Include="src\ui\properties\RobotPropertyFormUtils.cpp" />
+    <ClCompile Include="src\ui\properties\RobotEmptyPropertyPage.cpp" />
+    <ClCompile Include="src\ui\properties\RobotSceneModelPropertyPage.cpp" />
+    <ClCompile Include="src\ui\properties\RobotFloorGridPropertyPage.cpp" />
+    <ClCompile Include="src\ui\properties\RobotLogicInstructionPropertyPage.cpp" />
+    <ClCompile Include="src\ui\RobotOsgMeshBuilder.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgExcavationPreview.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgVisualHoleManager.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgModelSurfacePicker.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgSolidModelingController.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgModelEditController.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgModelRenderManager.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgBodyFrameCompassFactory.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgEeDragController.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgModelInfo.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgModelSelectionManager.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgSceneModelData.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgSceneModelFactory.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgTrackballManipulator.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgViewProjection.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgArticulatedArmBuilder.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgWorldAxesFactory.cpp" />
+    <ClCompile Include="src\ui\osg\RobotOsgWorldFloorGridFactory.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
+    <Import Project="$(QtMsBuild)\qt.targets" />
+  </ImportGroup>
+  <ImportGroup Label="ExtensionTargets" />
+</Project>

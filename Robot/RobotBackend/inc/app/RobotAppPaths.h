@@ -1,0 +1,19 @@
+#ifndef _ROBOTVIEW_APP_PATHS_H_
+#define _ROBOTVIEW_APP_PATHS_H_
+#include "RobotExport.h"
+
+#include <QString>
+
+namespace RobotAppPaths
+{
+QString ROBOTBACKEND_API textureLibraryDir();
+QString ROBOTBACKEND_API yoloResourceDir();
+QString ROBOTBACKEND_API yoloOnnxBrowseDirectory();
+QString ROBOTBACKEND_API findDefaultYoloOnnxFile();
+QString ROBOTBACKEND_API yoloSegModelPath();
+QString ROBOTBACKEND_API yoloDatasetYamlPath();
+QString ROBOTBACKEND_API robotsResourceDir();
+QString ROBOTBACKEND_API defaultDemoSixAxisUrdfPath();
+}
+
+#endif // _ROBOTVIEW_APP_PATHS_H_

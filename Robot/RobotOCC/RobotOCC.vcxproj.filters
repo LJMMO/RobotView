@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx</Extensions>
+    </Filter>
+    <Filter Include="Header Files\core">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-EF123456789B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>{D4E5F6A7-B8C9-0123-DEF0-23456789012E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\mesh">
+      <UniqueIdentifier>{E5F6A7B8-C9D0-1234-EF01-34567890123F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\part">
+      <UniqueIdentifier>{B1C2D3E4-F5A6-7890-BCDE-F12345678901}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\sketch">
+      <UniqueIdentifier>{C2D3E4F5-A6B7-8901-CDEF-123456789012}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\solid">
+      <UniqueIdentifier>{F6A7B8C9-D0E1-2345-F012-456789012340}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>{B2C3D4E5-F6A7-8901-BCDE-F1234567890C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>{C3D4E5F6-A7B8-9012-CDEF-12345678901D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\part">
+      <UniqueIdentifier>{D3E4F5A6-B7C8-9012-DEF0-234567890123}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\sketch">
+      <UniqueIdentifier>{E4F5A6B7-C8D9-0123-EF01-345678901234}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\solid">
+      <UniqueIdentifier>{A7B8C9D0-E1F2-3456-0123-567890123451}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\workspace">
+      <UniqueIdentifier>{B8C9D0E1-F2A3-4567-1234-678901234562}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\workspace">
+      <UniqueIdentifier>{C9D0E1F2-A3B4-5678-2345-789012345673}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\core\RobotOcctContext.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotOcctModelExporter.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotOcctShapeSerializer.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotOcctModelImporter.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\mesh\RobotOcctMeshData.h">
+      <Filter>Header Files\mesh</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctEdgePicker.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFeature.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFeatures.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctModelingTypes.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctPartDocument.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctPartDocumentStore.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctVertexPicker.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\sketch\RobotOcctSketch2d.h">
+      <Filter>Header Files\sketch</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\sketch\RobotOcctSketchPlane.h">
+      <Filter>Header Files\sketch</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\solid\RobotOcctBoxCut.h">
+      <Filter>Header Files\solid</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\solid\RobotOcctCircularCut.h">
+      <Filter>Header Files\solid</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\solid\RobotOcctCircularFill.h">
+      <Filter>Header Files\solid</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\solid\RobotOcctEditableSolid.h">
+      <Filter>Header Files\solid</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\solid\RobotOcctSolidStore.h">
+      <Filter>Header Files\solid</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\workspace\RobotOcctWorkspace.h">
+      <Filter>Header Files\workspace</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\core\RobotOcctContext.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotOcctModelExporter.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotOcctShapeSerializer.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotOcctModelImporter.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctEdgePicker.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFeature.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFeatures.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctModelingTypes.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctPartDocument.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctPartDocumentStore.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctVertexPicker.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\sketch\RobotOcctSketch2d.cpp">
+      <Filter>Source Files\sketch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\sketch\RobotOcctSketchPlane.cpp">
+      <Filter>Source Files\sketch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\solid\RobotOcctBoxCut.cpp">
+      <Filter>Source Files\solid</Filter>
+    </ClCompile>
+    <ClCompile Include="src\solid\RobotOcctCircularCut.cpp">
+      <Filter>Source Files\solid</Filter>
+    </ClCompile>
+    <ClCompile Include="src\solid\RobotOcctCircularFill.cpp">
+      <Filter>Source Files\solid</Filter>
+    </ClCompile>
+    <ClCompile Include="src\solid\RobotOcctEditableSolid.cpp">
+      <Filter>Source Files\solid</Filter>
+    </ClCompile>
+    <ClCompile Include="src\solid\RobotOcctSolidStore.cpp">
+      <Filter>Source Files\solid</Filter>
+    </ClCompile>
+    <ClCompile Include="src\workspace\RobotOcctWorkspace.cpp">
+      <Filter>Source Files\workspace</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

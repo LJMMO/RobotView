@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>{C1D2E3F4-A5B6-7890-CDEF-012345678901}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\vision">
+      <UniqueIdentifier>{D2E3F4A5-B6C7-8901-DEF0-123456789012}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\calibration">
+      <UniqueIdentifier>{E3F4A5B6-C7D8-9012-EF01-234567890123}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\handeye">
+      <UniqueIdentifier>{F1E2D3C4-B5A6-9780-1234-567890ABCDEF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>{E5F6A7B8-C9D0-1234-EF01-345678901234}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\robot">
+      <UniqueIdentifier>{D4E5F6A7-B8C9-0123-DEF0-234567890123}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\core">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-EF123456789A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\vision">
+      <UniqueIdentifier>{B2C3D4E5-F6A7-8901-BCDE-F1234567890B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\calibration">
+      <UniqueIdentifier>{C3D4E5F6-A7B8-9012-CDEF-12345678901C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\handeye">
+      <UniqueIdentifier>{D4E5F6A7-B8C9-0123-DEF0-23456789012D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>{E5F6A7B8-C9D0-1234-EF01-34567890123E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\robot">
+      <UniqueIdentifier>{F6A7B8C9-D0E1-2345-F012-45678901234F}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\vision\RobotCameraModel.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\vision\RobotYoloSegEngine.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\vision\RobotYoloSegTypes.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\vision\RobotDepthPointCloudBuilder.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\vision\RobotDepthImageInfo.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\vision\RobotColorImageLoader.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\calibration\RobotCalibrationSample.h">
+      <Filter>Header Files\calibration</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\calibration\RobotHandEyeEngine.h">
+      <Filter>Header Files\calibration</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\calibration\RobotCalibrationSession.h">
+      <Filter>Header Files\calibration</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotHandEyeTypes.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotMath.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotPose3D.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotChessboardDetector.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotCameraCalibrator3D.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\handeye\RobotHandEyeCoordAlign.h">
+      <Filter>Header Files\handeye</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotCalibrationDataLoader.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotCalibrationResultStore.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotCalibrationSampleStore.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotCalibrationSettingsStore.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotYoloSettingsStore.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotProjectSerializer.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\robot\RobotPoseProvider.h">
+      <Filter>Header Files\robot</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\robot\RobotFilePoseProvider.h">
+      <Filter>Header Files\robot</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\robot\RobotSimulatedPoseProvider.h">
+      <Filter>Header Files\robot</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\vision\RobotCameraModel.cpp">
+      <Filter>Source Files\vision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vision\RobotYoloSegEngine.cpp">
+      <Filter>Source Files\vision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vision\RobotDepthPointCloudBuilder.cpp">
+      <Filter>Source Files\vision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vision\RobotColorImageLoader.cpp">
+      <Filter>Source Files\vision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\calibration\RobotHandEyeEngine.cpp">
+      <Filter>Source Files\calibration</Filter>
+    </ClCompile>
+    <ClCompile Include="src\calibration\RobotCalibrationSession.cpp">
+      <Filter>Source Files\calibration</Filter>
+    </ClCompile>
+    <ClCompile Include="src\handeye\RobotChessboardDetector.cpp">
+      <Filter>Source Files\handeye</Filter>
+    </ClCompile>
+    <ClCompile Include="src\handeye\RobotCameraCalibrator3D.cpp">
+      <Filter>Source Files\handeye</Filter>
+    </ClCompile>
+    <ClCompile Include="src\handeye\RobotHandEyeCoordAlign.cpp">
+      <Filter>Source Files\handeye</Filter>
+    </ClCompile>
+    <ClCompile Include="src\handeye\RobotMath.cpp">
+      <Filter>Source Files\handeye</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotCalibrationSettingsStore.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotYoloSettingsStore.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotCalibrationResultStore.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotCalibrationSampleStore.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotCalibrationDataLoader.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotProjectSerializer.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robot\RobotFilePoseProvider.cpp">
+      <Filter>Source Files\robot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\robot\RobotSimulatedPoseProvider.cpp">
+      <Filter>Source Files\robot</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

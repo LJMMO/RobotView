@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    PCL 1.12.1 for Robot projects (unified-bin-libs rule).
+
+    Headers under SDK:
+      SDK/pcl/PCL-1.12.1/include
+      SDK/pcl/PCL-1.12.1/3rdParty/...
+
+    Link + runtime ONLY from project bin:
+      Debug   -> E:\Robot\bin\x64d\
+      Release -> E:\Robot\bin\x64\
+
+    Eigen：强制使用 PCL 自带 Eigen，并与预编译 PCL 对齐 AVX2，
+    避免 VoxelGrid/SOR 等含 Eigen 成员的类在 aligned_free 处崩溃。
+  -->
+  <PropertyGroup Label="UserMacros">
+    <PclSdkRoot>$(MSBuildThisFileDirectory)</PclSdkRoot>
+    <PclRoot>$(PclSdkRoot)PCL-1.12.1\</PclRoot>
+    <PclIncludeDir>$(PclRoot)include\pcl-1.12\</PclIncludeDir>
+    <PclBoostInclude>$(PclRoot)3rdParty\Boost\include\boost-1_78\</PclBoostInclude>
+    <PclEigenInclude>$(PclRoot)3rdParty\Eigen\eigen3\</PclEigenInclude>
+    <PclFlannInclude>$(PclRoot)3rdParty\FLANN\include\</PclFlannInclude>
+    <PclBinDir Condition="'$(RobotRuntimeDir)'!=''">$(RobotRuntimeDir)</PclBinDir>
+    <PclBinDir Condition="'$(PclBinDir)'=='' and '$(Configuration)'=='Debug'">$(PclSdkRoot)..\..\bin\x64d\</PclBinDir>
+    <PclBinDir Condition="'$(PclBinDir)'=='' and '$(Configuration)'=='Release'">$(PclSdkRoot)..\..\bin\x64\</PclBinDir>
+    <PclAvailable>false</PclAvailable>
+    <PclAvailable Condition="Exists('$(PclIncludeDir)\pcl\point_cloud.h')">true</PclAvailable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <PclLibs>pcl_commond.lib;pcl_filtersd.lib;pcl_featuresd.lib;pcl_kdtreed.lib;pcl_searchd.lib;pcl_octreed.lib;flann_cpp-gd.lib</PclLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <PclLibs>pcl_common.lib;pcl_filters.lib;pcl_features.lib;pcl_kdtree.lib;pcl_search.lib;pcl_octree.lib;flann_cpp.lib</PclLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PclAvailable)'=='true'">
+    <PclCompileDefs>ROBOT_HAS_PCL;NOMINMAX;_USE_MATH_DEFINES;EIGEN_MPL2_ONLY</PclCompileDefs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PclAvailable)'!='true'">
+    <PclCompileDefs>NOMINMAX;_USE_MATH_DEFINES</PclCompileDefs>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(PclAvailable)'=='true'">
+    <ClCompile>
+      <!-- PCL Eigen 必须排在 SDK/eigen 等其它 Eigen 之前 -->
+      <AdditionalIncludeDirectories>$(PclEigenInclude);$(PclIncludeDir);$(PclBoostInclude);$(PclFlannInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(PclCompileDefs);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- 与官方 Windows PCL 预编译包一致，统一 Eigen 对齐分配策略 -->
+      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(PclBinDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(PclLibs);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- 同步 VS IncludePath，避免 IntelliSense / 部分工具链仍命中 SDK/eigen -->
+  <PropertyGroup Condition="'$(PclAvailable)'=='true'">
+    <IncludePath>$(PclEigenInclude);$(PclIncludeDir);$(PclBoostInclude);$(PclFlannInclude);$(IncludePath)</IncludePath>
+    <!-- 若工程仍定义 EigenRoot，指向 PCL Eigen，避免混用两套头文件 -->
+    <EigenRoot>$(PclEigenInclude)</EigenRoot>
+  </PropertyGroup>
+</Project>

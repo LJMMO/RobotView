@@ -1,0 +1,31 @@
+---
+description: Agent 编译/排查日志统一输出到 bin/resource/cursorlog
+alwaysApply: true
+---
+
+# Cursor / Agent 构建日志目录
+
+## 唯一合法路径
+
+Agent 在本仓库执行 MSBuild、测试脚本等产生的**临时日志文件**（如 `fix-*.log`、`phase*.log`、`build-*.log`）必须写到：
+
+`E:\Robot\bin\resource\cursorlog\`
+
+## 禁止
+
+- 禁止写到仓库根目录 `E:\Robot\*.log`
+- 禁止写到 `E:\Robot\Robot\` 源码树下
+- 禁止写到用户桌面或其它随意路径
+
+## 使用约定
+
+1. 写入前确保目录存在：`E:\Robot\bin\resource\cursorlog`
+2. 重定向示例（PowerShell）：
+
+```powershell
+$logDir = 'E:\Robot\bin\resource\cursorlog'
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+& $msbuild ... > "$logDir\build-RobotView.log" 2>&1
+```
+
+3. 应用运行日志（`RobotAppLogger`）仍使用程序自身 logs 目录，不受本规则约束。

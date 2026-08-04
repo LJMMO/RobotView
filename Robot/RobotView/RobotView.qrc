@@ -1,0 +1,23 @@
+<RCC>
+    <qresource prefix="RobotView">
+        <file>resources/nav_calibration.svg</file>
+        <file>resources/nav_view3d.svg</file>
+        <file>resources/osg_view_front.svg</file>
+        <file>resources/osg_view_back.svg</file>
+        <file>resources/osg_view_left.svg</file>
+        <file>resources/osg_view_right.svg</file>
+        <file>resources/osg_view_top.svg</file>
+        <file>resources/osg_view_bottom.svg</file>
+        <file>resources/osg_view_iso1.svg</file>
+        <file>resources/osg_view_iso2.svg</file>
+        <file>resources/osg_zoom_in.svg</file>
+        <file>resources/osg_zoom_out.svg</file>
+        <file>resources/osg_frame_all.svg</file>
+        <file>resources/osg_render.svg</file>
+        <file>resources/osg_model_operation.svg</file>
+        <file>resources/osg_solid_modeling.svg</file>
+        <file>resources/osg_program_play.svg</file>
+        <file>resources/osg_program_pause.svg</file>
+        <file>resources/osg_program_stop.svg</file>
+    </qresource>
+</RCC>

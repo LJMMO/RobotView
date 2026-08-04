@@ -1,0 +1,27 @@
+---
+description: 项目所有动态库的链接与运行只能使用 E:\Robot\bin，其它路径一律禁止
+alwaysApply: true
+---
+
+# 统一动态库目录（bin）
+
+## 唯一合法目录
+
+项目中**所有**动态库的链接（`.lib`）与运行（`.dll`）**只能**在：
+
+- Debug → `E:\Robot\bin\x64d\`
+- Release → `E:\Robot\bin\x64\`
+
+除上述两个目录外，**任何其它位置都不允许**作为动态库链接目录或运行时查找目录（含 `SDK/**`、机器绝对路径、源码子目录、第三方安装目录等）。
+
+## 工程配置要求
+
+- `.vcxproj` / `.props` 的 `AdditionalLibraryDirectories` 只能指向 `E:\Robot\bin\x64d\` 或 `E:\Robot\bin\x64\`（或等价的 `$(RobotRuntimeDir)` / `$(RobotOutDir)`，其值必须解析到上述目录）。
+- **禁止** 出现指向 `SDK/*/lib`、`SDK/*/bin`、`SDK/robwork/**`、OCCT/OSG 安装目录等其它库路径的链接配置。
+- 本仓库自建 DLL（`RobotBackend`、`RobotRobWork` 等）与第三方 DLL/导入库，输出与放置位置同上。
+
+## 新增第三方库
+
+1. 将所需 `.dll` 与对应导入库 `.lib` **直接放入**对应配置的 `E:\Robot\bin\x64d\` 或 `E:\Robot\bin\x64\`。
+2. 工程只从该 `bin` 目录链接；头文件可仍放在 `SDK/<name>/include`（仅 include，不参与库链接路径）。
+3. 不得为第三方库再增加第二套链接路径或“旁路”目录。

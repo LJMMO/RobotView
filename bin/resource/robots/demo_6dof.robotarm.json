@@ -1,0 +1,12 @@
+{
+  "_comment": "Legacy DH JSON (兼容). 推荐使用 URDF 标准文件 demo_6dof.urdf",
+  "name": "Demo 6DOF Arm",
+  "joints": [
+    { "name": "J1", "type": "revolute", "d": 0.15, "a": 0.0, "alpha": 1.5707963267948966, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.10 },
+    { "name": "J2", "type": "revolute", "d": 0.0, "a": 0.30, "alpha": 0.0, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.30 },
+    { "name": "J3", "type": "revolute", "d": 0.0, "a": 0.25, "alpha": 0.0, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.25 },
+    { "name": "J4", "type": "revolute", "d": 0.22, "a": 0.0, "alpha": 1.5707963267948966, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.08 },
+    { "name": "J5", "type": "revolute", "d": 0.0, "a": 0.0, "alpha": -1.5707963267948966, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.06 },
+    { "name": "J6", "type": "revolute", "d": 0.08, "a": 0.0, "alpha": 0.0, "min": -3.14159, "max": 3.14159, "lengthVisual": 0.05 }
+  ]
+}

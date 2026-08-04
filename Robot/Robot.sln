@@ -1,0 +1,84 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.35731.53
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotCameraCalibration", "RobotCameraCalibration\RobotCameraCalibration.vcxproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotOCC", "RobotOCC\RobotOCC.vcxproj", "{B2C3D4E5-F6A7-8901-BCDE-F12345678902}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotPcl", "RobotPcl\RobotPcl.vcxproj", "{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotView", "RobotView\RobotView.vcxproj", "{3E9B9935-28FE-409D-A54B-AD586DDADCA5}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotBackend", "RobotBackend\RobotBackend.vcxproj", "{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotFrontendBase", "RobotFrontendBase\RobotFrontendBase.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000001}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotModelViewer", "RobotModelViewer\RobotModelViewer.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000003}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotHandEyeCalibration", "RobotHandEyeCalibration\RobotHandEyeCalibration.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000002}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotKinematics", "RobotKinematics\RobotKinematics.vcxproj", "{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotDeviceLibrary", "RobotDeviceLibrary\RobotDeviceLibrary.vcxproj", "{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotRobWork", "RobotRobWork\RobotRobWork.vcxproj", "{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}.Release|x64.ActiveCfg = Release|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}.Release|x64.Build.0 = Release|x64
+		{B2C3D4E5-F6A7-8901-BCDE-F12345678902}.Debug|x64.ActiveCfg = Debug|x64
+		{B2C3D4E5-F6A7-8901-BCDE-F12345678902}.Debug|x64.Build.0 = Debug|x64
+		{B2C3D4E5-F6A7-8901-BCDE-F12345678902}.Release|x64.ActiveCfg = Release|x64
+		{B2C3D4E5-F6A7-8901-BCDE-F12345678902}.Release|x64.Build.0 = Release|x64
+		{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}.Debug|x64.ActiveCfg = Debug|x64
+		{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}.Debug|x64.Build.0 = Debug|x64
+		{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}.Release|x64.ActiveCfg = Release|x64
+		{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}.Release|x64.Build.0 = Release|x64
+		{3E9B9935-28FE-409D-A54B-AD586DDADCA5}.Debug|x64.ActiveCfg = Debug|x64
+		{3E9B9935-28FE-409D-A54B-AD586DDADCA5}.Debug|x64.Build.0 = Debug|x64
+		{3E9B9935-28FE-409D-A54B-AD586DDADCA5}.Release|x64.ActiveCfg = Release|x64
+		{3E9B9935-28FE-409D-A54B-AD586DDADCA5}.Release|x64.Build.0 = Release|x64
+		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Debug|x64.ActiveCfg = Debug|x64
+		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Debug|x64.Build.0 = Debug|x64
+		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Release|x64.ActiveCfg = Release|x64
+		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Release|x64.Build.0 = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Debug|x64.ActiveCfg = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Debug|x64.Build.0 = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Release|x64.ActiveCfg = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Release|x64.Build.0 = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000003}.Debug|x64.ActiveCfg = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000003}.Debug|x64.Build.0 = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000003}.Release|x64.ActiveCfg = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000003}.Release|x64.Build.0 = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Debug|x64.ActiveCfg = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Debug|x64.Build.0 = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Release|x64.ActiveCfg = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Release|x64.Build.0 = Release|x64
+		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Debug|x64.ActiveCfg = Debug|x64
+		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Debug|x64.Build.0 = Debug|x64
+		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Release|x64.ActiveCfg = Release|x64
+		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Release|x64.Build.0 = Release|x64
+		{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}.Debug|x64.ActiveCfg = Debug|x64
+		{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}.Debug|x64.Build.0 = Debug|x64
+		{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}.Release|x64.ActiveCfg = Release|x64
+		{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}.Release|x64.Build.0 = Release|x64
+		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Debug|x64.ActiveCfg = Debug|x64
+		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Debug|x64.Build.0 = Debug|x64
+		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Release|x64.ActiveCfg = Release|x64
+		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {704310F3-6628-448A-9EED-8698621084EF}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,24 @@
+---
+description: Prefer OpenSceneGraph built-in modules before custom 3D interaction code
+globs:
+  - Robot/RobotView/**/*
+  - Robot/RobotView/inc/ui/osg/**/*
+  - Robot/RobotView/src/ui/osg/**/*
+---
+
+# OSG-first for 3D features
+
+Before implementing 3D interaction, rendering, picking, or manipulation in RobotView:
+
+1. Check SDK headers under `SDK/osg/include/` — especially:
+   - `osgManipulator/` — draggers (Translate1D/2D, TranslateAxis, PlaneProjector, LineProjector)
+   - `osgGA/` — camera manipulators
+   - `osgUtil/` — intersections, optimizers
+   - `osgViewer/` — viewer, picking helpers
+2. Link required libs from `SDK/osg/lib/lib(d)/` (e.g. `osgManipulator.lib`).
+3. Wrap OSG APIs in thin Qt bridges instead of reimplementing projectors or drag math.
+4. World axes: OSG has no dedicated node — use `osg::Cylinder`/`osg::Cone` via `RobotOsgWorldAxesFactory`, or wireframe style from `osgManipulator::TranslateAxisDragger::setupDefaultGeometry()`. Optional labels via `osgText`.
+5. Only write custom code when OSG has no suitable API; document why in a short comment.
+6. Model rendering: apply `osg::Material` / `osg::Texture2D` to all mesh drawables under model root (`RobotOsgModelRenderManager`).
+
+Current RobotView OSG libs: `osg`, `osgDB`, `osgGA`, `osgUtil`, `osgViewer`, `osgText`, `osgManipulator`.

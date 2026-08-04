@@ -1,0 +1,248 @@
+#include "kinematics/RobotDhKinematics.h"
+
+#include <cmath>
+
+namespace
+{
+    RobotTransform3d rotationZ(double angle)
+    {
+        const double c = std::cos(angle);
+        const double s = std::sin(angle);
+        return RobotTransform3d::fromRt(
+            {c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0},
+            {0.0, 0.0, 0.0});
+    }
+
+    RobotTransform3d rotationX(double angle)
+    {
+        const double c = std::cos(angle);
+        const double s = std::sin(angle);
+        return RobotTransform3d::fromRt(
+            {1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c},
+            {0.0, 0.0, 0.0});
+    }
+
+    RobotTransform3d translation(double x, double y, double z)
+    {
+        return RobotTransform3d::fromRt(
+            {1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0},
+            {x, y, z});
+    }
+
+    std::array<double, 3> rotationColumn(const std::array<double, 9>& rotation, int columnIndex)
+    {
+        return {
+            rotation[static_cast<size_t>(columnIndex * 3)],
+            rotation[static_cast<size_t>(columnIndex * 3 + 1)],
+            rotation[static_cast<size_t>(columnIndex * 3 + 2)]};
+    }
+
+    std::array<double, 6> poseError6(
+        const RobotTransform3d& current,
+        const RobotTransform3d& target)
+    {
+        const auto currentTranslation = current.translation();
+        const auto targetTranslation = target.translation();
+        const auto currentRotation = current.rotation();
+        const auto targetRotation = target.rotation();
+        const auto relative = MathUtils::rotationMultiply(
+            MathUtils::rotationTranspose(currentRotation),
+            targetRotation);
+
+        std::array<double, 3> axisAngle{};
+        MathUtils::rodriguesToAxisAngle(relative, axisAngle);
+        return {
+            targetTranslation[0] - currentTranslation[0],
+            targetTranslation[1] - currentTranslation[1],
+            targetTranslation[2] - currentTranslation[2],
+            axisAngle[0],
+            axisAngle[1],
+            axisAngle[2]};
+    }
+
+    void clampJointValues(
+        const std::vector<RobotDhJoint>& joints,
+        std::vector<double>& values)
+    {
+        for (size_t index = 0; index < joints.size() && index < values.size(); ++index)
+        {
+            values[index] = std::max(joints[index].minLimit, std::min(joints[index].maxLimit, values[index]));
+        }
+    }
+}
+
+RobotTransform3d RobotDhKinematics::dhTransform(
+    const RobotDhJoint& joint,
+    double jointValue)
+{
+    const double theta = joint.type == RobotJointType::Revolute
+        ? jointValue + joint.thetaOffset
+        : joint.thetaOffset;
+    const double d = joint.type == RobotJointType::Prismatic
+        ? joint.d + jointValue
+        : joint.d;
+
+    const RobotTransform3d t =
+        rotationZ(theta) *
+        translation(0.0, 0.0, d) *
+        translation(joint.a, 0.0, 0.0) *
+        rotationX(joint.alpha);
+    return t;
+}
+
+RobotKinematicsResult RobotDhKinematics::forwardKinematics(
+    const std::vector<RobotDhJoint>& joints,
+    const std::vector<double>& jointValues)
+{
+    RobotKinematicsResult result;
+    if (joints.empty())
+    {
+        result.message = QStringLiteral("关节列表为空");
+        return result;
+    }
+    if (jointValues.size() != joints.size())
+    {
+        result.message = QStringLiteral("关节角数量与关节数不一致");
+        return result;
+    }
+
+    RobotTransform3d cumulative = RobotTransform3d::identity();
+    result.linkTransforms.reserve(joints.size());
+    for (size_t index = 0; index < joints.size(); ++index)
+    {
+        cumulative = cumulative * dhTransform(joints[index], jointValues[index]);
+        result.linkTransforms.push_back(cumulative);
+    }
+
+    result.endEffector = cumulative;
+    result.success = true;
+    return result;
+}
+
+bool RobotDhKinematics::inverseKinematics(
+    const std::vector<RobotDhJoint>& joints,
+    const std::vector<double>& seedJointValues,
+    const RobotTransform3d& targetPose,
+    std::vector<double>& outJointValues,
+    QString* errorMessage,
+    int maxIterations,
+    double positionToleranceMeters,
+    double orientationToleranceRad)
+{
+    if (joints.empty())
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("关节列表为空");
+        }
+        return false;
+    }
+
+    outJointValues = seedJointValues;
+    if (outJointValues.size() != joints.size())
+    {
+        outJointValues.assign(joints.size(), 0.0);
+    }
+    clampJointValues(joints, outJointValues);
+
+    constexpr double damping = 0.08;
+    constexpr double delta = 1e-4;
+
+    for (int iteration = 0; iteration < maxIterations; ++iteration)
+    {
+        const RobotKinematicsResult currentFk = forwardKinematics(joints, outJointValues);
+        if (!currentFk.success)
+        {
+            if (errorMessage)
+            {
+                *errorMessage = currentFk.message;
+            }
+            return false;
+        }
+
+        const std::array<double, 6> combinedError = poseError6(currentFk.endEffector, targetPose);
+
+        const double positionNorm = std::sqrt(
+            combinedError[0] * combinedError[0] +
+            combinedError[1] * combinedError[1] +
+            combinedError[2] * combinedError[2]);
+        const double orientationNorm = std::sqrt(
+            combinedError[3] * combinedError[3] +
+            combinedError[4] * combinedError[4] +
+            combinedError[5] * combinedError[5]);
+        if (positionNorm <= positionToleranceMeters &&
+            orientationNorm <= orientationToleranceRad)
+        {
+            return true;
+        }
+
+        const size_t dof = joints.size();
+        std::vector<std::vector<double>> jacobian(6, std::vector<double>(dof, 0.0));
+        for (size_t jointIndex = 0; jointIndex < dof; ++jointIndex)
+        {
+            std::vector<double> perturbed = outJointValues;
+            perturbed[jointIndex] += delta;
+            clampJointValues(joints, perturbed);
+            const RobotKinematicsResult perturbedFk = forwardKinematics(joints, perturbed);
+            if (!perturbedFk.success)
+            {
+                continue;
+            }
+            const auto deltaError = poseError6(perturbedFk.endEffector, currentFk.endEffector);
+            jacobian[0][jointIndex] = deltaError[0] / delta;
+            jacobian[1][jointIndex] = deltaError[1] / delta;
+            jacobian[2][jointIndex] = deltaError[2] / delta;
+            jacobian[3][jointIndex] = deltaError[3] / delta;
+            jacobian[4][jointIndex] = deltaError[4] / delta;
+            jacobian[5][jointIndex] = deltaError[5] / delta;
+        }
+
+        std::vector<std::vector<double>> jjt(6, std::vector<double>(6, 0.0));
+        for (int row = 0; row < 6; ++row)
+        {
+            for (int col = 0; col < 6; ++col)
+            {
+                double sum = 0.0;
+                for (size_t jointIndex = 0; jointIndex < dof; ++jointIndex)
+                {
+                    sum += jacobian[static_cast<size_t>(row)][jointIndex] *
+                           jacobian[static_cast<size_t>(col)][jointIndex];
+                }
+                jjt[static_cast<size_t>(row)][static_cast<size_t>(col)] = sum;
+            }
+            jjt[static_cast<size_t>(row)][static_cast<size_t>(row)] += damping * damping;
+        }
+
+        std::vector<double> rhs = {
+            combinedError[0], combinedError[1], combinedError[2],
+            combinedError[3], combinedError[4], combinedError[5]};
+        std::vector<double> lambda;
+        if (!MathUtils::solveLinearSystem(jjt, rhs, lambda))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = QStringLiteral("逆解线性方程求解失败");
+            }
+            return false;
+        }
+
+        std::vector<double> deltaQ(dof, 0.0);
+        for (size_t jointIndex = 0; jointIndex < dof; ++jointIndex)
+        {
+            for (int row = 0; row < 6; ++row)
+            {
+                deltaQ[jointIndex] +=
+                    jacobian[static_cast<size_t>(row)][jointIndex] *
+                    lambda[static_cast<size_t>(row)];
+            }
+            outJointValues[jointIndex] += deltaQ[jointIndex];
+        }
+        clampJointValues(joints, outJointValues);
+    }
+
+    if (errorMessage)
+    {
+        *errorMessage = QStringLiteral("逆解未在迭代次数内收敛");
+    }
+    return false;
+}

@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Datasheet: https://www.fanuc.co.jp/en/product/catalog/pdf/robot/RM-10(C)-01.pdf -->
+<!-- Mechanism Manual: https://www.doc88.com/p-28347915106609.html -->
+<robot
+  name="M-20iD-35">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="-0.0236352046115831 0.00381988508260763 -0.326208279481433"
+        rpy="0 0 0" />
+      <mass
+        value="5.13500896569599" />
+      <inertia
+        ixx="0.0596084304981036"
+        ixy="0.00107368953426837"
+        ixz="0.00441243360249463"
+        iyy="0.0813332989716271"
+        iyz="0.000259428434297288"
+        izz="0.111571853429938" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 -0.425"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/base_link.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.08 0.08 0.08 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 -0.425"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/base_link.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="link_1">
+    <inertial>
+      <origin
+        xyz="0.0101980751673203 0.0208514909165624 -0.0979723922043188"
+        rpy="0 0 0" />
+      <mass
+        value="18.4690233999887" />
+      <inertia
+        ixx="0.330867217375053"
+        ixy="0.0270564315273032"
+        ixz="-0.0159391652252772"
+        iyy="0.334942027700803"
+        iyz="-0.0413485585365354"
+        izz="0.295752028015981" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_1.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1.0 0.941176 0 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_1.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_1"
+    type="revolute">
+    <origin
+      xyz="0 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="link_1" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J1: -170~170 deg (optional:-185~185 deg), 180 deg/s -->
+	<!-- Use: -170~170 deg -->
+    <limit
+      lower="-2.967059728390360"
+      upper="2.967059728390360"
+      effort="0"
+      velocity="3.141592653589793" />
+  </joint>
+  <link
+    name="link_2">
+    <inertial>
+      <origin
+        xyz="0.3545716052252 -0.0471381160080098 -0.181645173820761"
+        rpy="0 0 0" />
+      <mass
+        value="20.7450027611536" />
+      <inertia
+        ixx="0.122606181047203"
+        ixy="0.046751968779483"
+        ixz="-0.0352207103123646"
+        iyy="1.92109109851584"
+        iyz="-0.0196567122436556"
+        izz="1.96478644672061" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_2.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1.0 0.941176 0 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_2.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_2"
+    type="revolute">
+    <origin
+      xyz="0.075 0 0"
+      rpy="-1.570796326794897 -1.570796326794897 0" />
+    <parent
+      link="link_1" />
+    <child
+      link="link_2" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J2: -100~160 deg, 180 deg/s -->
+    <limit
+      lower="-1.745329251994330"
+      upper="2.792526803190927"
+      effort="0"
+      velocity="3.141592653589793" />
+  </joint>
+  <link
+    name="link_3">
+    <inertial>
+      <origin
+        xyz="0.114991601971033 -0.144284547602621 -0.0352594598870784"
+        rpy="0 0 0" />
+      <mass
+        value="13.5601536174111" />
+      <inertia
+        ixx="0.22642103174521"
+        ixy="0.0965956315104423"
+        ixz="0.00122767604046436"
+        iyy="0.233890663834842"
+        iyz="-0.0138979788245143"
+        izz="0.279237271717672" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_3.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1.0 0.941176 0 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_3.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_3"
+    type="revolute">
+    <origin
+      xyz="0.84 0 0"
+      rpy="3.141592653589793 0 0" />
+    <parent
+      link="link_2" />
+    <child
+      link="link_3" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J3(without coupling): -90~220 deg (-90 deg ≤ J2+J3_controller ≤ 220 deg), 265 deg/s -->
+    <limit
+      lower="-1.570796326794897"
+      upper="3.839724354387525"
+      effort="0"
+      velocity="3.490658503988659" />
+  </joint>
+  <link
+    name="link_4">
+    <inertial>
+      <origin
+        xyz="-0.000288705370718567 -0.0632562895193284 0.321698238433439"
+        rpy="0 0 0" />
+      <mass
+        value="8.61858016999565" />
+      <inertia
+        ixx="0.100898471265062"
+        ixy="-2.57181939336165E-06"
+        ixz="2.25475598174077E-05"
+        iyy="0.0992524247546984"
+        iyz="-0.00994904984081666"
+        izz="0.0288177127901741" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_4.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1.0 0.941176 0 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_4.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_4"
+    type="revolute">
+    <origin
+      xyz="0.215 -0.89 0"
+      rpy="-1.570796326794897 0 0" />
+    <parent
+      link="link_3" />
+    <child
+      link="link_4" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J4: -200~200 deg, 350 deg/s -->
+    <limit
+      lower="-3.490658503988659"
+      upper="3.490658503988659"
+      effort="0"
+      velocity="6.108652381980153" />
+  </joint>
+  <link
+    name="link_5">
+    <inertial>
+      <origin
+        xyz="1.62149462967776E-06 -0.0301575778191766 0.019910461040435"
+        rpy="0 0 0" />
+      <mass
+        value="0.505032607865302" />
+      <inertia
+        ixx="0.00129320430691216"
+        ixy="-1.11345315428741E-08"
+        ixz="3.98425968503793E-09"
+        iyy="0.00133290645823276"
+        iyz="-0.000336103930134577"
+        izz="0.00151216428406317" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_5.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.08 0.08 0.08 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_5.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_5"
+    type="revolute">
+    <origin
+      xyz="0 0 0"
+      rpy="1.570796326794897 0 0" />
+    <parent
+      link="link_4" />
+    <child
+      link="link_5" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J5: type1(cable integrated J3 arm): -140~140 deg,
+	         type2(conventional dress-out): -180~180 deg,
+	         max velocity: 350 deg/s -->
+	<!-- Use: -140~140 deg -->
+    <limit
+      lower="-2.4434609527920614"
+      upper="2.4434609527920614"
+      effort="0"
+      velocity="6.108652381980153" />
+  </joint>
+  <link
+    name="link_6">
+    <inertial>
+      <origin
+        xyz="3.0912E-09 1.7328E-08 0.03392"
+        rpy="0 0 0" />
+      <mass
+        value="0.14987" />
+      <inertia
+        ixx="0.00013691"
+        ixy="-2.3225E-16"
+        ixz="-2.3192E-13"
+        iyy="0.00013695"
+        iyz="-1.7474E-19"
+        izz="0.00020789" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_6.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.08 0.08 0.08 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://M-20iD-35/meshes/link_6.STL" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_6"
+    type="revolute">
+    <origin
+      xyz="0 -0.09 0"
+      rpy="-1.570796326794897 0 0" />
+    <parent
+      link="link_5" />
+    <child
+      link="link_6" />
+    <axis
+      xyz="0 0 1" />
+	<!-- J6: type1(cable integrated J3 arm): -270~270 deg,
+	         type2(conventional dress-out): -450~450 deg,
+	         max velocity: 400 deg/s -->
+	<!-- Use: -270~270 deg -->
+    <limit
+      lower="-4.7123889803846899"
+      upper="4.7123889803846899"
+      effort="0"
+      velocity="6.981317007977318" />
+  </joint>
+  <!-- flange, tool0 -->
+  <link name="flange"/>
+  <joint name="link_6-flange" type="fixed">
+    <parent link="link_6"/>
+    <child link="flange"/>
+	 <origin
+      xyz="0 0 0"
+      rpy="3.141592653589793 0 0" />
+  </joint>
+</robot>

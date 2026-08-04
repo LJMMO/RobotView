@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-1-g15f4949  Build Version: 1.6.7594.29634
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="IRB 1100-4-0.58">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="-0.0202954042501428 -0.3516774140725 -0.0732106737525553"
+        rpy="0 0 0" />
+      <mass
+        value="3.54794103330032" />
+      <inertia
+        ixx="0.0112654360213827"
+        ixy="-3.86664667722875E-06"
+        ixz="7.63017833785376E-05"
+        iyy="0.0174775041310233"
+        iyz="-2.28319501050039E-08"
+        izz="0.0149465602319905" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/base_link.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/base_link.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="Link1">
+    <inertial>
+      <origin
+        xyz="0.0063033003252391 0.00025351163527898 0.0885639257983095"
+        rpy="0 0 0" />
+      <mass
+        value="3.13055643722685" />
+      <inertia
+        ixx="0.0183475875164421"
+        ixy="1.21373617819961E-05"
+        ixz="0.000123829198843643"
+        iyy="0.0135271627293765"
+        iyz="-0.000120786590216384"
+        izz="0.0134451429047727" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 -0.327"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link1.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link1.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint1"
+    type="revolute">
+    <origin
+      xyz="0 0 0.327"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Link1" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-4.0143"
+      upper="4.0143"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+  <link
+    name="Link2">
+    <inertial>
+      <origin
+        xyz="-0.00900848297859889 0.00297027825686441 0.124002813951906"
+        rpy="0 0 0" />
+      <mass
+        value="2.42943621751322" />
+      <inertia
+        ixx="0.0295556749573008"
+        ixy="-7.15050104566673E-05"
+        ixz="0.000328523346277824"
+        iyy="0.0253102200975925"
+        iyz="-5.27180763278065E-05"
+        izz="0.00676265336755813" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.327 0 0"
+        rpy="1.570796 0 1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link2.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link2.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint2"
+    type="revolute">
+    <origin
+      xyz="0 0 0"
+      rpy="0 -1.570796 -1.570796" />
+    <parent
+      link="Link1" />
+    <child
+      link="Link2" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2.0071"
+      upper="1.9722"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+  <link
+    name="Link3">
+    <inertial>
+      <origin
+        xyz="-0.00866059850016754 0.00118039636600126 -0.00326869147743192"
+        rpy="0 0 0" />
+      <mass
+        value="1.06008505561019" />
+      <inertia
+        ixx="0.0015671024602474"
+        ixy="-9.97496132603818E-06"
+        ixz="-2.21704349335514E-05"
+        iyy="0.00221861531076913"
+        iyz="-4.85155227111832E-06"
+        izz="0.0018732965789782" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.607 0 0"
+        rpy="1.570796 0 1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link3.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link3.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint3"
+    type="revolute">
+    <origin
+      xyz="0.28 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="Link2" />
+    <child
+      link="Link3" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.5779"
+      upper="0.9599"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+  <link
+    name="Link4">
+    <inertial>
+      <origin
+        xyz="0.116314083642304 0.000386363513606103 0.00250420245691874"
+        rpy="0 0 0" />
+      <mass
+        value="1.44111626288397" />
+      <inertia
+        ixx="0.00194727475726893"
+        ixy="-6.52954839464334E-05"
+        ixz="4.56645915806125E-05"
+        iyy="0.00648034316777109"
+        iyz="1.45142269724013E-06"
+        izz="0.00690192950032199" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.617 0 -0.3"
+        rpy="0 -1.570796 3.141593" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link4.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link4.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint4"
+    type="revolute">
+    <origin
+      xyz="0.010 0.3 0"
+      rpy="-1.570796 0 0" />
+    <parent
+      link="Link3" />
+    <child
+      link="Link4" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-4.0143"
+      upper="4.0143"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+  <link
+    name="Link5">
+    <inertial>
+      <origin
+        xyz="0.0129438022130707 0.00182917798465598 -4.30121573624653E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.330182415947886" />
+      <inertia
+        ixx="0.000203319027897545"
+        ixy="6.75704276860837E-06"
+        ixz="5.4659374673671E-09"
+        iyy="0.000319917371598548"
+        iyz="-3.53340346116641E-10"
+        izz="0.000290689020185078" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.617 -0.3 0"
+        rpy="1.570796 0 1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link5.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link5.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint5"
+    type="revolute">
+    <origin
+      xyz="0 0 0"
+      rpy="1.570796 0 0" />
+    <parent
+      link="Link4" />
+    <child
+      link="Link5" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2.1817"
+      upper="2.0944"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+  <link
+    name="Link6">
+    <inertial>
+      <origin
+        xyz="0.00368326479826575 -5.85267237773746E-05 -3.67222361691288E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.0073263167741201" />
+      <inertia
+        ixx="1.73401150134753E-06"
+        ixy="6.43207364047122E-10"
+        ixz="5.74278224203123E-11"
+        iyy="8.9109300622172E-07"
+        iyz="-6.19687623521864E-09"
+        izz="9.27485268184626E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.617 0 -0.364"
+        rpy="0 -1.570796 3.141593" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link6.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IRB 1100-4-0.58/meshes/Link6.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint6"
+    type="revolute">
+    <origin
+      xyz="0 0.064 0"
+      rpy="-1.570796 0 0" />
+    <parent
+      link="Link5" />
+    <child
+      link="Link6" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-6.9813"
+      upper="6.9813"
+      effort="0"
+      velocity="2.27" />
+  </joint>
+</robot>

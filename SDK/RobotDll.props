@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    将 Robot 分层库编译为 DLL：
+    - 各项目在 vcxproj 中设置 RobotDllExportDefine（如 ROBOTBACKEND_EXPORTS）
+    - 消费方（含其它 Robot DLL 与 RobotView）定义 ROBOT_SHARED_LIBS 以 dllimport
+  -->
+  <ItemDefinitionGroup Condition="'$(ConfigurationType)' == 'DynamicLibrary'">
+    <ClCompile>
+      <PreprocessorDefinitions>$(RobotDllExportDefine);ROBOT_SHARED_LIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <GenerateImportLibrary>true</GenerateImportLibrary>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

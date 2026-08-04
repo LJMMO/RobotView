@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Source Files\device">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\kinematics">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\simulation">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\device">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000011}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000012}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\kinematics">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000013}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\model">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000014}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\simulation">
+      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-000000000015}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\device\RobotArmDevice.h">
+      <Filter>Header Files\device</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\device\RobotDeviceRegistry.h">
+      <Filter>Header Files\device</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotArmImporter.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotUrdfMeshScale.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotRobotPackageCatalog.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\kinematics\RobotDhJoint.h">
+      <Filter>Header Files\kinematics</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\kinematics\RobotDhKinematics.h">
+      <Filter>Header Files\kinematics</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\kinematics\RobotSixAxisAnalyticalIk.h">
+      <Filter>Header Files\kinematics</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\kinematics\RobotUrdfJoint.h">
+      <Filter>Header Files\kinematics</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\kinematics\RobotUrdfKinematics.h">
+      <Filter>Header Files\kinematics</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\model\RobotArmLinkVisual.h">
+      <Filter>Header Files\model</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\simulation\RobotProgramSimulator.h">
+      <Filter>Header Files\simulation</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\simulation\RobotCartesianPathSampler.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotMotionInstruction.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotMotionInstructionType.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotRobotProgram.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotProgramTrajectory.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\device\RobotArmDevice.cpp">
+      <Filter>Source Files\device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\device\RobotDeviceRegistry.cpp">
+      <Filter>Source Files\device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotArmImporter.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotUrdfMeshScale.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotRobotPackageCatalog.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\kinematics\RobotSixAxisAnalyticalIk.cpp">
+      <Filter>Source Files\kinematics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\kinematics\RobotUrdfKinematics.cpp">
+      <Filter>Source Files\kinematics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\kinematics\RobotDhKinematics.cpp">
+      <Filter>Source Files\kinematics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotCartesianPathSampler.cpp">
+      <Filter>Source Files\simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotMotionInstructionType.cpp">
+      <Filter>Source Files\simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotRobotProgram.cpp">
+      <Filter>Source Files\simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotProgramSimulator.cpp">
+      <Filter>Source Files\simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

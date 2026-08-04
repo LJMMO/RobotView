@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B2C3D4E5-F6A7-8901-BCDE-F12345678902}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>RobotOCC</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RobotDllExportDefine>ROBOTOCC_EXPORTS</RobotDllExportDefine>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+  </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
+      <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\core\RobotOcctContext.h" />
+    <ClInclude Include="inc\io\RobotOcctModelExporter.h" />
+    <ClInclude Include="inc\io\RobotOcctShapeSerializer.h" />
+    <ClInclude Include="inc\io\RobotOcctModelImporter.h" />
+    <ClInclude Include="inc\mesh\RobotOcctMeshData.h" />
+    <ClInclude Include="inc\part\RobotOcctEdgePicker.h" />
+    <ClInclude Include="inc\part\RobotOcctFeature.h" />
+    <ClInclude Include="inc\part\RobotOcctFeatures.h" />
+    <ClInclude Include="inc\part\RobotOcctModelingTypes.h" />
+    <ClInclude Include="inc\part\RobotOcctPartDocument.h" />
+    <ClInclude Include="inc\part\RobotOcctPartDocumentStore.h" />
+    <ClInclude Include="inc\part\RobotOcctVertexPicker.h" />
+    <ClInclude Include="inc\sketch\RobotOcctSketch2d.h" />
+    <ClInclude Include="inc\sketch\RobotOcctSketchPlane.h" />
+    <ClInclude Include="inc\solid\RobotOcctBoxCut.h" />
+    <ClInclude Include="inc\solid\RobotOcctCircularCut.h" />
+    <ClInclude Include="inc\solid\RobotOcctCircularFill.h" />
+    <ClInclude Include="inc\solid\RobotOcctEditableSolid.h" />
+    <ClInclude Include="inc\solid\RobotOcctSolidStore.h" />
+    <ClInclude Include="inc\workspace\RobotOcctWorkspace.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\core\RobotOcctContext.cpp" />
+    <ClCompile Include="src\io\RobotOcctModelExporter.cpp" />
+    <ClCompile Include="src\io\RobotOcctShapeSerializer.cpp" />
+    <ClCompile Include="src\io\RobotOcctModelImporter.cpp" />
+    <ClCompile Include="src\part\RobotOcctEdgePicker.cpp" />
+    <ClCompile Include="src\part\RobotOcctFeature.cpp" />
+    <ClCompile Include="src\part\RobotOcctFeatures.cpp" />
+    <ClCompile Include="src\part\RobotOcctModelingTypes.cpp" />
+    <ClCompile Include="src\part\RobotOcctPartDocument.cpp" />
+    <ClCompile Include="src\part\RobotOcctPartDocumentStore.cpp" />
+    <ClCompile Include="src\part\RobotOcctVertexPicker.cpp" />
+    <ClCompile Include="src\sketch\RobotOcctSketch2d.cpp" />
+    <ClCompile Include="src\sketch\RobotOcctSketchPlane.cpp" />
+    <ClCompile Include="src\solid\RobotOcctBoxCut.cpp" />
+    <ClCompile Include="src\solid\RobotOcctCircularCut.cpp" />
+    <ClCompile Include="src\solid\RobotOcctCircularFill.cpp" />
+    <ClCompile Include="src\solid\RobotOcctEditableSolid.cpp" />
+    <ClCompile Include="src\solid\RobotOcctSolidStore.cpp" />
+    <ClCompile Include="src\workspace\RobotOcctWorkspace.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>

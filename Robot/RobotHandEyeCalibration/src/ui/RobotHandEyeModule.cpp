@@ -1,0 +1,2613 @@
+#include "ui/RobotHandEyeModule.h"
+#include "ui/RobotCalibrationSampleListDialog.h"
+#include "ui/RobotPoseInputDialog.h"
+#include "ui/RobotYoloDetectionResultDialog.h"
+#include "ui/RobotYoloSegPanelWidget.h"
+#include "ui/RobotYoloLoadModelDialog.h"
+#include "app/RobotAppPaths.h"
+#include "ui/RobotAppTheme.h"
+#include "data/RobotDataManager.h"
+#include "data/RobotDataObject.h"
+#include "model/RobotSceneModel.h"
+#include "core/RobotTransform3d.h"
+#include "io/RobotAppLogger.h"
+#include "io/RobotCalibrationDataLoader.h"
+#include "io/RobotCalibrationResultStore.h"
+#include "io/RobotCalibrationSampleStore.h"
+#include "io/RobotCalibrationSettingsStore.h"
+#include "io/RobotJunProject.h"
+
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QButtonGroup>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QCursor>
+#include <QDir>
+#include <QDockWidget>
+#include <QDoubleSpinBox>
+#include <QEvent>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QFrame>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPalette>
+#include <QPixmap>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QShortcut>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QTabWidget>
+#include <QStatusBar>
+#include <QSet>
+#include <QTableWidget>
+#include <QTextStream>
+#include <QVBoxLayout>
+#include <QWheelEvent>
+
+#include <QtConcurrent/QtConcurrentRun>
+#include <QFutureWatcher>
+#include <QUuid>
+
+#include "vision/RobotYoloSegEngine.h"
+#include "vision/RobotDepthPointCloudBuilder.h"
+#include "vision/RobotYoloDepthOverlay.h"
+#include "vision/RobotColorImageLoader.h"
+#include "vision/RobotPclIntrinsics.h"
+#include "model/RobotPointCloudModel.h"
+
+#include <opencv2/imgcodecs.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <tuple>
+
+namespace
+{
+    constexpr int kCalibrationDockMinimumWidth = 420;
+    constexpr int kYoloSegDockMinimumWidth = 420;
+    constexpr const char* kDataBackendRuntimeId = "__backend_runtime__";
+    constexpr const char* kDataSessionId = "__backend_session__";
+    constexpr const char* kDataSamplesId = "__backend_samples__";
+    constexpr const char* kDataCurrentImageId = "__backend_current_image__";
+
+    const RobotEulerType kRobotEulerTypeOptions[] = {
+        RobotEulerType::FixedRxRyRz,
+        RobotEulerType::DynamicRxRyRz,
+        RobotEulerType::FixedRxRzRy,
+        RobotEulerType::DynamicRxRzRy,
+        RobotEulerType::FixedRyRxRz,
+        RobotEulerType::DynamicRyRxRz,
+        RobotEulerType::FixedRyRzRx,
+        RobotEulerType::DynamicRyRzRx,
+        RobotEulerType::FixedRzRxRy,
+        RobotEulerType::DynamicRzRxRy,
+        RobotEulerType::FixedRzRyRx,
+        RobotEulerType::DynamicRzRyRx,
+        RobotEulerType::RotationVector
+    };
+
+    QGroupBox* createGroupBox(const QString& title)
+    {
+        auto* group = new QGroupBox(title);
+        group->setStyleSheet(
+            "QGroupBox { font-weight: bold; border: 1px solid #c8c8c8; border-radius: 6px; margin-top: 10px; padding-top: 8px; }"
+            "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }");
+        return group;
+    }
+
+    QDoubleSpinBox* createPoseSpin(double min, double max, int decimals = 6)
+    {
+        auto* spin = new QDoubleSpinBox;
+        spin->setRange(min, max);
+        spin->setDecimals(decimals);
+        spin->setSingleStep(decimals >= 4 ? 0.0001 : (decimals <= 3 ? 1.0 : 0.01));
+        spin->setKeyboardTracking(false);
+        return spin;
+    }
+
+    void logCalibrationTrace(const RobotHandEyeEngine::CalibrateResult& result, bool success)
+    {
+        for (const QString& line : result.logLines)
+        {
+            if (success)
+            {
+                RV_LOG_INFO(line);
+            }
+            else if (line.contains(QStringLiteral("失败")) || line.contains(QStringLiteral("未成功")))
+            {
+                RV_LOG_ERROR(line);
+            }
+            else
+            {
+                RV_LOG_INFO(line);
+            }
+        }
+    }
+
+    void upsertDataObject(
+        RobotDataManager* manager,
+        const QString& id,
+        RobotDataSide side,
+        RobotDataKind kind,
+        const QString& name,
+        const QString& parentId,
+        const QString& sourcePath = QString(),
+        const QVariantMap& metadata = QVariantMap())
+    {
+        if (!manager)
+        {
+            return;
+        }
+
+        RobotDataObject object;
+        object.id = id;
+        object.name = name;
+        object.side = side;
+        object.kind = kind;
+        object.parentId = parentId;
+        object.sourcePath = sourcePath;
+        object.metadata = metadata;
+        manager->upsertObject(object);
+    }
+}
+
+RobotHandEyeModule::RobotHandEyeModule(QWidget* parent)
+    : QWidget(parent)
+{
+    setupCalibrationPanel();
+    setupYoloSegPanel();
+    setupImageCentralPage();
+}
+
+RobotHandEyeModule::~RobotHandEyeModule()
+{
+    if (imageScrollViewport_)
+    {
+        imageScrollViewport_->removeEventFilter(this);
+    }
+    if (imagePage_)
+    {
+        imagePage_->removeEventFilter(this);
+    }
+}
+
+QString RobotHandEyeModule::moduleId() const
+{
+    return QStringLiteral("handeye");
+}
+
+QString RobotHandEyeModule::title() const
+{
+    return tr("手眼标定");
+}
+
+QWidget* RobotHandEyeModule::centralWidget()
+{
+    if (!centralPlaceholder_)
+    {
+        centralPlaceholder_ = new QWidget;
+    }
+    return centralPlaceholder_;
+}
+
+QWidget* RobotHandEyeModule::imagePreviewWidget() const
+{
+    return imagePage_;
+}
+
+QList<RobotWorkspaceModule::DockSpec> RobotHandEyeModule::docks() const
+{
+    DockSpec calibration;
+    calibration.title = tr("手眼标定");
+    calibration.widget = calibrationPanel_;
+    calibration.area = Qt::LeftDockWidgetArea;
+    calibration.preferredWidth = kCalibrationDockMinimumWidth;
+    calibration.tabGroup = QStringLiteral("viewerLeft");
+
+    DockSpec yoloSeg;
+    yoloSeg.title = tr("YOLO 分割");
+    yoloSeg.widget = yoloSegPanel_;
+    yoloSeg.area = Qt::LeftDockWidgetArea;
+    yoloSeg.preferredWidth = kYoloSegDockMinimumWidth;
+    yoloSeg.tabGroup = QStringLiteral("viewerLeft");
+    return {calibration, yoloSeg};
+}
+
+void RobotHandEyeModule::setDataManager(RobotDataManager* manager)
+{
+    dataManager_ = manager;
+    refreshDataManagerState();
+}
+
+void RobotHandEyeModule::activate()
+{
+    if (imagePage_)
+    {
+        imagePage_->setFocus();
+        updateImagePreview();
+    }
+    updateYoloPreviewViewControls();
+    refreshDataManagerState();
+}
+
+void RobotHandEyeModule::initialize()
+{
+    loadSettings();
+    loadGlobalImagePoseBindings();
+    loadPersistedSamples();
+    loadingSettings_ = true;
+    onCalibrationTypeChanged();
+    loadingSettings_ = false;
+    refreshDataManagerState();
+
+    if (yoloSegPanel_)
+    {
+        yoloSegPanel_->setStatusText(tr("请点击「选择模型并加载」以选择 ONNX 模型"));
+    }
+}
+
+void RobotHandEyeModule::refreshDataManagerState()
+{
+    if (!dataManager_)
+    {
+        return;
+    }
+
+    upsertDataObject(
+        dataManager_,
+        QString::fromLatin1(kDataBackendRuntimeId),
+        RobotDataSide::Backend,
+        RobotDataKind::Collection,
+        tr("运行时数据"),
+        RobotDataManager::backendRootObjectId());
+
+    QVariantMap sessionMetadata;
+    sessionMetadata.insert(QStringLiteral("标定类型"), calibrationTypeToString(currentCalibrationType()));
+    sessionMetadata.insert(QStringLiteral("欧拉角类型"), robotEulerTypeDisplayName(currentRobotEulerType()));
+    sessionMetadata.insert(QStringLiteral("样本数"), static_cast<int>(session_.samples().size()));
+    sessionMetadata.insert(QStringLiteral("图像数"), imagePaths_.size());
+    sessionMetadata.insert(QStringLiteral("当前图像"), currentImagePath_.isEmpty() ? tr("未加载") : currentImagePath_);
+    upsertDataObject(
+        dataManager_,
+        QString::fromLatin1(kDataSessionId),
+        RobotDataSide::Backend,
+        RobotDataKind::Session,
+        tr("标定会话"),
+        QString::fromLatin1(kDataBackendRuntimeId),
+        QString(),
+        sessionMetadata);
+
+    QVariantMap sampleMetadata;
+    sampleMetadata.insert(QStringLiteral("样本数"), static_cast<int>(session_.samples().size()));
+    upsertDataObject(
+        dataManager_,
+        QString::fromLatin1(kDataSamplesId),
+        RobotDataSide::Backend,
+        RobotDataKind::Collection,
+        tr("标定样本"),
+        QString::fromLatin1(kDataBackendRuntimeId),
+        QString(),
+        sampleMetadata);
+
+    QSet<QString> activeSampleIds;
+    for (const RobotCalibrationSample& sample : session_.samples())
+    {
+        const QString sampleObjectId = QStringLiteral("__backend_sample_%1__").arg(sample.id);
+        activeSampleIds.insert(sampleObjectId);
+
+        QVariantMap sampleItemMetadata;
+        sampleItemMetadata.insert(QStringLiteral("角点"), sample.cornersValid ? tr("有效") : tr("无效"));
+        sampleItemMetadata.insert(QStringLiteral("位姿"), sample.poseValid ? tr("有效") : tr("无效"));
+        if (sample.reprojectionError > 0.0)
+        {
+            sampleItemMetadata.insert(
+                QStringLiteral("重投影"),
+                QStringLiteral("%1 px").arg(sample.reprojectionError, 0, 'f', 3));
+        }
+        if (!sample.status.isEmpty())
+        {
+            sampleItemMetadata.insert(QStringLiteral("状态"), sample.status);
+        }
+
+        upsertDataObject(
+            dataManager_,
+            sampleObjectId,
+            RobotDataSide::Backend,
+            RobotDataKind::Sample,
+            tr("样本 %1").arg(sample.id),
+            QString::fromLatin1(kDataSamplesId),
+            sample.imagePath,
+            sampleItemMetadata);
+    }
+
+    const QList<RobotDataObject> existingSampleObjects =
+        dataManager_->childObjects(QString::fromLatin1(kDataSamplesId));
+    for (const RobotDataObject& object : existingSampleObjects)
+    {
+        if (!activeSampleIds.contains(object.id))
+        {
+            dataManager_->removeObject(object.id);
+        }
+    }
+
+    QVariantMap imageMetadata;
+    imageMetadata.insert(QStringLiteral("已加载图像数"), imagePaths_.size());
+    imageMetadata.insert(QStringLiteral("角点状态"), cornersDetected_ ? tr("已检测") : tr("未检测"));
+    upsertDataObject(
+        dataManager_,
+        QString::fromLatin1(kDataCurrentImageId),
+        RobotDataSide::Backend,
+        RobotDataKind::RuntimeObject,
+        tr("当前图像"),
+        QString::fromLatin1(kDataBackendRuntimeId),
+        currentImagePath_,
+        imageMetadata);
+
+}
+
+bool RobotHandEyeModule::eventFilter(QObject* watched, QEvent* event)
+{
+    if (!event || !watched)
+    {
+        return QWidget::eventFilter(watched, event);
+    }
+
+    const QEvent::Type eventType = event->type();
+    if (eventType == QEvent::Destroy || eventType == QEvent::DeferredDelete)
+    {
+        return QWidget::eventFilter(watched, event);
+    }
+
+    if (imageScrollViewport_ && watched == imageScrollViewport_)
+    {
+        if (eventType == QEvent::Wheel)
+        {
+            auto* wheelEvent = static_cast<QWheelEvent*>(event);
+            const bool hasPreviewImage = previewMode_ == PreviewMode::YoloSeg
+                ? !yoloSourceImage_.isNull()
+                : !currentDisplayImage_.isNull();
+            if ((wheelEvent->modifiers() & Qt::ControlModifier) && hasPreviewImage)
+            {
+                const int delta = wheelEvent->angleDelta().y();
+                if (delta == 0)
+                {
+                    return true;
+                }
+
+                const double factor = delta > 0 ? 1.1 : 1.0 / 1.1;
+                const double oldZoom = imageZoomFactor_;
+                imageZoomFactor_ = qBound(0.1, imageZoomFactor_ * factor, 10.0);
+                if (qFuzzyCompare(imageZoomFactor_, oldZoom))
+                {
+                    return true;
+                }
+
+                if (!imageScroll_)
+                {
+                    return true;
+                }
+
+                const QPoint cursorPos = wheelEvent->pos();
+                QScrollBar* horizontalBar = imageScroll_->horizontalScrollBar();
+                QScrollBar* verticalBar = imageScroll_->verticalScrollBar();
+                const double zoomRatio = imageZoomFactor_ / oldZoom;
+                horizontalBar->setValue(static_cast<int>((horizontalBar->value() + cursorPos.x()) * zoomRatio - cursorPos.x()));
+                verticalBar->setValue(static_cast<int>((verticalBar->value() + cursorPos.y()) * zoomRatio - cursorPos.y()));
+
+                updateImagePreview();
+                return true;
+            }
+        }
+
+        if (eventType == QEvent::Resize)
+        {
+            updateImagePreview();
+        }
+    }
+
+    if (imagePage_ && watched == imagePage_ && eventType == QEvent::Resize)
+    {
+        updateImagePreview();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void RobotHandEyeModule::setupCalibrationPanel()
+{
+    calibrationPanel_ = new QWidget;
+    auto* panelLayout = new QVBoxLayout(calibrationPanel_);
+    panelLayout->setContentsMargins(8, 8, 8, 8);
+    panelLayout->setSpacing(8);
+
+    auto* titleLabel = new QLabel(tr("机器人手眼相机标定"));
+    titleLabel->setStyleSheet("font-size: 16px; font-weight: bold; color: #1a1a1a; padding: 2px 0;");
+    panelLayout->addWidget(titleLabel);
+
+    auto* pageSwitchLayout = new QHBoxLayout;
+    pageSwitchLayout->setSpacing(8);
+    calibrationParamsPageButton_ = new QPushButton(tr("界面一：标定参数"));
+    calibrationOperationPageButton_ = new QPushButton(tr("界面二：标定操作"));
+    calibrationParamsPageButton_->setCheckable(true);
+    calibrationOperationPageButton_->setCheckable(true);
+    calibrationParamsPageButton_->setChecked(true);
+    pageSwitchLayout->addWidget(calibrationParamsPageButton_);
+    pageSwitchLayout->addWidget(calibrationOperationPageButton_);
+    pageSwitchLayout->addStretch(1);
+    panelLayout->addLayout(pageSwitchLayout);
+
+    calibrationPanelStack_ = new QStackedWidget;
+
+    auto* paramsPage = new QWidget;
+    auto* paramsLayout = new QVBoxLayout(paramsPage);
+    paramsLayout->setContentsMargins(0, 0, 0, 0);
+    paramsLayout->setSpacing(8);
+
+    auto* typeGroup = createGroupBox(tr("标定类型"));
+    auto* typeLayout = new QVBoxLayout(typeGroup);
+    eyeInHandRadio_ = new QRadioButton(tr("眼在手上 (Eye-in-Hand)"));
+    eyeToHandRadio_ = new QRadioButton(tr("眼在手外 (Eye-to-Hand)"));
+    eyeInHandRadio_->setChecked(true);
+    auto* typeButtonGroup = new QButtonGroup(this);
+    typeButtonGroup->addButton(eyeInHandRadio_);
+    typeButtonGroup->addButton(eyeToHandRadio_);
+
+    auto* typeRadioLayout = new QHBoxLayout;
+    typeRadioLayout->setContentsMargins(0, 0, 0, 0);
+    typeRadioLayout->setSpacing(12);
+    typeRadioLayout->addWidget(eyeInHandRadio_);
+    typeRadioLayout->addWidget(eyeToHandRadio_);
+    typeRadioLayout->addStretch(1);
+    typeLayout->addLayout(typeRadioLayout);
+
+    typeDescriptionLabel_ = new QLabel;
+    typeDescriptionLabel_->setWordWrap(true);
+    typeLayout->addWidget(typeDescriptionLabel_);
+    paramsLayout->addWidget(typeGroup);
+
+    auto* boardGroup = createGroupBox(tr("标定板参数"));
+    auto* boardForm = new QFormLayout(boardGroup);
+    boardColsSpin_ = new QSpinBox;
+    boardColsSpin_->setRange(3, 31);
+    boardColsSpin_->setValue(10);
+    boardRowsSpin_ = new QSpinBox;
+    boardRowsSpin_->setRange(3, 31);
+    boardRowsSpin_->setValue(7);
+    squareSizeSpin_ = new QDoubleSpinBox;
+    squareSizeSpin_->setRange(0.001, 500.0);
+    squareSizeSpin_->setDecimals(4);
+    squareSizeSpin_->setSingleStep(0.1);
+    squareSizeSpin_->setValue(25.0);
+    squareSizeSpin_->setSuffix(" mm");
+    boardForm->addRow(tr("方格列数:"), boardColsSpin_);
+    boardForm->addRow(tr("方格行数:"), boardRowsSpin_);
+    boardForm->addRow(tr("方格边长:"), squareSizeSpin_);
+    boardForm->addRow(new QLabel(tr("提示: 填写棋盘格方格数量（内角点 = 方格数 - 1）。")));
+    paramsLayout->addWidget(boardGroup);
+
+    auto* cameraGroup = createGroupBox(tr("相机内参"));
+    auto* cameraForm = new QFormLayout(cameraGroup);
+    fxSpin_ = createPoseSpin(1, 20000, 6);
+    fySpin_ = createPoseSpin(1, 20000, 6);
+    cxSpin_ = createPoseSpin(0, 10000, 6);
+    cySpin_ = createPoseSpin(0, 10000, 6);
+    fxSpin_->setValue(800);
+    fySpin_->setValue(800);
+    cxSpin_->setValue(320);
+    cySpin_->setValue(240);
+    cameraForm->addRow(tr("fx:"), fxSpin_);
+    cameraForm->addRow(tr("fy:"), fySpin_);
+    cameraForm->addRow(tr("cx:"), cxSpin_);
+    cameraForm->addRow(tr("cy:"), cySpin_);
+    k1Spin_ = createPoseSpin(-10, 10, 8);
+    k2Spin_ = createPoseSpin(-10, 10, 8);
+    p1Spin_ = createPoseSpin(-10, 10, 8);
+    p2Spin_ = createPoseSpin(-10, 10, 8);
+    cameraForm->addRow(tr("k1:"), k1Spin_);
+    cameraForm->addRow(tr("k2:"), k2Spin_);
+    cameraForm->addRow(tr("p1:"), p1Spin_);
+    cameraForm->addRow(tr("p2:"), p2Spin_);
+    paramsLayout->addWidget(cameraGroup);
+    paramsLayout->addStretch(1);
+
+    auto* operationPage = new QWidget;
+    auto* operationLayout = new QVBoxLayout(operationPage);
+    operationLayout->setContentsMargins(0, 0, 0, 0);
+    operationLayout->setSpacing(8);
+
+    auto* poseGroup = createGroupBox(tr("标定图像绑定位姿"));
+    auto* poseLayout = new QVBoxLayout(poseGroup);
+    poseBindingInfoLabel_ = new QLabel(tr("当前图像: 未加载"));
+    poseBindingInfoLabel_->setWordWrap(true);
+    poseLayout->addWidget(poseBindingInfoLabel_);
+
+    auto* poseForm = new QFormLayout;
+    robotEulerTypeCombo_ = new QComboBox;
+    for (RobotEulerType eulerType : kRobotEulerTypeOptions)
+    {
+        robotEulerTypeCombo_->addItem(
+            robotEulerTypeDisplayName(eulerType),
+            static_cast<int>(eulerType));
+    }
+    poseForm->addRow(tr("机器人欧拉角类型:"), robotEulerTypeCombo_);
+
+    poseXSpin_ = createPoseSpin(-5000, 5000);
+    poseYSpin_ = createPoseSpin(-5000, 5000);
+    poseZSpin_ = createPoseSpin(-5000, 5000);
+    poseRxSpin_ = createPoseSpin(-360, 360, 4);
+    poseRySpin_ = createPoseSpin(-360, 360, 4);
+    poseRzSpin_ = createPoseSpin(-360, 360, 4);
+    poseForm->addRow(tr("X (mm):"), poseXSpin_);
+    poseForm->addRow(tr("Y (mm):"), poseYSpin_);
+    poseForm->addRow(tr("Z (mm):"), poseZSpin_);
+    poseForm->addRow(tr("Rx (deg):"), poseRxSpin_);
+    poseForm->addRow(tr("Ry (deg):"), poseRySpin_);
+    poseForm->addRow(tr("Rz (deg):"), poseRzSpin_);
+    poseLayout->addLayout(poseForm);
+
+    poseDeltaLabel_ = new QLabel(tr("相对上一张 Δ: --"));
+    poseDeltaLabel_->setWordWrap(true);
+    poseLayout->addWidget(poseDeltaLabel_);
+
+    editImagePoseButton_ = new QPushButton(tr("修改标定图像位姿"));
+    editImagePoseButton_->setEnabled(false);
+    poseLayout->addWidget(editImagePoseButton_);
+    operationLayout->addWidget(poseGroup);
+    setPoseSpinsEditable(false);
+
+    auto* actionGroup = createGroupBox(tr("标定操作"));
+    auto* actionLayout = new QVBoxLayout(actionGroup);
+    auto* loadImageButton = new QPushButton(tr("加载标定图像..."));
+    auto* detectCornersButton = new QPushButton(tr("检测棋盘格角点"));
+    auto* addSampleButton = new QPushButton(tr("添加标定样本"));
+    auto* showSamplesButton = new QPushButton(tr("查看标定样本..."));
+    auto* startCalibrationButton = new QPushButton(tr("开始标定"));
+    startCalibrationButton->setObjectName("primaryButton");
+    actionLayout->addWidget(loadImageButton);
+    actionLayout->addWidget(detectCornersButton);
+    actionLayout->addWidget(addSampleButton);
+    actionLayout->addWidget(showSamplesButton);
+    actionLayout->addWidget(startCalibrationButton);
+    cornerStatusLabel_ = new QLabel(tr("角点状态: 未检测"));
+    actionLayout->addWidget(cornerStatusLabel_);
+    operationLayout->addWidget(actionGroup);
+    operationLayout->addStretch(1);
+
+    calibrationPanelStack_->addWidget(paramsPage);
+    calibrationPanelStack_->addWidget(operationPage);
+    panelLayout->addWidget(calibrationPanelStack_, 1);
+
+    connect(calibrationParamsPageButton_, &QPushButton::clicked, this, [this]() {
+        showCalibrationPanelPage(0);
+    });
+    connect(calibrationOperationPageButton_, &QPushButton::clicked, this, [this]() {
+        showCalibrationPanelPage(1);
+    });
+
+    connect(eyeInHandRadio_, &QRadioButton::toggled, this, &RobotHandEyeModule::onCalibrationTypeChanged);
+    connect(loadImageButton, &QPushButton::clicked, this, &RobotHandEyeModule::onLoadImageMenu);
+    connect(detectCornersButton, &QPushButton::clicked, this, &RobotHandEyeModule::onDetectCorners);
+    connect(addSampleButton, &QPushButton::clicked, this, &RobotHandEyeModule::onAddSample);
+    connect(showSamplesButton, &QPushButton::clicked, this, &RobotHandEyeModule::onShowSampleList);
+    connect(startCalibrationButton, &QPushButton::clicked, this, &RobotHandEyeModule::onStartCalibration);
+    connect(editImagePoseButton_, &QPushButton::clicked, this, &RobotHandEyeModule::onEditImagePose);
+
+    connect(eyeInHandRadio_, &QRadioButton::toggled, this, &RobotHandEyeModule::onSettingsChanged);
+    connect(eyeToHandRadio_, &QRadioButton::toggled, this, &RobotHandEyeModule::onSettingsChanged);
+    connect(boardColsSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(boardRowsSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(squareSizeSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(fxSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(fySpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(cxSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(cySpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(k1Spin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(k2Spin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(p1Spin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(p2Spin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &RobotHandEyeModule::onSettingsChanged);
+    connect(robotEulerTypeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &RobotHandEyeModule::onSettingsChanged);
+
+    const auto poseSpinChanged = QOverload<double>::of(&QDoubleSpinBox::valueChanged);
+    connect(poseXSpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+    connect(poseYSpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+    connect(poseZSpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+    connect(poseRxSpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+    connect(poseRySpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+    connect(poseRzSpin_, poseSpinChanged, this, &RobotHandEyeModule::onPoseBindingChanged);
+
+    showCalibrationPanelPage(0);
+}
+
+void RobotHandEyeModule::showCalibrationPanelPage(int pageIndex)
+{
+    if (!calibrationPanelStack_)
+    {
+        return;
+    }
+
+    calibrationPanelStack_->setCurrentIndex(pageIndex);
+    if (calibrationParamsPageButton_)
+    {
+        calibrationParamsPageButton_->setChecked(pageIndex == 0);
+    }
+    if (calibrationOperationPageButton_)
+    {
+        calibrationOperationPageButton_->setChecked(pageIndex == 1);
+    }
+}
+
+void RobotHandEyeModule::setupYoloSegPanel()
+{
+    yoloSegPanel_ = new RobotYoloSegPanelWidget;
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::imageSelected, this, &RobotHandEyeModule::onYoloImageSelected);
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::loadModelRequested, this, &RobotHandEyeModule::onYoloLoadModelRequested);
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::inferRequested, this, &RobotHandEyeModule::onYoloInferRequested);
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::viewDetectionResultsRequested, this, &RobotHandEyeModule::onYoloViewDetectionResults);
+}
+
+void RobotHandEyeModule::onYoloImageSelected(const QString& imagePath)
+{
+    cv::Mat bgrImage;
+    QString loadError;
+    RobotColorImageInfo imageInfo;
+    if (!RobotColorImageLoader::loadBgrImage(imagePath, bgrImage, loadError, &imageInfo))
+    {
+        QMessageBox::warning(
+            this,
+            tr("加载失败"),
+            loadError.isEmpty() ? tr("无法读取图像:\n%1").arg(imagePath) : loadError);
+        return;
+    }
+
+    previewMode_ = PreviewMode::YoloSeg;
+    yoloImagePath_ = imagePath;
+    yoloSourceBgr_ = bgrImage;
+    yoloSourceImage_ = RobotColorImageLoader::toQImage(bgrImage);
+    yoloAnnotatedImage_ = QImage();
+    yoloDepthSegImage_ = QImage();
+    yoloImageView_ = YoloImageView::RgbSegmentation;
+    yoloCurrentResult_ = RobotYoloSegResult();
+    yoloAllDetections_.clear();
+    yoloDetectionRemovedFlags_.clear();
+    if (yoloSegPanel_)
+    {
+        yoloSegPanel_->clearDetectionResults();
+    }
+    resetImageZoom();
+    updateImagePreview();
+    updateYoloPreviewViewControls();
+    if (imagePage_)
+    {
+        imagePage_->setFocus();
+    }
+
+    const int imageWidth = imageInfo.width;
+    const int imageHeight = imageInfo.height;
+    const QString formatNote = tr("格式：%1 | %2")
+        .arg(imageInfo.formatHint)
+        .arg(imageInfo.loadNote);
+    yoloSegPanel_->setImageResolutionInfo(imageWidth, imageHeight, formatNote);
+
+    const int modelWidth = yoloSegPanel_->modelInputWidth();
+    const int modelHeight = yoloSegPanel_->modelInputHeight();
+    const bool modelReady = yoloEngine_.isPreparedFor(modelWidth, modelHeight);
+    yoloSegPanel_->syncModelPreparedState(modelReady);
+
+    if (modelReady)
+    {
+        yoloSegPanel_->setStatusText(
+            tr("图片 %1×%2，模型已就绪 (%3×%4)，可直接推理")
+                .arg(imageWidth)
+                .arg(imageHeight)
+                .arg(modelWidth)
+                .arg(modelHeight));
+    }
+    else if (!yoloSegPanel_->loadedModelPath().isEmpty())
+    {
+        yoloSegPanel_->setStatusText(
+            tr("图片 %1×%2，请先「选择模型并加载」")
+                .arg(imageWidth)
+                .arg(imageHeight));
+    }
+    else
+    {
+        yoloSegPanel_->setStatusText(
+            tr("图片 %1×%2，请先「选择模型并加载」")
+                .arg(imageWidth)
+                .arg(imageHeight));
+    }
+
+    updateStatus(tr("YOLO 图像已加载: %1 (%2×%3)")
+        .arg(QFileInfo(imagePath).fileName())
+        .arg(imageWidth)
+        .arg(imageHeight));
+}
+
+void RobotHandEyeModule::onYoloLoadModelRequested()
+{
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    RobotYoloLoadModelDialog dialog(this);
+    dialog.setDefaultBrowseDirectory(RobotAppPaths::yoloOnnxBrowseDirectory());
+
+    QString initialPath = yoloSegPanel_->loadedModelPath();
+    if (initialPath.isEmpty())
+    {
+        initialPath = yoloEngine_.loadedModelPath();
+    }
+    if (initialPath.isEmpty())
+    {
+        initialPath = RobotAppPaths::findDefaultYoloOnnxFile();
+    }
+    dialog.setModelPath(initialPath);
+
+    auto queryResolutionForPath = [this](const QString& path) {
+        int modelWidth = 0;
+        int modelHeight = 0;
+        QString modelError;
+        if (yoloEngine_.queryModelInputSize(path, modelWidth, modelHeight, modelError))
+        {
+            return std::make_tuple(true, modelWidth, modelHeight, QString());
+        }
+        return std::make_tuple(false, 0, 0, modelError);
+    };
+
+    if (!initialPath.isEmpty())
+    {
+        bool ok = false;
+        int modelWidth = 0;
+        int modelHeight = 0;
+        QString modelError;
+        std::tie(ok, modelWidth, modelHeight, modelError) = queryResolutionForPath(initialPath);
+        if (ok)
+        {
+            dialog.setResolution(modelWidth, modelHeight);
+        }
+        else
+        {
+            dialog.setResolutionError(modelError);
+        }
+    }
+
+    connect(&dialog, &RobotYoloLoadModelDialog::modelPathChanged, this, [&](const QString& path) {
+        bool ok = false;
+        int modelWidth = 0;
+        int modelHeight = 0;
+        QString modelError;
+        std::tie(ok, modelWidth, modelHeight, modelError) = queryResolutionForPath(path);
+        if (ok)
+        {
+            dialog.setResolution(modelWidth, modelHeight);
+            dialog.setWindowTitle(tr("加载 YOLO 模型"));
+        }
+        else
+        {
+            dialog.setResolutionError(modelError);
+        }
+    });
+
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    const QString modelPath = dialog.modelPath();
+    const int modelWidth = dialog.inputWidth();
+    const int modelHeight = dialog.inputHeight();
+
+    if (yoloEngine_.isPreparedFor(modelWidth, modelHeight) &&
+        yoloEngine_.loadedModelPath() == modelPath)
+    {
+        yoloSegPanel_->setModelInfo(modelPath, modelWidth, modelHeight);
+        yoloSegPanel_->setModelLoaded(true);
+        yoloSegPanel_->setStatusText(
+            tr("模型已就绪 (%1×%2)，%3")
+                .arg(modelWidth)
+                .arg(modelHeight)
+                .arg(!yoloImagePath_.isEmpty() ? tr("可直接推理") : tr("请选择图片")));
+        updateStatus(tr("YOLO 模型已就绪: %1×%2").arg(modelWidth).arg(modelHeight));
+        return;
+    }
+
+    yoloSegPanel_->setBusy(true);
+    yoloSegPanel_->setStatusText(tr("正在加载模型 (%1×%2)…").arg(modelWidth).arg(modelHeight));
+
+    QString modelError;
+    const bool loaded = yoloEngine_.loadModelAndPrepare(modelPath, modelWidth, modelHeight, modelError);
+
+    yoloSegPanel_->setBusy(false);
+    if (!loaded)
+    {
+        yoloSegPanel_->setModelLoaded(false);
+        yoloSegPanel_->setStatusText(tr("模型加载失败: %1").arg(modelError));
+        updateStatus(tr("YOLO 模型加载失败: %1").arg(modelError));
+        return;
+    }
+
+    yoloSegPanel_->setModelInfo(modelPath, modelWidth, modelHeight);
+    yoloSegPanel_->setModelLoaded(true);
+    yoloSegPanel_->setStatusText(
+        tr("模型已加载 (%1×%2)，%3")
+            .arg(modelWidth)
+            .arg(modelHeight)
+            .arg(!yoloImagePath_.isEmpty() ? tr("可直接推理") : tr("请选择图片")));
+    updateStatus(tr("YOLO 模型加载成功: %1×%2").arg(modelWidth).arg(modelHeight));
+}
+
+void RobotHandEyeModule::onYoloInferRequested()
+{
+    if (!yoloSegPanel_ || yoloImagePath_.isEmpty())
+    {
+        return;
+    }
+
+    if (yoloSourceImage_.isNull())
+    {
+        yoloSegPanel_->setStatusText(tr("请先选择图片"));
+        return;
+    }
+
+    if (!yoloSegPanel_->isModelLoaded())
+    {
+        yoloSegPanel_->setStatusText(tr("请先「选择模型并加载」"));
+        return;
+    }
+
+    const int modelWidth = yoloSegPanel_->modelInputWidth();
+    const int modelHeight = yoloSegPanel_->modelInputHeight();
+    if (!yoloEngine_.isPreparedFor(modelWidth, modelHeight))
+    {
+        yoloSegPanel_->setStatusText(tr("模型未就绪，请先「选择模型并加载」"));
+        return;
+    }
+
+    yoloSegPanel_->setBusy(true);
+    yoloSegPanel_->setStatusText(tr("推理中…"));
+    yoloDepthSegImage_ = QImage();
+    updateYoloPreviewViewControls();
+    Q_EMIT yoloPointCloudClearRequested();
+
+    const QString imagePath = yoloImagePath_;
+    const RobotYoloSegParams params = yoloSegPanel_->currentParams();
+    auto* watcher = new QFutureWatcher<RobotYoloSegResult>(this);
+    connect(watcher, &QFutureWatcher<RobotYoloSegResult>::finished, this, [this, watcher, imagePath]() {
+        RobotYoloSegResult result;
+        try
+        {
+            result = watcher->result();
+        }
+        catch (const std::exception& exception)
+        {
+            result.success = false;
+            result.errorMessage = QString::fromUtf8(exception.what());
+        }
+        catch (...)
+        {
+            result.success = false;
+            result.errorMessage = tr("推理发生未知异常");
+        }
+        watcher->deleteLater();
+
+        if (!yoloSegPanel_)
+        {
+            return;
+        }
+
+        yoloSegPanel_->setBusy(false);
+        if (!result.success)
+        {
+            const QString message = result.errorMessage.isEmpty()
+                ? tr("推理失败")
+                : result.errorMessage;
+            yoloSegPanel_->setStatusText(message);
+            updateStatus(message);
+            return;
+        }
+
+        previewMode_ = PreviewMode::YoloSeg;
+        yoloCurrentResult_ = result;
+        yoloAllDetections_ = result.detections;
+        yoloDetectionRemovedFlags_.assign(yoloAllDetections_.size(), false);
+        if (yoloSourceBgr_.empty())
+        {
+            QString sourceError;
+            RobotColorImageLoader::loadBgrImage(imagePath, yoloSourceBgr_, sourceError);
+        }
+        yoloAnnotatedImage_ = RobotYoloSegEngine::toQImage(result.annotatedBgr);
+        yoloSegPanel_->setInferenceResult(result, imagePath);
+        yoloSegPanel_->setStatusText(
+            tr("推理完成，检测到 %1 个目标").arg(static_cast<int>(result.detections.size())));
+        buildYoloDepthSegPreview(result);
+        buildAndEmitYoloPointCloud(result);
+        resetImageZoom();
+        updateImagePreview();
+        updateYoloPreviewViewControls();
+        if (imagePage_)
+        {
+            imagePage_->setFocus();
+        }
+        updateStatus(tr("YOLO 推理完成: %1 个目标").arg(static_cast<int>(result.detections.size())));
+        RV_LOG_INFO(tr("YOLO 分割推理完成: %1 个目标").arg(static_cast<int>(result.detections.size())));
+    });
+
+    watcher->setFuture(QtConcurrent::run([this, imagePath, params]() {
+        RobotYoloSegResult result;
+        try
+        {
+            QString errorMessage;
+            if (!yoloEngine_.inferFromFile(imagePath, params, result, errorMessage))
+            {
+                result.success = false;
+                result.errorMessage = errorMessage;
+            }
+        }
+        catch (const std::exception& exception)
+        {
+            result.success = false;
+            result.errorMessage = QString::fromUtf8(exception.what());
+        }
+        catch (...)
+        {
+            result.success = false;
+            result.errorMessage = QStringLiteral("推理发生未知异常");
+        }
+        return result;
+    }));
+}
+
+void RobotHandEyeModule::buildYoloDepthSegPreview(const RobotYoloSegResult& result)
+{
+    yoloDepthSegImage_ = QImage();
+    if (!yoloSegPanel_)
+    {
+        updateYoloPreviewViewControls();
+        return;
+    }
+
+    const QString depthPath = yoloSegPanel_->selectedDepthPath();
+    if (depthPath.isEmpty())
+    {
+        updateYoloPreviewViewControls();
+        return;
+    }
+
+    cv::Mat depthImage;
+    QString depthError;
+    if (!RobotDepthPointCloudBuilder::loadDepthImage(depthPath, depthImage, depthError))
+    {
+        RV_LOG_ERROR(depthError);
+        updateYoloPreviewViewControls();
+        return;
+    }
+
+    if (!result.annotatedBgr.empty())
+    {
+        const cv::Size rgbSize = result.annotatedBgr.size();
+        if (depthImage.cols != rgbSize.width || depthImage.rows != rgbSize.height)
+        {
+            RV_LOG_ERROR(
+                tr("深度图尺寸 %1×%2 与 RGB %3×%4 不一致，无法显示深度映射")
+                    .arg(depthImage.cols)
+                    .arg(depthImage.rows)
+                    .arg(rgbSize.width)
+                    .arg(rgbSize.height));
+            updateYoloPreviewViewControls();
+            return;
+        }
+    }
+
+    cv::Mat depthAnnotatedBgr;
+    QString renderError;
+    if (!RobotYoloDepthOverlay::renderDepthWithSegOverlay(
+            depthImage,
+            result.detections,
+            depthAnnotatedBgr,
+            renderError))
+    {
+        RV_LOG_ERROR(renderError);
+        updateYoloPreviewViewControls();
+        return;
+    }
+
+    yoloDepthSegImage_ = RobotYoloSegEngine::toQImage(depthAnnotatedBgr);
+    yoloImageView_ = YoloImageView::DepthSegmentation;
+    updateYoloPreviewViewControls();
+}
+
+void RobotHandEyeModule::buildAndEmitYoloPointCloud(const RobotYoloSegResult& result)
+{
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    const QString depthPath = yoloSegPanel_->selectedDepthPath();
+    if (depthPath.isEmpty())
+    {
+        return;
+    }
+
+    cv::Mat depthImage;
+    QString depthError;
+    if (!RobotDepthPointCloudBuilder::loadDepthImage(depthPath, depthImage, depthError))
+    {
+        yoloSegPanel_->setStatusText(depthError);
+        updateStatus(depthError);
+        RV_LOG_ERROR(depthError);
+        return;
+    }
+
+    if (!result.annotatedBgr.empty())
+    {
+        const cv::Size rgbSize = result.annotatedBgr.size();
+        if (depthImage.cols != rgbSize.width || depthImage.rows != rgbSize.height)
+        {
+            const QString message = tr(
+                "深度图尺寸 %1×%2 与 RGB %3×%4 不一致，无法逐像素对应")
+                .arg(depthImage.cols)
+                .arg(depthImage.rows)
+                .arg(rgbSize.width)
+                .arg(rgbSize.height);
+            yoloSegPanel_->setStatusText(message);
+            updateStatus(message);
+            RV_LOG_ERROR(message);
+            return;
+        }
+    }
+
+    const cv::Mat featureMask = RobotYoloDepthOverlay::buildFeatureMask(
+        result,
+        depthImage.size());
+
+    RobotDepthPointCloudBuilder::Options options;
+    const double requestedDepthScale = yoloSegPanel_->depthScale();
+    options.depthScale = requestedDepthScale;
+    double resolvedDepthScale = requestedDepthScale;
+    options.resolvedDepthScale = &resolvedDepthScale;
+
+    const RobotCameraIntrinsics camera = yoloSegPanel_->currentCameraIntrinsics();
+    const RobotPclIntrinsics pclIntrinsics{camera.fx, camera.fy, camera.cx, camera.cy};
+
+    RobotColoredPointCloud cloud;
+    QString cloudError;
+    if (!RobotDepthPointCloudBuilder::buildFromDepthAndMask(
+            depthImage,
+            featureMask,
+            pclIntrinsics,
+            options,
+            cloud,
+            cloudError))
+    {
+        yoloSegPanel_->setStatusText(cloudError);
+        updateStatus(cloudError);
+        RV_LOG_ERROR(cloudError);
+        return;
+    }
+
+    if (std::abs(resolvedDepthScale - requestedDepthScale) > 1e-9)
+    {
+        yoloSegPanel_->applyUiSettings(yoloSegPanel_->currentCameraIntrinsics(), resolvedDepthScale);
+        RV_LOG_INFO(
+            tr("已自动校正深度缩放：%1 → %2（请确认与深度图单位一致）")
+                .arg(requestedDepthScale, 0, 'g', 6)
+                .arg(resolvedDepthScale, 0, 'g', 6));
+    }
+
+    const QString displayName = tr("YOLO 点云");
+    const QString objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto model = robotCreatePointCloudModel(objectId, displayName, depthPath, cloud);
+    if (!model)
+    {
+        yoloSegPanel_->setStatusText(tr("无法创建 YOLO 点云对象"));
+        updateStatus(tr("无法创建 YOLO 点云对象"));
+        RV_LOG_ERROR(tr("无法创建 YOLO 点云对象"));
+        return;
+    }
+
+    // 每个检测实例单独反投影为特征块，供轨迹规划选择。
+    std::vector<RobotPointCloudFeatureBlock> blocks;
+    blocks.reserve(result.detections.size());
+    for (size_t index = 0; index < result.detections.size(); ++index)
+    {
+        const RobotYoloSegDetection& detection = result.detections[index];
+        const cv::Mat detectionMask =
+            RobotYoloDepthOverlay::buildDetectionMask(detection, depthImage.size());
+        if (detectionMask.empty())
+        {
+            continue;
+        }
+
+        RobotDepthPointCloudBuilder::Options blockOptions = options;
+        blockOptions.autoAdjustDepthUnit = false;
+        blockOptions.depthScale = resolvedDepthScale;
+        blockOptions.resolvedDepthScale = nullptr;
+
+        RobotColoredPointCloud blockCloud;
+        QString blockError;
+        if (!RobotDepthPointCloudBuilder::buildFeatureOnlyFromDepthAndMask(
+                depthImage,
+                detectionMask,
+                pclIntrinsics,
+                blockOptions,
+                blockCloud,
+                blockError) ||
+            blockCloud.empty())
+        {
+            continue;
+        }
+
+        RobotPointCloudFeatureBlock block;
+        block.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        block.label = detection.className.isEmpty()
+            ? tr("特征块 %1").arg(static_cast<int>(index) + 1)
+            : tr("%1 #%2").arg(detection.className).arg(static_cast<int>(index) + 1);
+        block.cloud = std::move(blockCloud);
+        blocks.push_back(std::move(block));
+    }
+    model->setFeatureBlocks(std::move(blocks));
+
+    Q_EMIT yoloPointCloudModelReady(model);
+
+    float minX = std::numeric_limits<float>::max();
+    float maxX = std::numeric_limits<float>::lowest();
+    float minY = std::numeric_limits<float>::max();
+    float maxY = std::numeric_limits<float>::lowest();
+    float minZ = std::numeric_limits<float>::max();
+    float maxZ = std::numeric_limits<float>::lowest();
+    for (const auto& point : cloud.cloud)
+    {
+        minX = std::min(minX, point.x);
+        maxX = std::max(maxX, point.x);
+        minY = std::min(minY, point.y);
+        maxY = std::max(maxY, point.y);
+        minZ = std::min(minZ, point.z);
+        maxZ = std::max(maxZ, point.z);
+    }
+    RV_LOG_INFO(
+        tr("YOLO 点云范围 (m): X[%1,%2] Y[%3,%4] Z[%5,%6]，depthScale=%7")
+            .arg(minX, 0, 'f', 3)
+            .arg(maxX, 0, 'f', 3)
+            .arg(minY, 0, 'f', 3)
+            .arg(maxY, 0, 'f', 3)
+            .arg(minZ, 0, 'f', 3)
+            .arg(maxZ, 0, 'f', 3)
+            .arg(resolvedDepthScale, 0, 'g', 6));
+
+    yoloSegPanel_->setStatusText(
+        tr("推理完成：%1 个目标，点云 %2 点（红=特征，绿=背景）")
+            .arg(static_cast<int>(result.detections.size()))
+            .arg(model->cloud().pointCount()));
+    updateStatus(tr("YOLO 点云已生成: %1 点").arg(model->cloud().pointCount()));
+    RV_LOG_INFO(tr("YOLO 点云已生成: %1 点").arg(model->cloud().pointCount()));
+}
+
+void RobotHandEyeModule::syncYoloDetectionState()
+{
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    yoloCurrentResult_.detections.clear();
+    yoloCurrentResult_.detections.reserve(yoloAllDetections_.size());
+    for (size_t index = 0; index < yoloAllDetections_.size(); ++index)
+    {
+        const bool removed = index < yoloDetectionRemovedFlags_.size() && yoloDetectionRemovedFlags_[index];
+        if (!removed)
+        {
+            yoloCurrentResult_.detections.push_back(yoloAllDetections_[index]);
+        }
+    }
+
+    if (!yoloSourceBgr_.empty())
+    {
+        RobotYoloSegEngine::renderAnnotatedImage(
+            yoloSourceBgr_,
+            yoloCurrentResult_.detections,
+            yoloCurrentResult_.annotatedBgr);
+        yoloAnnotatedImage_ = RobotYoloSegEngine::toQImage(yoloCurrentResult_.annotatedBgr);
+    }
+
+    const int activeCount = static_cast<int>(yoloCurrentResult_.detections.size());
+    const int totalCount = static_cast<int>(yoloAllDetections_.size());
+    yoloSegPanel_->updateDetectionSummary(activeCount, totalCount);
+    yoloSegPanel_->setStatusText(
+        tr("当前显示 %1 / %2 个特征，点云与预览已同步")
+            .arg(activeCount)
+            .arg(totalCount));
+
+    if (!yoloCurrentResult_.detections.empty() || !yoloSegPanel_->selectedDepthPath().isEmpty())
+    {
+        buildYoloDepthSegPreview(yoloCurrentResult_);
+        buildAndEmitYoloPointCloud(yoloCurrentResult_);
+    }
+
+    if (previewMode_ == PreviewMode::YoloSeg)
+    {
+        updateImagePreview();
+        updateYoloPreviewViewControls();
+    }
+
+    updateStatus(tr("YOLO 特征已更新: 显示 %1 / %2").arg(activeCount).arg(totalCount));
+    RV_LOG_INFO(tr("YOLO 特征已更新: 显示 %1 / %2").arg(activeCount).arg(totalCount));
+    notifyDirty();
+}
+
+void RobotHandEyeModule::onYoloViewDetectionResults()
+{
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    RobotYoloDetectionResultDialog dialog(this);
+    dialog.setDetectionStates(yoloAllDetections_, yoloDetectionRemovedFlags_);
+    connect(&dialog, &RobotYoloDetectionResultDialog::detectionsChanged, this, [this, &dialog]() {
+        yoloAllDetections_ = dialog.allDetections();
+        yoloDetectionRemovedFlags_ = dialog.removedFlags();
+        syncYoloDetectionState();
+    });
+    dialog.exec();
+}
+
+void RobotHandEyeModule::setupImageCentralPage()
+{
+    imagePage_ = new QWidget;
+    imagePage_->setFocusPolicy(Qt::StrongFocus);
+    imagePage_->installEventFilter(this);
+    auto* imagePageLayout = new QVBoxLayout(imagePage_);
+    imagePageLayout->setContentsMargins(0, 0, 0, 0);
+
+    auto* imageScroll = new QScrollArea;
+    imageScroll_ = imageScroll;
+    imageScroll->setWidgetResizable(true);
+    imageScroll->setFrameShape(QFrame::NoFrame);
+    imageScroll->setStyleSheet(
+        QStringLiteral("background: %1; border: 1px solid %2; border-radius: 4px;")
+            .arg(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).inputBackground,
+                 RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).border));
+    imageScroll->setFocusPolicy(Qt::StrongFocus);
+    imageLabel_ = new QLabel;
+    imageLabel_->setAlignment(Qt::AlignCenter);
+    imageLabel_->setMinimumSize(480, 360);
+    imageLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    imageLabel_->setStyleSheet(
+        QStringLiteral("color: %1; background: %2;")
+            .arg(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).mutedText,
+                 RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).inputBackground));
+    imageLabel_->setText(tr("请加载标定板图像"));
+    imageScroll->setWidget(imageLabel_);
+    imageScrollViewport_ = imageScroll->viewport();
+    imageScrollViewport_->installEventFilter(this);
+    imageScrollViewport_->setMouseTracking(true);
+    imagePageLayout->addWidget(imageScroll, 1);
+
+    auto* imageNavLayout = new QHBoxLayout;
+    prevImageButton_ = new QPushButton(tr("上一张 (A)"));
+    nextImageButton_ = new QPushButton(tr("下一张 (D)"));
+    yoloRgbViewButton_ = new QPushButton(tr("RGB 分割"));
+    yoloDepthViewButton_ = new QPushButton(tr("深度映射"));
+    yoloRgbViewButton_->setCheckable(true);
+    yoloDepthViewButton_->setCheckable(true);
+    yoloRgbViewButton_->setVisible(false);
+    yoloDepthViewButton_->setVisible(false);
+    yoloRgbViewButton_->setChecked(true);
+    imageIndexLabel_ = new QLabel(tr("0 / 0"));
+    imageIndexLabel_->setAlignment(Qt::AlignCenter);
+    imageNavLayout->addWidget(prevImageButton_);
+    imageNavLayout->addWidget(yoloRgbViewButton_);
+    imageNavLayout->addWidget(yoloDepthViewButton_);
+    imageNavLayout->addWidget(imageIndexLabel_, 1);
+    imageNavLayout->addWidget(nextImageButton_);
+    imagePageLayout->addLayout(imageNavLayout);
+
+    connect(prevImageButton_, &QPushButton::clicked, this, &RobotHandEyeModule::showPreviousImage);
+    connect(nextImageButton_, &QPushButton::clicked, this, &RobotHandEyeModule::showNextImage);
+    connect(yoloRgbViewButton_, &QPushButton::clicked, this, [this]() {
+        setYoloImageView(YoloImageView::RgbSegmentation);
+    });
+    connect(yoloDepthViewButton_, &QPushButton::clicked, this, [this]() {
+        setYoloImageView(YoloImageView::DepthSegmentation);
+    });
+
+    updateYoloPreviewViewControls();
+
+    auto* previousShortcut = new QShortcut(QKeySequence(Qt::Key_A), imagePage_);
+    previousShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(previousShortcut, &QShortcut::activated, this, [this]() {
+        if (!calibrationDockActive_ || isTextInputFocused())
+        {
+            return;
+        }
+        showPreviousImage();
+    });
+
+    auto* nextShortcut = new QShortcut(QKeySequence(Qt::Key_D), imagePage_);
+    nextShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(nextShortcut, &QShortcut::activated, this, [this]() {
+        if (!calibrationDockActive_ || isTextInputFocused())
+        {
+            return;
+        }
+        showNextImage();
+    });
+
+    updateImageNavigationControls();
+    notifyImagePreviewAvailabilityChanged();
+}
+
+CalibrationType RobotHandEyeModule::currentCalibrationType() const
+{
+    return eyeInHandRadio_->isChecked() ? CalibrationType::EyeInHand : CalibrationType::EyeToHand;
+}
+
+BoardParams RobotHandEyeModule::currentBoardParams() const
+{
+    BoardParams board;
+    board.cols = boardColsSpin_->value();
+    board.rows = boardRowsSpin_->value();
+    board.squareSizeMm = squareSizeSpin_->value();
+    return board;
+}
+
+RobotCameraIntrinsics RobotHandEyeModule::currentCameraIntrinsics() const
+{
+    RobotCameraIntrinsics intrinsics;
+    intrinsics.fx = fxSpin_->value();
+    intrinsics.fy = fySpin_->value();
+    intrinsics.cx = cxSpin_->value();
+    intrinsics.cy = cySpin_->value();
+    intrinsics.k1 = k1Spin_->value();
+    intrinsics.k2 = k2Spin_->value();
+    intrinsics.p1 = p1Spin_->value();
+    intrinsics.p2 = p2Spin_->value();
+    return intrinsics;
+}
+
+RobotEulerType RobotHandEyeModule::currentRobotEulerType() const
+{
+    if (!robotEulerTypeCombo_)
+    {
+        return RobotEulerType::FixedRxRyRz;
+    }
+
+    const int index = robotEulerTypeCombo_->currentIndex();
+    if (index < 0)
+    {
+        return RobotEulerType::FixedRxRyRz;
+    }
+
+    return static_cast<RobotEulerType>(robotEulerTypeCombo_->itemData(index).toInt());
+}
+
+Pose6d RobotHandEyeModule::currentRobotPose() const
+{
+    Pose6d pose;
+    pose.x = poseXSpin_->value();
+    pose.y = poseYSpin_->value();
+    pose.z = poseZSpin_->value();
+    pose.rx = poseRxSpin_->value();
+    pose.ry = poseRySpin_->value();
+    pose.rz = poseRzSpin_->value();
+    return pose;
+}
+
+void RobotHandEyeModule::setRobotPose(const Pose6d& pose)
+{
+    poseXSpin_->setValue(pose.x);
+    poseYSpin_->setValue(pose.y);
+    poseZSpin_->setValue(pose.z);
+    poseRxSpin_->setValue(pose.rx);
+    poseRySpin_->setValue(pose.ry);
+    poseRzSpin_->setValue(pose.rz);
+}
+
+void RobotHandEyeModule::setRobotPoseDisplay(const Pose6d& pose)
+{
+    loadingPoseUi_ = true;
+    setRobotPose(pose);
+    loadingPoseUi_ = false;
+}
+
+void RobotHandEyeModule::setPoseSpinsEditable(bool editable)
+{
+    const auto spins = {
+        poseXSpin_, poseYSpin_, poseZSpin_, poseRxSpin_, poseRySpin_, poseRzSpin_};
+    for (auto* spin : spins)
+    {
+        if (spin)
+        {
+            spin->setReadOnly(!editable);
+            spin->setButtonSymbols(editable ? QAbstractSpinBox::UpDownArrows : QAbstractSpinBox::NoButtons);
+        }
+    }
+}
+
+void RobotHandEyeModule::loadGlobalImagePoseBindings()
+{
+    QString message;
+    QMap<QString, Pose6d> bindings;
+    if (RobotCalibrationDataLoader::loadGlobalBindings(bindings, message))
+    {
+        for (auto it = bindings.constBegin(); it != bindings.constEnd(); ++it)
+        {
+            imagePoseBindings_.insert(it.key(), it.value());
+        }
+    }
+}
+
+void RobotHandEyeModule::persistCurrentImagePoseBindings()
+{
+    QString message;
+    if (!currentImageFolderPath_.isEmpty())
+    {
+        if (!RobotCalibrationDataLoader::saveToFolder(
+                currentImageFolderPath_,
+                imagePaths_,
+                imagePoseBindings_,
+                message))
+        {
+            RV_LOG_WARN(tr("保存文件夹位姿绑定失败: %1").arg(message));
+        }
+        return;
+    }
+
+    if (!RobotCalibrationDataLoader::saveGlobalBindings(imagePoseBindings_, message))
+    {
+        RV_LOG_WARN(tr("保存位姿绑定失败: %1").arg(message));
+    }
+}
+
+void RobotHandEyeModule::bindPoseToCurrentImage(const Pose6d& pose)
+{
+    if (currentImagePath_.isEmpty())
+    {
+        return;
+    }
+
+    imagePoseBindings_.insert(currentImagePath_, pose);
+    updatePoseDeltaLabel();
+    persistCurrentImagePoseBindings();
+    refreshDataManagerState();
+    notifyDirty();
+}
+
+bool RobotHandEyeModule::promptPoseForSingleImage(const QString& imagePath)
+{
+    Pose6d initialPose;
+    if (imagePoseBindings_.contains(imagePath))
+    {
+        initialPose = imagePoseBindings_.value(imagePath);
+    }
+
+    RobotPoseInputDialog dialog(imagePath, initialPose, this);
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return false;
+    }
+
+    bindPoseToCurrentImage(dialog.pose());
+    updatePosePanelForCurrentImage();
+    return true;
+}
+
+void RobotHandEyeModule::updatePosePanelForCurrentImage()
+{
+    if (!poseBindingInfoLabel_ || !editImagePoseButton_)
+    {
+        return;
+    }
+
+    if (currentImagePath_.isEmpty())
+    {
+        poseBindingInfoLabel_->setText(tr("当前图像: 未加载"));
+        poseDeltaLabel_->setText(tr("相对上一张: --"));
+        editImagePoseButton_->setEnabled(false);
+        setRobotPoseDisplay({});
+        return;
+    }
+
+    const QString fileName = QFileInfo(currentImagePath_).fileName();
+    if (imagePoseBindings_.contains(currentImagePath_))
+    {
+        poseBindingInfoLabel_->setText(tr("当前图像: %1（已绑定位姿）").arg(fileName));
+        setRobotPoseDisplay(imagePoseBindings_.value(currentImagePath_));
+    }
+    else
+    {
+        poseBindingInfoLabel_->setText(tr("当前图像: %1（未绑定位姿）").arg(fileName));
+        setRobotPoseDisplay({});
+    }
+
+    updatePoseDeltaLabel();
+    editImagePoseButton_->setEnabled(true);
+    if (poseEditingEnabled_)
+    {
+        poseEditingEnabled_ = false;
+        setPoseSpinsEditable(false);
+        editImagePoseButton_->setText(tr("修改标定图像位姿"));
+    }
+}
+
+void RobotHandEyeModule::updatePoseDeltaLabel()
+{
+    if (!poseDeltaLabel_)
+    {
+        return;
+    }
+
+    if (currentImageIndex_ <= 0 || currentImagePath_.isEmpty())
+    {
+        poseDeltaLabel_->setText(tr("相对上一张: --"));
+        return;
+    }
+
+    const QString previousPath = imagePaths_.at(currentImageIndex_ - 1);
+    if (!imagePoseBindings_.contains(currentImagePath_) || !imagePoseBindings_.contains(previousPath))
+    {
+        poseDeltaLabel_->setText(tr("相对上一张: 缺少位姿绑定"));
+        return;
+    }
+
+    const Pose6d currentPose = imagePoseBindings_.value(currentImagePath_);
+    const Pose6d previousPose = imagePoseBindings_.value(previousPath);
+    poseDeltaLabel_->setText(
+        tr("相对上一张 Δ: X=%1 Y=%2 Z=%3  Rx=%4 Ry=%5 Rz=%6")
+            .arg(currentPose.x - previousPose.x, 0, 'f', 3)
+            .arg(currentPose.y - previousPose.y, 0, 'f', 3)
+            .arg(currentPose.z - previousPose.z, 0, 'f', 3)
+            .arg(currentPose.rx - previousPose.rx, 0, 'f', 3)
+            .arg(currentPose.ry - previousPose.ry, 0, 'f', 3)
+            .arg(currentPose.rz - previousPose.rz, 0, 'f', 3));
+}
+
+void RobotHandEyeModule::onEditImagePose()
+{
+    if (currentImagePath_.isEmpty())
+    {
+        return;
+    }
+
+    if (!poseEditingEnabled_)
+    {
+        poseEditingEnabled_ = true;
+        setPoseSpinsEditable(true);
+        editImagePoseButton_->setText(tr("完成修改"));
+        return;
+    }
+
+    poseEditingEnabled_ = false;
+    setPoseSpinsEditable(false);
+    editImagePoseButton_->setText(tr("修改标定图像位姿"));
+    bindPoseToCurrentImage(currentRobotPose());
+    updateStatus(tr("已更新图像位姿绑定: %1").arg(QFileInfo(currentImagePath_).fileName()));
+}
+
+void RobotHandEyeModule::onPoseBindingChanged()
+{
+    if (loadingPoseUi_ || !poseEditingEnabled_ || currentImagePath_.isEmpty())
+    {
+        return;
+    }
+
+    bindPoseToCurrentImage(currentRobotPose());
+}
+
+void RobotHandEyeModule::onCalibrationTypeChanged()
+{
+    session_.setCalibrationType(currentCalibrationType());
+    updateTypeDescription();
+    updateStatus(tr("已切换标定类型: %1").arg(calibrationTypeToString(currentCalibrationType())));
+    if (!loadingSettings_)
+    {
+        notifyDirty();
+    }
+}
+
+void RobotHandEyeModule::updateTypeDescription()
+{
+    if (eyeInHandRadio_->isChecked())
+    {
+        typeDescriptionLabel_->setText(
+            tr("相机安装在机器人末端。求解相机坐标系到末端法兰坐标系的变换矩阵。参考算法至少需要 5 组样本。"));
+    }
+    else
+    {
+        typeDescriptionLabel_->setText(
+            tr("相机固定在外部。求解相机坐标系到机器人基坐标系的变换矩阵。参考算法至少需要 5 组样本。"));
+    }
+}
+
+void RobotHandEyeModule::updateStatus(const QString& message)
+{
+    RV_LOG_INFO(message);
+    if (auto* mainWindow = qobject_cast<QMainWindow*>(window()))
+    {
+        mainWindow->statusBar()->showMessage(message, 5000);
+    }
+}
+
+void RobotHandEyeModule::resetImageZoom()
+{
+    imageZoomFactor_ = 1.0;
+}
+
+void RobotHandEyeModule::setYoloImageView(YoloImageView view)
+{
+    if (view == YoloImageView::DepthSegmentation && yoloDepthSegImage_.isNull())
+    {
+        return;
+    }
+
+    yoloImageView_ = view;
+    updateYoloPreviewViewControls();
+    resetImageZoom();
+    updateImagePreview();
+}
+
+void RobotHandEyeModule::updateYoloPreviewViewControls()
+{
+    const bool yoloMode = previewMode_ == PreviewMode::YoloSeg;
+    if (yoloRgbViewButton_)
+    {
+        yoloRgbViewButton_->setVisible(yoloMode);
+        yoloRgbViewButton_->setChecked(yoloImageView_ == YoloImageView::RgbSegmentation);
+    }
+    if (yoloDepthViewButton_)
+    {
+        yoloDepthViewButton_->setVisible(yoloMode);
+        yoloDepthViewButton_->setEnabled(!yoloDepthSegImage_.isNull());
+        yoloDepthViewButton_->setChecked(yoloImageView_ == YoloImageView::DepthSegmentation);
+    }
+}
+
+void RobotHandEyeModule::notifyImagePreviewAvailabilityChanged()
+{
+    bool available = false;
+    if (previewMode_ == PreviewMode::YoloSeg)
+    {
+        available = !yoloSourceImage_.isNull() || !yoloAnnotatedImage_.isNull() || !yoloDepthSegImage_.isNull();
+    }
+    else
+    {
+        available = !currentDisplayImage_.isNull();
+    }
+
+    if (imagePreviewAvailable_ == available)
+    {
+        return;
+    }
+
+    imagePreviewAvailable_ = available;
+    Q_EMIT imagePreviewAvailableChanged(available);
+}
+
+void RobotHandEyeModule::updateImagePreview()
+{
+    if (!imageLabel_ || !imageScroll_)
+    {
+        return;
+    }
+
+    QImage previewImage;
+    if (previewMode_ == PreviewMode::YoloSeg)
+    {
+        if (yoloImageView_ == YoloImageView::DepthSegmentation && !yoloDepthSegImage_.isNull())
+        {
+            previewImage = yoloDepthSegImage_;
+        }
+        else
+        {
+            previewImage = yoloAnnotatedImage_.isNull() ? yoloSourceImage_ : yoloAnnotatedImage_;
+        }
+        if (previewImage.isNull())
+        {
+            imageLabel_->clear();
+            imageLabel_->setText(tr("请在 YOLO 分割面板选择图片"));
+            imageScroll_->setWidgetResizable(true);
+            notifyImagePreviewAvailabilityChanged();
+            return;
+        }
+    }
+    else if (currentDisplayImage_.isNull())
+    {
+        resetImageZoom();
+        imagePaths_.clear();
+        currentImageIndex_ = -1;
+        imageLabel_->clear();
+        imageLabel_->setText(tr("请加载标定板图像"));
+        imageScroll_->setWidgetResizable(true);
+        updateImageNavigationControls();
+        updatePosePanelForCurrentImage();
+        notifyImagePreviewAvailabilityChanged();
+        return;
+    }
+    else
+    {
+        previewImage = currentDisplayImage_;
+    }
+
+    imageLabel_->setText(QString());
+    const QSize viewportSize = imageScroll_->viewport()->size();
+    QSize fitSize = previewImage.size();
+    if (viewportSize.isValid() && !viewportSize.isEmpty())
+    {
+        fitSize.scale(viewportSize, Qt::KeepAspectRatio);
+    }
+
+    const int displayWidth = qMax(1, static_cast<int>(fitSize.width() * imageZoomFactor_));
+    const int displayHeight = qMax(1, static_cast<int>(fitSize.height() * imageZoomFactor_));
+
+    imageLabel_->setPixmap(QPixmap::fromImage(previewImage).scaled(
+        displayWidth,
+        displayHeight,
+        Qt::KeepAspectRatio,
+        Qt::SmoothTransformation));
+    imageLabel_->setFixedSize(displayWidth, displayHeight);
+    imageScroll_->setWidgetResizable(false);
+    notifyImagePreviewAvailabilityChanged();
+}
+
+void RobotHandEyeModule::persistSamples()
+{
+    QString message;
+    if (!RobotCalibrationSampleStore::save(session_.calibrationType(), session_.samples(), message))
+    {
+        RV_LOG_WARN(tr("样本保存失败: %1").arg(message));
+    }
+}
+
+void RobotHandEyeModule::loadPersistedSamples()
+{
+    CalibrationType type = session_.calibrationType();
+    std::vector<RobotCalibrationSample> samples;
+    QString message;
+    if (!RobotCalibrationSampleStore::load(type, samples, message))
+    {
+        return;
+    }
+
+    applyImportedSamples(type, samples);
+    RV_LOG_INFO(tr("已加载 %1 组样本: %2").arg(samples.size()).arg(message));
+}
+
+void RobotHandEyeModule::applyImportedSamples(
+    CalibrationType type,
+    const std::vector<RobotCalibrationSample>& samples)
+{
+    session_.setCalibrationType(type);
+    session_.setSamples(samples);
+
+    if (type == CalibrationType::EyeInHand)
+    {
+        eyeInHandRadio_->setChecked(true);
+    }
+    else
+    {
+        eyeToHandRadio_->setChecked(true);
+    }
+
+    onCalibrationTypeChanged();
+    refreshDataManagerState();
+}
+
+void RobotHandEyeModule::syncUiFromSession()
+{
+    const auto board = session_.boardParams();
+    boardColsSpin_->setValue(board.cols);
+    boardRowsSpin_->setValue(board.rows);
+    squareSizeSpin_->setValue(board.squareSizeMm);
+
+    const auto intrinsics = session_.cameraIntrinsics();
+    fxSpin_->setValue(intrinsics.fx);
+    fySpin_->setValue(intrinsics.fy);
+    cxSpin_->setValue(intrinsics.cx);
+    cySpin_->setValue(intrinsics.cy);
+    k1Spin_->setValue(intrinsics.k1);
+    k2Spin_->setValue(intrinsics.k2);
+    p1Spin_->setValue(intrinsics.p1);
+    p2Spin_->setValue(intrinsics.p2);
+
+    if (robotEulerTypeCombo_)
+    {
+        const int target = static_cast<int>(session_.robotEulerType());
+        for (int i = 0; i < robotEulerTypeCombo_->count(); ++i)
+        {
+            if (robotEulerTypeCombo_->itemData(i).toInt() == target)
+            {
+                robotEulerTypeCombo_->setCurrentIndex(i);
+                break;
+            }
+        }
+    }
+
+    if (session_.calibrationType() == CalibrationType::EyeInHand)
+    {
+        eyeInHandRadio_->setChecked(true);
+    }
+    else
+    {
+        eyeToHandRadio_->setChecked(true);
+    }
+
+    updateTypeDescription();
+}
+
+void RobotHandEyeModule::onLoadImageMenu()
+{
+    QMenu menu(this);
+    QAction* singleImageAction = menu.addAction(tr("单张图像..."));
+    QAction* folderAction = menu.addAction(tr("图像文件夹..."));
+    QAction* selectedAction = menu.exec(QCursor::pos());
+    if (selectedAction == singleImageAction)
+    {
+        onLoadSingleImage();
+    }
+    else if (selectedAction == folderAction)
+    {
+        onLoadImageFolder();
+    }
+}
+
+void RobotHandEyeModule::onLoadSingleImage()
+{
+    const QString filePath = QFileDialog::getOpenFileName(
+        this, tr("加载标定图像"), QString(),
+        tr("图像文件 (*.png *.jpg *.jpeg *.bmp *.tif *.tiff);;所有文件 (*.*)"));
+
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    currentImageFolderPath_.clear();
+    loadImagePathList({filePath}, 0);
+    if (!imagePoseBindings_.contains(filePath))
+    {
+        promptPoseForSingleImage(filePath);
+    }
+    else
+    {
+        updatePosePanelForCurrentImage();
+    }
+    updateStatus(tr("已加载图像: %1").arg(filePath));
+    saveSettings();
+}
+
+void RobotHandEyeModule::onLoadImageFolder()
+{
+    const QString folderPath = QFileDialog::getExistingDirectory(
+        this, tr("加载图像文件夹"), QString(), QFileDialog::ShowDirsOnly);
+    if (folderPath.isEmpty())
+    {
+        return;
+    }
+
+    const QStringList imageFiles = collectImagesFromDirectory(folderPath);
+    if (imageFiles.isEmpty())
+    {
+        QMessageBox::warning(this, tr("加载失败"), tr("文件夹中未找到支持的图像文件:\n%1").arg(folderPath));
+        return;
+    }
+
+    currentImageFolderPath_ = folderPath;
+    QMap<QString, Pose6d> folderBindings;
+    QString poseMessage;
+    if (RobotCalibrationDataLoader::loadFromFolder(folderPath, folderBindings, poseMessage))
+    {
+        for (auto it = folderBindings.constBegin(); it != folderBindings.constEnd(); ++it)
+        {
+            imagePoseBindings_.insert(it.key(), it.value());
+        }
+        RV_LOG_INFO(poseMessage);
+    }
+    else
+    {
+        RV_LOG_WARN(tr("未加载文件夹位姿绑定: %1").arg(poseMessage));
+    }
+
+    loadImagePathList(imageFiles, 0);
+    updateStatus(tr("已加载 %1 张图像: %2").arg(imageFiles.size()).arg(folderPath));
+    saveSettings();
+}
+
+QStringList RobotHandEyeModule::collectImagesFromDirectory(const QString& directoryPath) const
+{
+    QDir directory(directoryPath);
+    const QStringList nameFilters = {
+        QStringLiteral("*.png"),
+        QStringLiteral("*.jpg"),
+        QStringLiteral("*.jpeg"),
+        QStringLiteral("*.bmp"),
+        QStringLiteral("*.tif"),
+        QStringLiteral("*.tiff")
+    };
+
+    QStringList files = directory.entryList(nameFilters, QDir::Files, QDir::Name);
+    files.removeDuplicates();
+    std::sort(files.begin(), files.end(), [](const QString& left, const QString& right) {
+        return left.localeAwareCompare(right) < 0;
+    });
+
+    QStringList absolutePaths;
+    absolutePaths.reserve(files.size());
+    for (const QString& fileName : files)
+    {
+        absolutePaths.push_back(directory.absoluteFilePath(fileName));
+    }
+    return absolutePaths;
+}
+
+void RobotHandEyeModule::loadImagePathList(const QStringList& paths, int startIndex)
+{
+    if (paths.isEmpty())
+    {
+        return;
+    }
+
+    imagePaths_ = paths;
+    const int index = qBound(0, startIndex, paths.size() - 1);
+    if (!loadImageAtIndex(index))
+    {
+        imagePaths_.clear();
+        currentImageIndex_ = -1;
+        updateImageNavigationControls();
+    }
+
+    refreshDataManagerState();
+}
+
+bool RobotHandEyeModule::loadImageAtIndex(int index)
+{
+    if (index < 0 || index >= imagePaths_.size())
+    {
+        return false;
+    }
+
+    const QString filePath = imagePaths_.at(index);
+    QImage image(filePath);
+    if (image.isNull())
+    {
+        QMessageBox::warning(this, tr("加载失败"), tr("无法读取图像:\n%1").arg(filePath));
+        return false;
+    }
+
+    currentImageIndex_ = index;
+    currentImagePath_ = filePath;
+    previewMode_ = PreviewMode::Calibration;
+    cornersDetected_ = false;
+    currentCorners_.clear();
+    currentAnnotatedImage_ = QImage();
+    resetImageZoom();
+    currentDisplayImage_ = image;
+    cornerStatusLabel_->setText(tr("角点状态: 未检测"));
+    cornerStatusLabel_->setStyleSheet(
+        QStringLiteral("color: %1; background: transparent;")
+            .arg(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).mutedText));
+
+    updateImagePreview();
+    updateImageNavigationControls();
+    updateYoloPreviewViewControls();
+    updatePosePanelForCurrentImage();
+
+    if (imagePage_)
+    {
+        imagePage_->setFocus();
+    }
+    refreshDataManagerState();
+    return true;
+}
+
+void RobotHandEyeModule::showPreviousImage()
+{
+    if (imagePaths_.size() <= 1 || currentImageIndex_ <= 0)
+    {
+        return;
+    }
+
+    if (loadImageAtIndex(currentImageIndex_ - 1))
+    {
+        updateStatus(tr("当前图像: %1 / %2 - %3")
+                         .arg(currentImageIndex_ + 1)
+                         .arg(imagePaths_.size())
+                         .arg(QFileInfo(currentImagePath_).fileName()));
+    }
+}
+
+void RobotHandEyeModule::showNextImage()
+{
+    if (imagePaths_.size() <= 1 || currentImageIndex_ < 0 || currentImageIndex_ >= imagePaths_.size() - 1)
+    {
+        return;
+    }
+
+    if (loadImageAtIndex(currentImageIndex_ + 1))
+    {
+        updateStatus(tr("当前图像: %1 / %2 - %3")
+                         .arg(currentImageIndex_ + 1)
+                         .arg(imagePaths_.size())
+                         .arg(QFileInfo(currentImagePath_).fileName()));
+    }
+}
+
+void RobotHandEyeModule::setCalibrationDockActive(bool active)
+{
+    if (calibrationDockActive_ == active)
+    {
+        return;
+    }
+
+    calibrationDockActive_ = active;
+    updateImageNavigationControls();
+}
+
+void RobotHandEyeModule::updateImageNavigationControls()
+{
+    const int total = imagePaths_.size();
+    const int current = currentImageIndex_ >= 0 ? currentImageIndex_ + 1 : 0;
+    const bool showFolderNav = calibrationDockActive_;
+
+    if (imageIndexLabel_)
+    {
+        imageIndexLabel_->setVisible(showFolderNav);
+        imageIndexLabel_->setText(tr("%1 / %2").arg(current).arg(total));
+    }
+    if (prevImageButton_)
+    {
+        prevImageButton_->setVisible(showFolderNav);
+        prevImageButton_->setEnabled(showFolderNav && total > 1 && currentImageIndex_ > 0);
+    }
+    if (nextImageButton_)
+    {
+        nextImageButton_->setVisible(showFolderNav);
+        nextImageButton_->setEnabled(
+            showFolderNav && total > 1 && currentImageIndex_ >= 0 && currentImageIndex_ < total - 1);
+    }
+}
+
+bool RobotHandEyeModule::isTextInputFocused() const
+{
+    const QWidget* focusWidget = QApplication::focusWidget();
+    if (!focusWidget)
+    {
+        return false;
+    }
+
+    return qobject_cast<const QLineEdit*>(focusWidget)
+        || qobject_cast<const QAbstractSpinBox*>(focusWidget)
+        || qobject_cast<const QPlainTextEdit*>(focusWidget)
+        || qobject_cast<const QTableWidget*>(focusWidget);
+}
+
+void RobotHandEyeModule::onDetectCorners()
+{
+    if (currentImagePath_.isEmpty())
+    {
+        QMessageBox::information(this, tr("提示"), tr("请先加载标定图像。"));
+        return;
+    }
+
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+
+    QString message;
+    if (!session_.detectCornersForImage(currentImagePath_, currentDisplayImage_, currentCorners_, currentAnnotatedImage_, message))
+    {
+        RV_LOG_WARN(message);
+        QMessageBox::warning(this, tr("角点检测失败"), message);
+        return;
+    }
+
+    previewMode_ = PreviewMode::Calibration;
+
+    cornersDetected_ = true;
+    cornerStatusLabel_->setText(tr("角点状态: %1").arg(message));
+    cornerStatusLabel_->setStyleSheet(
+        QStringLiteral("color: %1; background: transparent; font-weight: bold;")
+            .arg(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).accent));
+    currentDisplayImage_ = currentAnnotatedImage_;
+    updateImagePreview();
+    updateStatus(message);
+}
+
+void RobotHandEyeModule::onAddSample()
+{
+    if (currentImagePath_.isEmpty())
+    {
+        QMessageBox::information(this, tr("提示"), tr("请先加载标定图像。"));
+        return;
+    }
+    if (!cornersDetected_)
+    {
+        QMessageBox::information(this, tr("提示"), tr("请先完成棋盘格角点检测。"));
+        return;
+    }
+    if (!imagePoseBindings_.contains(currentImagePath_))
+    {
+        QMessageBox::information(this, tr("提示"), tr("当前图像尚未绑定位姿，请先输入或修改位姿。"));
+        return;
+    }
+
+    session_.setCalibrationType(currentCalibrationType());
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+
+    QString message;
+    if (!session_.addSample(currentImagePath_, imagePoseBindings_.value(currentImagePath_), message))
+    {
+        RV_LOG_WARN(message);
+        QMessageBox::warning(this, tr("添加失败"), message);
+        return;
+    }
+
+    persistSamples();
+    updateStatus(message);
+    refreshDataManagerState();
+    notifyDirty();
+}
+
+void RobotHandEyeModule::onShowSampleList()
+{
+    RobotCalibrationSampleListDialog dialog(&session_, this);
+    dialog.exec();
+    if (dialog.samplesChanged())
+    {
+        persistSamples();
+        updateStatus(tr("样本列表已更新，共 %1 组").arg(session_.samples().size()));
+        notifyDirty();
+    }
+}
+
+void RobotHandEyeModule::onStartCalibration()
+{
+    session_.setCalibrationType(currentCalibrationType());
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+    session_.setRobotEulerType(currentRobotEulerType());
+
+    QString message;
+    if (!session_.runCalibration(message))
+    {
+        const auto& result = session_.lastResult();
+        logCalibrationTrace(result, false);
+        RV_LOG_ERROR(tr("========== 标定失败 =========="));
+        RV_LOG_ERROR(message);
+        QMessageBox::warning(this, tr("标定失败"), message);
+        return;
+    }
+
+    const auto& result = session_.lastResult();
+    const RobotTransform3d& transform = session_.resultTransform();
+
+    logCalibrationTrace(result, true);
+    RV_LOG_INFO(tr("========== 手眼标定结果 =========="));
+    RV_LOG_INFO(tr("标定类型: %1").arg(calibrationTypeToString(session_.calibrationType())));
+    RV_LOG_INFO(tr("欧拉角类型: %1").arg(robotEulerTypeDisplayName(currentRobotEulerType())));
+    RV_LOG_INFO(tr("有效样本数: %1").arg(session_.samples().size()));
+    RV_LOG_INFO(message);
+    RV_LOG_INFO(tr("平均样本残差: %1 mm").arg(result.meanSampleErrorMm, 0, 'f', 4));
+    RV_LOG_INFO(tr("最大样本残差: %1 mm").arg(result.maxSampleErrorMm, 0, 'f', 4));
+    RV_LOG_INFO(tr("变换矩阵 (4x4):"));
+    RV_LOG_INFO(transform.toString());
+
+    if (!result.sampleErrors.empty())
+    {
+        QString sampleErrorText = tr("各样本误差 (mm):");
+        for (size_t i = 0; i < result.sampleErrors.size(); ++i)
+        {
+            sampleErrorText += QStringLiteral(" [%1]=%2").arg(i + 1).arg(result.sampleErrors[i], 0, 'f', 4);
+        }
+        RV_LOG_INFO(sampleErrorText);
+    }
+
+    QString savedPath;
+    const bool saved = RobotCalibrationResultStore::saveLatest(
+        session_.calibrationType(),
+        transform,
+        result,
+        static_cast<int>(session_.samples().size()),
+        savedPath);
+    if (saved)
+    {
+        RV_LOG_INFO(tr("标定结果已保存: %1").arg(savedPath));
+    }
+    else
+    {
+        RV_LOG_WARN(tr("标定结果 JSON 保存失败: %1").arg(savedPath));
+    }
+
+    persistSamples();
+    if (saved)
+    {
+        QMessageBox::information(
+            this,
+            tr("标定完成"),
+            tr("%1\n\n详细结果见运行日志，已保存至:\n%2").arg(message).arg(savedPath));
+    }
+    else
+    {
+        QMessageBox::information(
+            this,
+            tr("标定完成"),
+            tr("%1\n\n详细结果见运行日志。").arg(message));
+    }
+    updateStatus(message);
+    notifyDirty();
+}
+
+RobotCalibrationUiSettings RobotHandEyeModule::collectSettingsFromUi() const
+{
+    RobotCalibrationUiSettings settings;
+    settings.calibrationType = currentCalibrationType();
+    settings.board = currentBoardParams();
+    settings.intrinsics = currentCameraIntrinsics();
+    settings.robotEulerType = currentRobotEulerType();
+    settings.lastImagePath = currentImagePath_;
+    return settings;
+}
+
+void RobotHandEyeModule::applySettingsToUi(const RobotCalibrationUiSettings& settings)
+{
+    loadingSettings_ = true;
+
+    if (settings.calibrationType == CalibrationType::EyeInHand)
+    {
+        eyeInHandRadio_->setChecked(true);
+    }
+    else
+    {
+        eyeToHandRadio_->setChecked(true);
+    }
+
+    boardColsSpin_->setValue(settings.board.cols);
+    boardRowsSpin_->setValue(settings.board.rows);
+    squareSizeSpin_->setValue(settings.board.squareSizeMm);
+
+    fxSpin_->setValue(settings.intrinsics.fx);
+    fySpin_->setValue(settings.intrinsics.fy);
+    cxSpin_->setValue(settings.intrinsics.cx);
+    cySpin_->setValue(settings.intrinsics.cy);
+    k1Spin_->setValue(settings.intrinsics.k1);
+    k2Spin_->setValue(settings.intrinsics.k2);
+    p1Spin_->setValue(settings.intrinsics.p1);
+    p2Spin_->setValue(settings.intrinsics.p2);
+
+    if (robotEulerTypeCombo_)
+    {
+        const int target = static_cast<int>(settings.robotEulerType);
+        for (int i = 0; i < robotEulerTypeCombo_->count(); ++i)
+        {
+            if (robotEulerTypeCombo_->itemData(i).toInt() == target)
+            {
+                robotEulerTypeCombo_->setCurrentIndex(i);
+                break;
+            }
+        }
+    }
+
+    loadingSettings_ = false;
+}
+
+void RobotHandEyeModule::restoreLastImage(const QString& filePath)
+{
+    if (filePath.isEmpty() || !QFile::exists(filePath))
+    {
+        return;
+    }
+
+    const QFileInfo fileInfo(filePath);
+    const QStringList folderImages = collectImagesFromDirectory(fileInfo.absolutePath());
+    const QString absolutePath = fileInfo.absoluteFilePath();
+    const int index = folderImages.indexOf(absolutePath);
+    if (folderImages.size() > 1 && index >= 0)
+    {
+        currentImageFolderPath_ = fileInfo.absolutePath();
+        QMap<QString, Pose6d> folderBindings;
+        QString poseMessage;
+        if (RobotCalibrationDataLoader::loadFromFolder(currentImageFolderPath_, folderBindings, poseMessage))
+        {
+            for (auto it = folderBindings.constBegin(); it != folderBindings.constEnd(); ++it)
+            {
+                imagePoseBindings_.insert(it.key(), it.value());
+            }
+        }
+        loadImagePathList(folderImages, index);
+        return;
+    }
+
+    currentImageFolderPath_.clear();
+    loadImagePathList({absolutePath}, 0);
+}
+
+void RobotHandEyeModule::loadSettings()
+{
+    RobotCalibrationUiSettings settings;
+    if (!RobotCalibrationSettingsStore::load(settings))
+    {
+        return;
+    }
+
+    applySettingsToUi(settings);
+    session_.setRobotEulerType(settings.robotEulerType);
+    onCalibrationTypeChanged();
+    restoreLastImage(settings.lastImagePath);
+    refreshDataManagerState();
+}
+
+void RobotHandEyeModule::saveSettings()
+{
+    RobotCalibrationSettingsStore::save(collectSettingsFromUi());
+}
+
+void RobotHandEyeModule::applyThemeToModule()
+{
+    const RobotAppTheme::ThemeColors colors = RobotAppTheme::colorsFor(RobotAppTheme::currentTheme());
+
+    if (imagePage_)
+    {
+        QPalette pagePalette = imagePage_->palette();
+        pagePalette.setColor(QPalette::Window, QColor(colors.surface));
+        imagePage_->setAutoFillBackground(true);
+        imagePage_->setPalette(pagePalette);
+    }
+    if (imageScroll_)
+    {
+        imageScroll_->setStyleSheet(
+            QStringLiteral("background: %1; border: 1px solid %2; border-radius: 4px;")
+                .arg(colors.inputBackground, colors.border));
+    }
+    if (imageScrollViewport_)
+    {
+        QPalette viewportPalette = imageScrollViewport_->palette();
+        viewportPalette.setColor(QPalette::Window, QColor(colors.inputBackground));
+        imageScrollViewport_->setAutoFillBackground(true);
+        imageScrollViewport_->setPalette(viewportPalette);
+    }
+    if (imageLabel_)
+    {
+        imageLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: %2;")
+                .arg(colors.mutedText, colors.inputBackground));
+    }
+    if (imageIndexLabel_)
+    {
+        imageIndexLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: transparent; padding: 4px;")
+                .arg(colors.mutedText));
+    }
+    if (typeDescriptionLabel_)
+    {
+        typeDescriptionLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: transparent; padding: 6px 2px;")
+                .arg(colors.mutedText));
+    }
+    if (poseBindingInfoLabel_)
+    {
+        poseBindingInfoLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: transparent;").arg(colors.mutedText));
+    }
+    if (poseDeltaLabel_)
+    {
+        poseDeltaLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: transparent; padding-top: 4px;")
+                .arg(colors.accent));
+    }
+    if (cornerStatusLabel_ && !cornersDetected_)
+    {
+        cornerStatusLabel_->setStyleSheet(
+            QStringLiteral("color: %1; background: transparent;").arg(colors.mutedText));
+    }
+}
+
+void RobotHandEyeModule::onSettingsChanged()
+{
+    if (loadingSettings_)
+    {
+        return;
+    }
+
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+    session_.setRobotEulerType(currentRobotEulerType());
+    saveSettings();
+    refreshDataManagerState();
+    notifyDirty();
+}
+
+void RobotHandEyeModule::saveProject()
+{
+    const QString filePath = QFileDialog::getSaveFileName(
+        this, tr("保存工程"), QString(), tr("RobotView 工程 (*.rvproj.json)"));
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    session_.setCalibrationType(currentCalibrationType());
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+
+    QString message;
+    if (!session_.saveProject(filePath, message))
+    {
+        QMessageBox::warning(this, tr("保存失败"), message);
+        return;
+    }
+
+    updateStatus(message);
+}
+
+void RobotHandEyeModule::loadProject()
+{
+    const QString filePath = QFileDialog::getOpenFileName(
+        this, tr("加载工程"), QString(), tr("RobotView 工程 (*.rvproj.json);;所有文件 (*.*)"));
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    QString message;
+    if (!session_.loadProject(filePath, message))
+    {
+        QMessageBox::warning(this, tr("加载失败"), message);
+        return;
+    }
+
+    syncUiFromSession();
+    persistSamples();
+    updateStatus(message);
+    refreshDataManagerState();
+}
+
+void RobotHandEyeModule::resetProjectData()
+{
+    session_ = RobotCalibrationSession{};
+    imagePoseBindings_.clear();
+    currentImageFolderPath_.clear();
+    imagePaths_.clear();
+    currentImageIndex_ = -1;
+    currentImagePath_.clear();
+    currentDisplayImage_ = QImage();
+    currentAnnotatedImage_ = QImage();
+    currentCorners_.clear();
+    cornersDetected_ = false;
+    previewMode_ = PreviewMode::Calibration;
+    yoloImagePath_.clear();
+    yoloSourceImage_ = QImage();
+    yoloAnnotatedImage_ = QImage();
+    yoloDepthSegImage_ = QImage();
+    yoloSourceBgr_ = cv::Mat();
+    yoloCurrentResult_ = RobotYoloSegResult{};
+    yoloAllDetections_.clear();
+    yoloDetectionRemovedFlags_.clear();
+
+    syncUiFromSession();
+    updateImagePreview();
+    updateImageNavigationControls();
+    refreshDataManagerState();
+    Q_EMIT yoloPointCloudClearRequested();
+}
+
+bool RobotHandEyeModule::saveToProject(RobotJunProjectWriter& writer, QString& errorMessage)
+{
+    errorMessage.clear();
+
+    session_.setCalibrationType(currentCalibrationType());
+    session_.setBoardParams(currentBoardParams());
+    session_.setCameraIntrinsics(currentCameraIntrinsics());
+
+    if (!writer.putJson(RobotJun::calibrationEntry(), session_.saveProjectToJson()))
+    {
+        errorMessage = writer.errorString();
+        return false;
+    }
+
+    writer.markSection(RobotJun::calibrationSection());
+    return true;
+}
+
+bool RobotHandEyeModule::loadFromProject(RobotJunProjectReader& reader, QString& errorMessage)
+{
+    errorMessage.clear();
+    if (!reader.hasSection(RobotJun::calibrationSection()))
+    {
+        return true;
+    }
+
+    bool ok = false;
+    const QJsonObject root = reader.jsonObject(RobotJun::calibrationEntry(), &ok);
+    if (!ok)
+    {
+        errorMessage = tr("工程包缺少标定数据：%1").arg(RobotJun::calibrationEntry());
+        return false;
+    }
+
+    QString message;
+    if (!session_.loadProjectFromJson(root, message))
+    {
+        errorMessage = message;
+        return false;
+    }
+
+    syncUiFromSession();
+    persistSamples();
+    refreshDataManagerState();
+    return true;
+}
+
+void RobotHandEyeModule::exportResult()
+{
+    const QString defaultPath = RobotCalibrationResultStore::latestResultFilePath();
+    const QString filePath = QFileDialog::getSaveFileName(
+        this,
+        tr("导出标定结果"),
+        defaultPath,
+        tr("JSON 文件 (*.json);;文本文件 (*.txt);;所有文件 (*.*)"));
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    if (filePath.endsWith(QStringLiteral(".json"), Qt::CaseInsensitive))
+    {
+        QString savedPath;
+        if (!RobotCalibrationResultStore::saveLatest(
+                session_.calibrationType(),
+                session_.resultTransform(),
+                session_.lastResult(),
+                static_cast<int>(session_.samples().size()),
+                savedPath))
+        {
+            QMessageBox::warning(this, tr("导出失败"), tr("无法写入 JSON 文件。"));
+            return;
+        }
+
+        if (savedPath != filePath)
+        {
+            if (QFile::exists(filePath))
+            {
+                QFile::remove(filePath);
+            }
+            QFile::copy(savedPath, filePath);
+        }
+
+        updateStatus(tr("标定结果已导出: %1").arg(filePath));
+        return;
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        QMessageBox::warning(this, tr("导出失败"), tr("无法写入文件。"));
+        return;
+    }
+
+    const auto& result = session_.lastResult();
+    QTextStream stream(&file);
+    stream << "CalibrationType: " << calibrationTypeToString(session_.calibrationType()) << "\n";
+    stream << "SampleCount: " << session_.samples().size() << "\n";
+    stream << "Transform:\n";
+    stream << session_.resultTransform().toString() << "\n";
+    stream << "MeanSampleErrorMm: " << result.meanSampleErrorMm << "\n";
+    stream << "MaxSampleErrorMm: " << result.maxSampleErrorMm << "\n";
+    stream << "TranslationErrorMm: " << result.translationErrorMm << "\n";
+
+    updateStatus(tr("标定结果已导出: %1").arg(filePath));
+}

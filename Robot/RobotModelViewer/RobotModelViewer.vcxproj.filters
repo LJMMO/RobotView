@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Source Files\ui">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ui\osg">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\ui">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\ui\osg">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\ui\properties">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ui\properties">
+      <UniqueIdentifier>{A3030303-0001-4001-8001-000000000008}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="inc\ui\RobotModelViewerModule.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgViewerWidget.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgGlCanvas.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgModelPropertiesPanel.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\properties\RobotPropertyPage.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\properties\RobotEmptyPropertyPage.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\properties\RobotSceneModelPropertyPage.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\properties\RobotFloorGridPropertyPage.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\properties\RobotLogicInstructionPropertyPage.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgModelRenderDialog.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgModelOperationDialog.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgSketchEditorWidget.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgSolidModelingDialog.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgViewToolbar.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgProgramToolbar.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotOsgSolidModelingToolbar.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\ui\RobotOsgMeshBuilder.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotPlyPointCloudLoader.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotPlyPointCloudWriter.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\RobotOsgExcavationDefaults.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgBodyFrameCompassFactory.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgEeDragController.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\ui\osg\RobotOsgModelEditController.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\osg\RobotOsgSolidModelingController.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\ui\osg\RobotOsgExcavationPreview.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgFillDirectionMode.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgModelEditTool.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgVisualHoleManager.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgModelSurfacePicker.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneUnits.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgModelInfo.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\properties\RobotPropertyFormUtils.h">
+      <Filter>Header Files\ui\properties</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgModelRenderManager.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgModelSelectionManager.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneModelData.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgSceneModelFactory.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgTrackballManipulator.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgViewProjection.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgWorldAxesFactory.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotOsgWorldFloorGridFactory.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\io\RobotPlyPointCloudLoader.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotPlyPointCloudWriter.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotModelViewerModule.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgViewerWidget.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgGlCanvas.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgViewToolbar.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgProgramToolbar.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgSolidModelingToolbar.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgModelRenderDialog.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgModelOperationDialog.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgSketchEditorWidget.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgSolidModelingDialog.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgExcavationDefaults.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgModelPropertiesPanel.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotPropertyPage.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotPropertyFormUtils.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotEmptyPropertyPage.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotSceneModelPropertyPage.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotFloorGridPropertyPage.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\properties\RobotLogicInstructionPropertyPage.cpp">
+      <Filter>Source Files\ui\properties</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotOsgMeshBuilder.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgExcavationPreview.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgVisualHoleManager.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgModelSurfacePicker.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgModelEditController.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgSolidModelingController.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgModelRenderManager.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgBodyFrameCompassFactory.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgEeDragController.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgModelInfo.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgModelSelectionManager.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgSceneModelData.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgSceneModelFactory.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgTrackballManipulator.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgViewProjection.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgWorldAxesFactory.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgWorldFloorGridFactory.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\osg\RobotOsgArticulatedArmBuilder.cpp">
+      <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\ui\osg\RobotOsgArticulatedArmBuilder.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

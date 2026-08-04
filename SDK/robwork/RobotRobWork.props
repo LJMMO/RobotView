@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    RobWork for Robot projects (unified-bin-libs rule).
+
+    Headers only under SDK:
+      SDK/robwork/include
+      SDK/robwork/ext
+      SDK/robwork/boost/include
+
+    Link + runtime ONLY from project bin (no SDK lib/bin paths):
+      Debug   -> E:\Robot\bin\x64d\
+      Release -> E:\Robot\bin\x64\
+  -->
+  <PropertyGroup Label="UserMacros">
+    <RobWorkSdkRoot>$(MSBuildThisFileDirectory)</RobWorkSdkRoot>
+    <RobWorkBoostInclude>$(RobWorkSdkRoot)boost\include\boost-1_82</RobWorkBoostInclude>
+    <RobWorkIncludeDir>$(RobWorkSdkRoot)include</RobWorkIncludeDir>
+    <RobWorkExtIncludeDir>$(RobWorkSdkRoot)ext</RobWorkExtIncludeDir>
+    <RobWorkEigenInclude>$(RobotSdkRoot)eigen</RobWorkEigenInclude>
+    <RobWorkEigenInclude Condition="!Exists('$(RobWorkEigenInclude)\Eigen\Core')">C:\.hunter\_Base\95c47c9\091cada\a81b7c2\Install\include\eigen3</RobWorkEigenInclude>
+
+    <!-- Unique link+runtime directory. -->
+    <RobWorkBinDir Condition="'$(RobotRuntimeDir)'!=''">$(RobotRuntimeDir)</RobWorkBinDir>
+    <RobWorkBinDir Condition="'$(RobWorkBinDir)'=='' and '$(Configuration)'=='Debug'">$(RobWorkSdkRoot)..\..\bin\x64d\</RobWorkBinDir>
+    <RobWorkBinDir Condition="'$(RobWorkBinDir)'=='' and '$(Configuration)'=='Release'">$(RobWorkSdkRoot)..\..\bin\x64\</RobWorkBinDir>
+    <RobWorkLibDir>$(RobWorkBinDir)</RobWorkLibDir>
+
+    <RobWorkAvailable>false</RobWorkAvailable>
+    <RobWorkAvailable Condition="'$(Configuration)'=='Debug' and Exists('$(RobWorkBinDir)sdurw_cored.lib')">true</RobWorkAvailable>
+    <RobWorkAvailable Condition="'$(Configuration)'=='Release' and Exists('$(RobWorkBinDir)sdurw_core.lib')">true</RobWorkAvailable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <RobWorkCoreLibs>sdurw_cored.lib;sdurw_mathd.lib;sdurw_commond.lib;sdurw_kinematicsd.lib;sdurw_modelsd.lib;sdurw_geometryd.lib;sdurw_loadersd.lib;sdurw_invkind.lib;sdurw_trajectoryd.lib;sdurw_pathplanningd.lib;sdurw_proximityd.lib;sdurw_proximitystrategiesd.lib;pqpd.lib;yaobid.lib</RobWorkCoreLibs>
+    <RobWorkBoostLibs>boost_system-vc142-mt-gd-x64-1_82.lib;boost_filesystem-vc142-mt-gd-x64-1_82.lib;boost_serialization-vc142-mt-gd-x64-1_82.lib;boost_thread-vc142-mt-gd-x64-1_82.lib;boost_chrono-vc142-mt-gd-x64-1_82.lib;boost_date_time-vc142-mt-gd-x64-1_82.lib;boost_program_options-vc142-mt-gd-x64-1_82.lib</RobWorkBoostLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <RobWorkCoreLibs>sdurw_core.lib;sdurw_math.lib;sdurw_common.lib;sdurw_kinematics.lib;sdurw_models.lib;sdurw_geometry.lib;sdurw_loaders.lib;sdurw_invkin.lib;sdurw_trajectory.lib;sdurw_pathplanning.lib;sdurw_proximity.lib;sdurw_proximitystrategies.lib;pqp.lib;yaobi.lib</RobWorkCoreLibs>
+    <RobWorkBoostLibs>boost_system-vc142-mt-x64-1_82.lib;boost_filesystem-vc142-mt-x64-1_82.lib;boost_serialization-vc142-mt-x64-1_82.lib;boost_thread-vc142-mt-x64-1_82.lib;boost_chrono-vc142-mt-x64-1_82.lib;boost_date_time-vc142-mt-x64-1_82.lib;boost_program_options-vc142-mt-x64-1_82.lib</RobWorkBoostLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RobWorkAvailable)'=='true'">
+    <RobWorkCompileDefs>ROBOT_HAS_ROBWORK;NOMINMAX;_USE_MATH_DEFINES;BOOST_ALL_DYN_LINK</RobWorkCompileDefs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RobWorkAvailable)'!='true'">
+    <RobWorkCompileDefs>NOMINMAX;_USE_MATH_DEFINES</RobWorkCompileDefs>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories Condition="'$(RobWorkAvailable)'=='true'">$(RobWorkIncludeDir);$(RobWorkExtIncludeDir);$(RobWorkBoostInclude);$(RobWorkEigenInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(RobWorkCompileDefs);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link Condition="'$(RobWorkAvailable)'=='true'">
+      <AdditionalLibraryDirectories>$(RobWorkLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(RobWorkCoreLibs);$(RobWorkBoostLibs);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

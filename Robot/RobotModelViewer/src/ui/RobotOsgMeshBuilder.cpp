@@ -1,0 +1,193 @@
+#include "ui/RobotOsgMeshBuilder.h"
+#include "ui/osg/RobotOsgModelInfo.h"
+#include "ui/osg/RobotOsgSceneUnits.h"
+
+#include <osg/Array>
+#include <osg/Geode>
+#include <osg/Geometry>
+#include <osg/GL>
+#include <osg/LineWidth>
+#include <osg/Material>
+#include <osg/Point>
+#include <osg/PrimitiveSet>
+#include <osg/Vec3>
+#include <osg/Vec4>
+
+#include <algorithm>
+#include <cmath>
+
+osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
+    const RobotOcctMeshData& mesh,
+    const QColor* faceColor)
+{
+    if (mesh.empty())
+    {
+        return nullptr;
+    }
+
+    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+    vertices->reserve(mesh.vertices.size() / 3);
+    for (size_t index = 0; index + 2 < mesh.vertices.size(); index += 3)
+    {
+        vertices->push_back(osg::Vec3(
+            mesh.vertices[index],
+            mesh.vertices[index + 1],
+            mesh.vertices[index + 2]));
+    }
+
+    osg::ref_ptr<osg::DrawElementsUInt> indices = new osg::DrawElementsUInt(GL_TRIANGLES);
+    indices->reserve(mesh.indices.size());
+    for (const uint32_t index : mesh.indices)
+    {
+        indices->push_back(index);
+    }
+
+    osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+    geometry->setVertexArray(vertices);
+    geometry->addPrimitiveSet(indices);
+
+    if (mesh.normals.size() == mesh.vertices.size())
+    {
+        osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
+        normals->reserve(mesh.normals.size() / 3);
+        for (size_t index = 0; index + 2 < mesh.normals.size(); index += 3)
+        {
+            normals->push_back(osg::Vec3(
+                mesh.normals[index],
+                mesh.normals[index + 1],
+                mesh.normals[index + 2]));
+        }
+        geometry->setNormalArray(normals, osg::Array::BIND_PER_VERTEX);
+    }
+
+    geometry->setUseDisplayList(false);
+    geometry->setUseVertexBufferObjects(true);
+
+    osg::StateSet* stateSet = geometry->getOrCreateStateSet();
+    stateSet->setMode(GL_LIGHTING, osg::StateAttribute::ON);
+    // 双面光照，避免法线朝向不一致时一面发黑、看起来像“没上色”。
+    stateSet->setMode(GL_LIGHT_MODEL_TWO_SIDE, osg::StateAttribute::ON);
+
+    const QColor resolvedColor = (faceColor && faceColor->isValid())
+        ? *faceColor
+        : robotOsgDefaultModelColor();
+    const osg::Vec4 osgFaceColor(
+        static_cast<float>(resolvedColor.redF()),
+        static_cast<float>(resolvedColor.greenF()),
+        static_cast<float>(resolvedColor.blueF()),
+        static_cast<float>(resolvedColor.alphaF()));
+
+    osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+    colors->push_back(osgFaceColor);
+    geometry->setColorArray(colors, osg::Array::BIND_OVERALL);
+
+    // ColorMode::OFF：光照时只用 Material，不被顶点色/默认白覆盖；
+    // 关闭光照时仍靠顶点色着色。
+    osg::ref_ptr<osg::Material> material = new osg::Material;
+    material->setColorMode(osg::Material::OFF);
+    material->setAmbient(osg::Material::FRONT_AND_BACK, osgFaceColor * 0.45f);
+    material->setDiffuse(osg::Material::FRONT_AND_BACK, osgFaceColor);
+    material->setSpecular(osg::Material::FRONT_AND_BACK, osg::Vec4(0.25f, 0.25f, 0.25f, 1.0f));
+    material->setEmission(osg::Material::FRONT_AND_BACK, osgFaceColor * 0.06f);
+    material->setShininess(osg::Material::FRONT_AND_BACK, 32.0f);
+    stateSet->setAttributeAndModes(material, osg::StateAttribute::ON);
+
+    osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+    geode->addDrawable(geometry);
+    return geode;
+}
+
+osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPointCloud& cloud)
+{
+    const int pointCount = cloud.pointCount();
+    if (pointCount <= 0)
+    {
+        return nullptr;
+    }
+
+    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+    vertices->reserve(pointCount);
+    osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+    colors->reserve(pointCount);
+
+    for (const auto& point : cloud.cloud)
+    {
+        vertices->push_back(osg::Vec3(
+            RobotOsgSceneUnits::metersToSceneF(point.x),
+            RobotOsgSceneUnits::metersToSceneF(point.y),
+            RobotOsgSceneUnits::metersToSceneF(point.z)));
+        colors->push_back(osg::Vec4(
+            point.r / 255.0f,
+            point.g / 255.0f,
+            point.b / 255.0f,
+            1.0f));
+    }
+
+    osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+    geometry->setVertexArray(vertices);
+    geometry->setColorArray(colors, osg::Array::BIND_PER_VERTEX);
+    geometry->addPrimitiveSet(new osg::DrawArrays(GL_POINTS, 0, pointCount));
+    geometry->setUseDisplayList(false);
+    geometry->setUseVertexBufferObjects(true);
+
+    osg::StateSet* stateSet = geometry->getOrCreateStateSet();
+    stateSet->setMode(
+        GL_LIGHTING,
+        osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+    stateSet->setAttribute(new osg::Point(2.0f), osg::StateAttribute::ON);
+
+    osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+    geode->setName("RobotPointCloudGeode");
+    geode->addDrawable(geometry);
+
+    // 法向短线（抽样，避免过密）
+    if (cloud.hasNormals())
+    {
+        constexpr int kMaxNormalLines = 2500;
+        const int stride = std::max(1, pointCount / kMaxNormalLines);
+        const float lengthM = 0.008f;
+
+        osg::ref_ptr<osg::Vec3Array> normalVerts = new osg::Vec3Array;
+        normalVerts->reserve(static_cast<unsigned int>((pointCount / stride + 1) * 2));
+        for (int index = 0; index < pointCount; index += stride)
+        {
+            const auto& point = cloud.cloud.points[static_cast<std::size_t>(index)];
+            const auto& normal = cloud.normals.points[static_cast<std::size_t>(index)];
+            if (!std::isfinite(normal.normal_x) || !std::isfinite(normal.normal_y) ||
+                !std::isfinite(normal.normal_z))
+            {
+                continue;
+            }
+            const float nx = normal.normal_x;
+            const float ny = normal.normal_y;
+            const float nz = normal.normal_z;
+            normalVerts->push_back(osg::Vec3(
+                RobotOsgSceneUnits::metersToSceneF(point.x),
+                RobotOsgSceneUnits::metersToSceneF(point.y),
+                RobotOsgSceneUnits::metersToSceneF(point.z)));
+            normalVerts->push_back(osg::Vec3(
+                RobotOsgSceneUnits::metersToSceneF(point.x + nx * lengthM),
+                RobotOsgSceneUnits::metersToSceneF(point.y + ny * lengthM),
+                RobotOsgSceneUnits::metersToSceneF(point.z + nz * lengthM)));
+        }
+
+        if (!normalVerts->empty())
+        {
+            osg::ref_ptr<osg::Geometry> normalGeom = new osg::Geometry;
+            normalGeom->setVertexArray(normalVerts.get());
+            osg::ref_ptr<osg::Vec4Array> normalColors = new osg::Vec4Array;
+            normalColors->push_back(osg::Vec4(0.15f, 0.75f, 1.0f, 1.0f));
+            normalGeom->setColorArray(normalColors.get(), osg::Array::BIND_OVERALL);
+            normalGeom->addPrimitiveSet(new osg::DrawArrays(
+                GL_LINES,
+                0,
+                static_cast<GLsizei>(normalVerts->size())));
+            osg::StateSet* normalState = normalGeom->getOrCreateStateSet();
+            normalState->setMode(GL_LIGHTING, osg::StateAttribute::OFF);
+            normalState->setAttributeAndModes(new osg::LineWidth(1.5f), osg::StateAttribute::ON);
+            geode->addDrawable(normalGeom.get());
+        }
+    }
+
+    return geode;
+}

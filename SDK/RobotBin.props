@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <!--
+
+    Unified Robot build/output directories.
+
+    Link + runtime dynamic libraries are resolved ONLY from:
+
+      Debug   -> <repo>/bin/x64d/
+
+      Release -> <repo>/bin/x64/
+
+    Do NOT link against SDK/** or any other path. Third-party .dll/.lib
+    must live directly under bin\x64(d)\. SDK keeps headers only.
+
+  -->
+
+  <PropertyGroup Label="UserMacros">
+
+    <RobotRoot>$(MSBuildThisFileDirectory)..\</RobotRoot>
+
+    <RobotBinRoot>$(RobotRoot)bin\</RobotBinRoot>
+
+    <RobotDeployScript>$(MSBuildThisFileDirectory)deploy_dlls.cmd</RobotDeployScript>
+
+    <RobotSetupRuntimeScript>$(MSBuildThisFileDirectory)setup_runtime.cmd</RobotSetupRuntimeScript>
+
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+
+    <RobotOutDir>$(RobotBinRoot)x64d\</RobotOutDir>
+
+    <RobotIntDir>$(RobotBinRoot)x64dmiddle\$(ProjectName)\</RobotIntDir>
+
+    <RobotRuntimeDir>$(RobotBinRoot)x64d\</RobotRuntimeDir>
+
+    <RobotSdkRuntimeDir>$(MSBuildThisFileDirectory)runtime\x64d\</RobotSdkRuntimeDir>
+
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+
+    <RobotOutDir>$(RobotBinRoot)x64\</RobotOutDir>
+
+    <RobotIntDir>$(RobotBinRoot)x64middle\$(ProjectName)\</RobotIntDir>
+
+    <RobotRuntimeDir>$(RobotBinRoot)x64\</RobotRuntimeDir>
+
+    <RobotSdkRuntimeDir>$(MSBuildThisFileDirectory)runtime\x64\</RobotSdkRuntimeDir>
+
+  </PropertyGroup>
+
+</Project>
+

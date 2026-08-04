@@ -1,0 +1,44 @@
+{
+    "calibration_board_type": "CHESSBOARD",
+    "calibration_data": "C:/Users/1129/Desktop/Polish/resource/PolishToolFiles/CameraCalibrationFiles/CalibrationData/",
+    "calibration_data_backup": "C:/Users/1129/Desktop/Polish/resource/PolishToolFiles/CameraCalibrationFiles/CalibrationDataBackup/",
+    "calibration_result": "C:/Users/1129/Desktop/Polish/resource/PolishToolFiles/CameraCalibrationFiles/calibration_result.json",
+    "camera_matrix": [
+        [
+            2288.8174354856837,
+            0.0,
+            1353.4692792387605
+        ],
+        [
+            0.0,
+            2288.8174354856837,
+            888.1038614008487
+        ],
+        [
+            0.0,
+            0.0,
+            1.0
+        ]
+    ],
+    "chessboard_square_size": 15.0,
+    "distortion_coeffs": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ],
+    "enable_iterative_elimination": true,
+    "euler_order": "RZRYRX",
+    "grid_shape": [
+        5,
+        6
+    ],
+    "install_type": "EyeToHand",
+    "iterative_min_data_count": 6,
+    "iterative_target_rot_rms": 1.0,
+    "iterative_target_trans_rms": 1.0,
+    "max_reprojection_error": 1.0,
+    "min_movement_threshold": 10.0,
+    "min_rotation_threshold": 5.0
+}

@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<UI version="4.0" >
+ <class>RobotViewClass</class>
+ <widget class="QMainWindow" name="RobotViewClass" >
+  <property name="objectName" >
+   <string notr="true">RobotViewClass</string>
+  </property>
+  <property name="geometry" >
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1400</width>
+    <height>900</height>
+   </rect>
+  </property>
+  <property name="windowTitle" >
+   <string>RobotView - 手眼相机标定</string>
+  </property>
+  <widget class="QWidget" name="centralWidget" />
+  <widget class="QMenuBar" name="menuBar">
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>文件</string>
+    </property>
+    <addaction name="actionNewProject"/>
+    <addaction name="actionOpenProject"/>
+    <addaction name="actionSaveProject"/>
+    <addaction name="actionSaveProjectAs"/>
+    <addaction name="actionCloseProject"/>
+    <addaction name="separator"/>
+    <addaction name="actionExit"/>
+   </widget>
+   <widget class="QMenu" name="menuFunction">
+    <property name="title">
+     <string>功能</string>
+    </property>
+    <widget class="QMenu" name="menuImport">
+     <property name="title">
+      <string>导入</string>
+     </property>
+     <addaction name="actionImportPly"/>
+     <addaction name="actionImportModel"/>
+    </widget>
+    <widget class="QMenu" name="menuExport">
+     <property name="title">
+      <string>导出</string>
+     </property>
+     <addaction name="actionExportPointCloud"/>
+    </widget>
+    <widget class="QMenu" name="menuTheme">
+     <property name="title">
+      <string>主题</string>
+     </property>
+     <addaction name="actionThemeGray"/>
+     <addaction name="actionThemeLight"/>
+     <addaction name="actionThemeBlack"/>
+    </widget>
+    <addaction name="menuImport"/>
+    <addaction name="menuExport"/>
+    <addaction name="menuTheme"/>
+   </widget>
+   <widget class="QMenu" name="menuSettings">
+    <property name="title">
+     <string>设置</string>
+    </property>
+    <addaction name="actionOpenSettings"/>
+   </widget>
+   <addaction name="menuFile"/>
+   <addaction name="menuFunction"/>
+   <addaction name="menuSettings"/>
+  </widget>
+  <widget class="QToolBar" name="mainToolBar" />
+  <widget class="QStatusBar" name="statusBar" />
+  <action name="actionImportPly">
+   <property name="text">
+    <string>导入点云 PLY...</string>
+   </property>
+  </action>
+  <action name="actionImportModel">
+   <property name="text">
+    <string>导入模型</string>
+   </property>
+  </action>
+  <action name="actionExportPointCloud">
+   <property name="text">
+    <string>导出点云 PLY...</string>
+   </property>
+  </action>
+  <action name="actionNewProject">
+   <property name="text">
+    <string>新建工程</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+N</string>
+   </property>
+  </action>
+  <action name="actionOpenProject">
+   <property name="text">
+    <string>打开工程...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
+  </action>
+  <action name="actionSaveProject">
+   <property name="text">
+    <string>保存工程</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
+   </property>
+  </action>
+  <action name="actionSaveProjectAs">
+   <property name="text">
+    <string>另存为...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+S</string>
+   </property>
+  </action>
+  <action name="actionCloseProject">
+   <property name="text">
+    <string>关闭工程</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+W</string>
+   </property>
+  </action>
+  <action name="actionExit">
+   <property name="text">
+    <string>退出</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Q</string>
+   </property>
+  </action>
+  <action name="actionThemeGray">
+   <property name="text">
+    <string>灰色主题</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionThemeLight">
+   <property name="text">
+    <string>白色主题</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionThemeBlack">
+   <property name="text">
+    <string>黑色主题</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionOpenSettings">
+   <property name="text">
+    <string>属性...</string>
+   </property>
+  </action>
+ </widget>
+ <layoutDefault spacing="6" margin="11" />
+ <pixmapfunction></pixmapfunction>
+ <resources>
+   <include location="RobotView.qrc"/>
+ </resources>
+ <connections/>
+</UI>

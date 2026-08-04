@@ -1,0 +1,92 @@
+---
+description: Robot 解决方案的项目分层与功能开发规则，新增/修改功能时必须遵守
+alwaysApply: true
+---
+
+# Robot 项目结构与功能开发规则
+
+本解决方案采用「后端库 + 前端基础库 + 功能库 + 应用外壳」的分层结构。
+所有新功能开发都必须遵守以下规则。
+
+## 1. 项目分层
+
+| 层 | 项目 | 类型 | 职责 |
+|----|------|------|------|
+| 后端基础 | `RobotBackend` | DynamicLibrary (DLL) | 所有公用后端：核心类型、数学、数据管理器、日志、设置、路径等中立服务。不依赖 QtWidgets / OSG。 |
+| 后端领域 | `RobotCameraCalibration` | DynamicLibrary (DLL) | 手眼标定算法等领域后端。依赖 `RobotBackend`。 |
+| 后端领域 | `RobotOCC` | DynamicLibrary (DLL) | OCCT 模型导入等领域后端。依赖 `RobotBackend`。 |
+| 后端领域 | `RobotPcl` | DynamicLibrary (DLL) | PCL 点云数据、深度反投影等领域后端。依赖 `RobotBackend` + SDK/pcl。 |
+| 后端领域 | `RobotKinematics` | DynamicLibrary (DLL) | 运动学/仿真等领域后端。依赖 `RobotBackend`。 |
+| 后端领域 | `RobotRobWork` | DynamicLibrary (DLL) | RobWork 适配层（FK/IK/路径等封装）。依赖 `RobotBackend` + SDK/robwork。 |
+| 前端基础 | `RobotFrontendBase` | DynamicLibrary (DLL) | 前端共有基础界面与「工作区模块」接口。依赖 `RobotBackend` + Qt Widgets。 |
+| 功能 | `RobotHandEyeCalibration` | DynamicLibrary (DLL) | 手眼标定功能界面，实现工作区模块接口。 |
+| 功能 | `RobotModelViewer` | DynamicLibrary (DLL) | 三维预览功能界面，实现工作区模块接口。 |
+| 功能 | `RobotDeviceLibrary` | DynamicLibrary (DLL) | 设备库功能界面，实现工作区模块接口。 |
+| 应用外壳 | `RobotView` | Application(exe) | 唯一可执行程序：主窗口、菜单、加载并编排各功能模块。 |
+
+依赖方向只能从上往下，禁止反向依赖：
+
+```
+RobotView -> 功能库 -> RobotFrontendBase -> RobotBackend
+功能库 -> 对应后端领域库 -> RobotBackend
+RobotCameraCalibration / RobotModelViewer -> RobotPcl -> RobotBackend
+RobotKinematics -> RobotRobWork -> RobotBackend   （可选；RobWork 适配）
+```
+
+## 2. 新增功能 = 新增功能库项目
+
+新增一个与「手眼标定 / 三维预览」同级的界面功能时：
+
+1. 新建独立的 VS 静态库项目 `Robot<功能名>`，放在 `Robot/Robot<功能名>/`。
+2. 该项目实现 `RobotFrontendBase` 中的工作区模块接口 `RobotWorkspaceModule`（提供中心页面 + 停靠面板 + 标题/ID）。
+3. 在 `Robot.sln` 注册项目，并让 `RobotView` 引用它、在外壳里注册该模块。
+4. 不要把新功能塞进已有功能库或 `RobotView` 外壳里。
+
+## 3. 后端代码归属
+
+- 多个功能/前端共用的后端服务一律放 `RobotBackend`。
+- 仅某一领域使用的后端算法放对应领域库（如标定算法在 `RobotCameraCalibration`）。
+- 后端库（`RobotBackend` 及领域后端）不得包含 `QtWidgets`、OSG 等界面依赖。
+
+## 4. 前端基础代码归属
+
+- 多个功能界面共用的控件（主题、设置对话框、日志面板、数据管理器面板、菜单栏、工作区模块接口）放 `RobotFrontendBase`。
+- 只属于单一功能的界面控件放对应功能库，不要上移到基础库。
+
+## 5. 工作区模块接口约定
+
+每个功能库提供一个 `RobotWorkspaceModule` 派生类，至少实现：
+
+- `moduleId()` / `title()`：唯一标识与显示名。
+- `centralWidget()`：该功能在中心区域的主页面。
+- `docks()`：该功能需要的停靠面板列表（标题 + 控件 + 停靠区域）。
+- `activate()` / `deactivate()`：页面激活/离开时的回调。
+- `setDataManager()`：接入全局数据管理器以注册前端/后端对象。
+
+外壳只通过该接口操作功能模块，不得直接 include 功能库内部的具体控件类。
+
+## 6. 目录与命名
+
+- 每个项目内部使用 `inc/<domain>/` 与 `src/<domain>/`（如 `core` `data` `io` `ui` `ui/osg`）。
+- `.vcxproj` 与 `.vcxproj.filters` 中的过滤器要与磁盘目录一致。
+- 头文件保护宏与类名使用项目前缀，避免跨项目冲突。
+
+## 7. 数据管理器
+
+- 数据管理器后端 `RobotDataManager` 属于 `RobotBackend`，是全局对象注册表（存储软件所有前端/后端对象）。
+- 外壳创建唯一实例并注入各模块；每个模块只注册自己的对象到对应分支（前端 / 后端）。
+
+## 8. 构建
+
+- 配置只用 `Debug|x64` 与 `Release|x64`，工具集 `v142`，C++17。
+- 所有项目统一通过 `SDK/RobotBin.props` 输出到 `bin/x64(d)/`。
+- 改动后用 MSBuild 编译 `RobotView.vcxproj` 验证整条依赖链。
+
+## 9. 动态库统一目录（链接 + 运行）
+
+详见 `unified-bin-libs.mdc`。摘要：
+
+- **唯一**链接与运行目录：Debug → `E:\Robot\bin\x64d\`，Release → `E:\Robot\bin\x64\`。
+- **其它任何路径都不允许**作为动态库链接/运行目录（含整个 `SDK/**` 与外部安装目录）。
+- 新增第三方库：`.dll` / `.lib` 直接放入对应 `bin\x64(d)\`，工程只从该目录链接；头文件可放 `SDK/<name>/include`。
+- 不要在 `Robot/` 源码目录或其它项目子目录放置 `.dll`。

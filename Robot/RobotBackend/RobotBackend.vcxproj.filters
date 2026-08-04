@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>{67EDE18A-8911-4F72-BE63-0A37B9F34A81}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\data">
+      <UniqueIdentifier>{29E3E01C-CBAE-429D-8C6B-D9C4B4A0B532}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\core">
+      <UniqueIdentifier>{B3D7F40A-D5C1-4EE9-BE67-5E935CDA0A02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\data">
+      <UniqueIdentifier>{6AF0C1BF-0F64-49CC-8D05-65222ED8D09E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\app">
+      <UniqueIdentifier>{2B0C6E11-3A1D-4C2E-9B7A-7E0E4C9B1A01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\app">
+      <UniqueIdentifier>{2B0C6E11-3A1D-4C2E-9B7A-7E0E4C9B1A02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\model">
+      <UniqueIdentifier>{8E1D2F4A-6B3C-4D5E-9F10-2A7C8D9E0B11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\model">
+      <UniqueIdentifier>{8E1D2F4A-6B3C-4D5E-9F10-2A7C8D9E0B12}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>{5C4A9B21-7D3E-4F80-A1B2-3C4D5E6F7A11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>{5C4A9B21-7D3E-4F80-A1B2-3C4D5E6F7A12}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\app\RobotAppPaths.h">
+      <Filter>Header Files\app</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\app\RobotAppSettings.h">
+      <Filter>Header Files\app</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\core\RobotTransform3d.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\core\RobotTypes.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\core\RobotColoredPointCloud.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\model\RobotSceneModel.h">
+      <Filter>Header Files\model</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\data\RobotDataObject.h">
+      <Filter>Header Files\data</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\data\RobotDataManager.h">
+      <Filter>Header Files\data</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\device\RobotDevice.h">
+      <Filter>Header Files\data</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\model\RobotWorldFloorGrid.h">
+      <Filter>Header Files\model</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\RobotExport.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotZipArchive.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotJunProject.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\RobotAppPaths.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\app\RobotAppSettings.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\RobotTransform3d.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\RobotTypes.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\model\RobotSceneModel.cpp">
+      <Filter>Source Files\model</Filter>
+    </ClCompile>
+    <ClCompile Include="src\data\RobotDataManager.cpp">
+      <Filter>Source Files\data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\data\RobotDataObject.cpp">
+      <Filter>Source Files\data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\device\RobotDevice.cpp">
+      <Filter>Source Files\data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotZipArchive.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotJunProject.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\RobotDllMain.cpp" />
+  </ItemGroup>
+</Project>

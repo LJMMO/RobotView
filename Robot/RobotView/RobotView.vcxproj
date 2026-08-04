@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3E9B9935-28FE-409D-A54B-AD586DDADCA5}</ProjectGuid>
+    <Keyword>QtVS_v304</Keyword>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">10.0</WindowsTargetPlatformVersion>
+    <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(MSBuildProjectDirectory)\QtMsBuild</QtMsBuild>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
+    <Import Project="$(QtMsBuild)\qt_defaults.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets;svg</QtModules>
+    <QtBuildConfig>debug</QtBuildConfig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets;svg</QtModules>
+    <QtBuildConfig>release</QtBuildConfig>
+  </PropertyGroup>
+  <Target Name="QtMsBuildNotFound" BeforeTargets="CustomBuild;ClCompile" Condition="!Exists('$(QtMsBuild)\qt.targets') or !Exists('$(QtMsBuild)\qt.props')">
+    <Message Importance="High" Text="QtMsBuild: could not locate qt.targets, qt.props; project may not build correctly." />
+  </Target>
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+    <Import Project="$(RobotSdkRoot)pcl\RobotPcl.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+    <Import Project="$(RobotSdkRoot)pcl\RobotPcl.props" />
+  </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
+      <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotFrontendBase\RobotFrontendBase.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotHandEyeCalibration\RobotHandEyeCalibration.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000002}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotModelViewer\RobotModelViewer.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000003}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotDeviceLibrary\RobotDeviceLibrary.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotKinematics\RobotKinematics.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotCameraCalibration\RobotCameraCalibration.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotOCC\RobotOCC.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678902}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotPcl\RobotPcl.vcxproj">
+      <Project>{B8C9D0E1-F2A3-4567-B890-1CDEF2345678}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup Label="UserMacros">
+    <OsgRoot>$(RobotSdkRoot)osg\</OsgRoot>
+    <OsgIncludeDir>$(OsgRoot)include</OsgIncludeDir>
+    <OsgThirdPartyIncludeDir>$(OsgRoot)sdk</OsgThirdPartyIncludeDir>
+    <OsgLibDir>$(OsgRoot)lib</OsgLibDir>
+    <OpenCvRoot>$(RobotSdkRoot)opencv\</OpenCvRoot>
+    <OpenCvIncludeDir>$(OpenCvRoot)include</OpenCvIncludeDir>
+    <OrtRoot>$(RobotSdkRoot)onnxruntime\</OrtRoot>
+    <OrtLibDir>$(OrtRoot)lib</OrtLibDir>
+    <!-- 已导入 RobotPcl.props 时改用 PCL 自带 Eigen，避免与 VoxelGrid/SOR 对齐策略冲突 -->
+    <EigenRoot Condition="'$(PclEigenInclude)'!=''">$(PclEigenInclude)</EigenRoot>
+    <EigenRoot Condition="'$(PclEigenInclude)'==''">$(RobotSdkRoot)eigen\</EigenRoot>
+    <SpdlogRoot>$(RobotSdkRoot)spdlog\</SpdlogRoot>
+    <SpdlogIncludeDir>$(SpdlogRoot)include</SpdlogIncludeDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <IncludePath>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);$(IncludePath)</IncludePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <OutDir Condition="'$(RobotOutDir)' != ''">$(RobotOutDir)</OutDir>
+    <OutDir Condition="'$(RobotOutDir)' == ''">$(RobotRepoRoot)bin\x64d\</OutDir>
+    <IntDir Condition="'$(RobotIntDir)' != ''">$(RobotIntDir)</IntDir>
+    <IntDir Condition="'$(RobotIntDir)' == ''">$(RobotRepoRoot)bin\x64dmiddle\$(ProjectName)\</IntDir>
+    <OsgLibDir>$(OsgRoot)lib\libd</OsgLibDir>
+    <OpenCvLibDir>$(OpenCvRoot)lib\libd</OpenCvLibDir>
+    <LocalDebuggerCommand>$(RobotRepoRoot)bin\x64d\RobotView.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(RobotRepoRoot)bin\x64d</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutDir Condition="'$(RobotOutDir)' != ''">$(RobotOutDir)</OutDir>
+    <OutDir Condition="'$(RobotOutDir)' == ''">$(RobotRepoRoot)bin\x64\</OutDir>
+    <IntDir Condition="'$(RobotIntDir)' != ''">$(RobotIntDir)</IntDir>
+    <IntDir Condition="'$(RobotIntDir)' == ''">$(RobotRepoRoot)bin\x64middle\$(ProjectName)\</IntDir>
+    <OsgLibDir>$(OsgRoot)lib\lib</OsgLibDir>
+    <OpenCvLibDir>$(OpenCvRoot)lib\lib</OpenCvLibDir>
+    <LocalDebuggerCommand>$(RobotRepoRoot)bin\x64\RobotView.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(RobotRepoRoot)bin\x64</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;ROBOT_SHARED_LIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(OutDir);$(OsgLibDir);$(OpenCvLibDir);$(OrtLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreadsd.lib;osgd.lib;osgDBd.lib;osgGAd.lib;osgManipulatord.lib;osgUtild.lib;osgViewerd.lib;osgTextd.lib;opencv_world455d.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>"$(RobotDeployScript)" $(Configuration) "$(OutDir)."</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;ROBOT_SHARED_LIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalLibraryDirectories>$(OutDir);$(OsgLibDir);$(OpenCvLibDir);$(OrtLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreads.lib;osg.lib;osgDB.lib;osgGA.lib;osgManipulator.lib;osgUtil.lib;osgViewer.lib;osgText.lib;opencv_world455.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>"$(RobotDeployScript)" $(Configuration) "$(OutDir)."</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <QtRcc Include="RobotView.qrc" />
+    <QtUic Include="RobotView.ui" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="inc\app\RobotView.h" />
+    <QtMoc Include="inc\app\RobotDocument.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\app\RobotJunDocument.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\main.cpp" />
+    <ClCompile Include="src\app\RobotView.cpp" />
+    <ClCompile Include="src\app\RobotJunDocument.cpp" />
+    <ClCompile Include="src\app\RobotDocument.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
+    <Import Project="$(QtMsBuild)\qt.targets" />
+  </ImportGroup>
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-1-g15f4949  Build Version: 1.6.7594.29634
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="IR-R220-270S7">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="0.0420245331166546 0.00111743465258153 0.0796414088455581"
+        rpy="0 0 0" />
+      <mass
+        value="6.21502173387641" />
+      <inertia
+        ixx="0.0246216765868442"
+        ixy="-4.27710718984868E-05"
+        ixz="0.000231778877602731"
+        iyy="0.0270336000671886"
+        iyz="9.44303105351339E-07"
+        izz="0.0251985414953437" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/base_link.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/base_link.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="link1">
+    <inertial>
+      <origin
+        xyz="9.77932429262615E-05 -0.000122685571457374 0.0834117685584202"
+        rpy="0 0 0" />
+      <mass
+        value="3.06699164816983" />
+      <inertia
+        ixx="0.0122690213682019"
+        ixy="-6.60184588363838E-08"
+        ixz="4.62263666832163E-08"
+        iyy="0.0124354975047045"
+        iyz="-1.02333072919124E-05"
+        izz="0.0104204705725363" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 -0.59625"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link1.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link1.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_1"
+    type="revolute">
+    <origin
+      xyz="0 0 0.59625"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="link1" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.141593"
+      upper="3.141593"
+      effort="0"
+      velocity="2.094395" />
+  </joint>
+  <link
+    name="link2">
+    <inertial>
+      <origin
+        xyz="0.000778324541172413 -0.00212034442756664 0.101243016335719"
+        rpy="0 0 0" />
+      <mass
+        value="3.90868062433509" />
+      <inertia
+        ixx="0.0381251778120323"
+        ixy="6.65672207923572E-07"
+        ixz="-2.27102056131581E-07"
+        iyy="0.0405765895913778"
+        iyz="-2.44766772291583E-05"
+        izz="0.00472642905936869" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-0.59625 0.312 0"
+        rpy="-1.570796 0 -1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link2.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link2.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_2"
+    type="revolute">
+    <origin
+      xyz="0.312 0 0"
+      rpy="0 -1.570796 1.570796" />
+    <parent
+      link="link1" />
+    <child
+      link="link2" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-1.32645"
+      upper="1.047198"
+      effort="0"
+      velocity="1.832596" />
+  </joint>
+  <link
+    name="link3">
+    <inertial>
+      <origin
+        xyz="0.0228087857373795 -0.00843224001043544 0.0579096585789919"
+        rpy="0 0 0" />
+      <mass
+        value="2.9436868385554" />
+      <inertia
+        ixx="0.00563959730593227"
+        ixy="0.000121370261921319"
+        ixz="-0.00319916573339092"
+        iyy="0.0122022818487513"
+        iyz="0.000112948070249809"
+        izz="0.0109003422333657" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-1.717 0.312 0"
+        rpy="-1.570796 0 -1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link3.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link3.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_3"
+    type="revolute">
+    <origin
+      xyz="1.12075 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="link2" />
+    <child
+      link="link3" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-1.37881"
+      upper="3.141593"
+      effort="0"
+      velocity="1.919862" />
+  </joint>
+  <link
+    name="link4">
+    <inertial>
+      <origin
+        xyz="0.0789988429336339 -0.00456828786606177 0.000371997685976955"
+        rpy="0 0 0" />
+      <mass
+        value="1.44756660276692" />
+      <inertia
+        ixx="0.00109886706912968"
+        ixy="-4.66295206038879E-05"
+        ixz="5.69434991495757E-06"
+        iyy="0.00422296926730957"
+        iyz="8.38062482329363E-07"
+        izz="0.00364169508861026" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-1.942 0 -1.592"
+        rpy="0 -1.570796 3.141593" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link4.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link4.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_4"
+    type="revolute">
+    <origin
+      xyz="0.235 -1.28 0"
+      rpy="1.570796 0 0" />
+    <parent
+      link="link3" />
+    <child
+      link="link4" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-6.283185"
+      upper="6.283185"
+      effort="0"
+      velocity="2.443461" />
+  </joint>
+  <link
+    name="link5">
+    <inertial>
+      <origin
+        xyz="-0.00109479642831722 3.68489337597006E-05 6.22164507922962E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.546626875873846" />
+      <inertia
+        ixx="0.000404579284571587"
+        ixy="-1.84462985422124E-06"
+        ixz="-4.25573377674597E-07"
+        iyy="0.00036747936118293"
+        iyz="8.55930759951138E-09"
+        izz="0.000290010351157431" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-1.942 1.592 0"
+        rpy="-1.570796 0 -1.570796" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link5.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link5.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_5"
+    type="revolute">
+    <origin
+      xyz="0 0 0"
+      rpy="-1.570796 0 0" />
+    <parent
+      link="link4" />
+    <child
+      link="link5" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2.181662"
+      upper="2.181662"
+      effort="0"
+      velocity="2.443461" />
+  </joint>
+  <link
+    name="link6">
+    <inertial>
+      <origin
+        xyz="-1.32366923055738E-06 -0.00741540976927257 0.000169581014406381"
+        rpy="0 0 0" />
+      <mass
+        value="0.0136784203905943" />
+      <inertia
+        ixx="1.65769997950547E-06"
+        ixy="-8.91499529477134E-11"
+        ixz="-3.06372566428325E-12"
+        iyy="2.97681416608022E-06"
+        iyz="7.66250297115475E-09"
+        izz="1.69426726307093E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="-1.942 0 -1.832"
+        rpy="0 -1.570796 3.141593" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link6.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://IR-R220-270S7/meshes/link6.obj" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint_6"
+    type="revolute">
+    <origin
+      xyz="0 -0.24 0"
+      rpy="1.570796 0 0" />
+    <parent
+      link="link5" />
+    <child
+      link="link6" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-6.28318"
+      upper="6.28318"
+      effort="0"
+      velocity="3.839724" />
+  </joint>
+</robot>

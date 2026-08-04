@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="UserMacros">
+    <OsgRoot>$(RobotSdkRoot)osg\</OsgRoot>
+    <OsgIncludeDir>$(OsgRoot)include</OsgIncludeDir>
+    <OsgThirdPartyIncludeDir>$(OsgRoot)sdk</OsgThirdPartyIncludeDir>
+    <OsgDebugLibs>OpenThreadsd.lib;osgd.lib;osgDBd.lib;osgGAd.lib;osgManipulatord.lib;osgUtild.lib;osgViewerd.lib;osgTextd.lib</OsgDebugLibs>
+    <OsgReleaseLibs>OpenThreads.lib;osg.lib;osgDB.lib;osgGA.lib;osgManipulator.lib;osgUtil.lib;osgViewer.lib;osgText.lib</OsgReleaseLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <OsgLibDir>$(OsgRoot)lib\libd</OsgLibDir>
+    <OsgLibs>$(OsgDebugLibs)</OsgLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <OsgLibDir>$(OsgRoot)lib\lib</OsgLibDir>
+    <OsgLibs>$(OsgReleaseLibs)</OsgLibs>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(OsgIncludeDir);$(OsgThirdPartyIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(OsgLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(OsgLibs);opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

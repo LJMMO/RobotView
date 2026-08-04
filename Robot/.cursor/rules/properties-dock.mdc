@@ -1,0 +1,25 @@
+---
+description: 所有对象属性必须在左侧「属性」停靠框中编辑，禁止在功能面板内嵌属性表单
+alwaysApply: true
+---
+
+# 属性统一挂载框（左侧「属性」）
+
+## 强制规则
+
+- **所有**可编辑对象属性（场景模型、点位、地板网格、逻辑指令 Wait/On/Off/AttachFrame 等）必须通过左侧 `viewerLeft` 组中的 **「属性」** 停靠框展示与编辑。
+- 属性宿主为 `RobotModelViewer` 的 `RobotOsgModelPropertiesPanel`（多态 `RobotPropertyPage`）。
+- **禁止** 在右侧设备参数、指令列表、其它功能面板内部再嵌一套属性表单（名称/时长/信号/位姿等）。
+
+## 交互约定
+
+- 选中对象后，由对应功能模块发信号，经 `RobotView` 转发到 `RobotModelViewerModule`，再切换属性页。
+- 运动点位：程序树 / 视口选中 → `selectPoseWaypoint` → 点位属性页。
+- 逻辑指令：程序树选中 → `logicInstructionActivateRequested` → 逻辑指令属性页；编辑结果经 `logicInstructionEdited` 回写程序。
+- 功能库之间不得互相 include 控件类；跨模块只通过 `RobotView` 信号连接。
+
+## 新增属性类型时
+
+1. 在 `RobotModelViewer/inc|src/ui/properties/` 新增 `RobotPropertyPage` 派生页。
+2. 注册到 `RobotOsgModelPropertiesPanel` 的 `QStackedWidget`。
+3. 在 `RobotView` 接线选中与回写；不要在其它模块 UI 中复制属性控件。

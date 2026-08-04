@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    OCCT 7.9.3 SDK for Robot projects.
+    OcctLinkMode: Shared (E:\OCCT\build) | Static (E:\Robot\SDK\occt\lib)
+  -->
+  <PropertyGroup Label="UserMacros">
+    <OcctRoot>$(MSBuildThisFileDirectory)</OcctRoot>
+    <OcctBuildRoot>E:\OCCT\build\</OcctBuildRoot>
+    <OcctSourceRoot>E:\OCCT\OCCT-7_9_3\</OcctSourceRoot>
+    <OcctLinkMode>Shared</OcctLinkMode>
+    <OcctThirdPartyRoot>$(OcctRoot)3rdparty\</OcctThirdPartyRoot>
+    <OcctThirdPartyLibDir>$(OcctThirdPartyRoot)lib</OcctThirdPartyLibDir>
+    <OcctThirdPartyIncludeDir>$(OcctThirdPartyRoot)include</OcctThirdPartyIncludeDir>
+    <OcctResourceDir>$(OcctRoot)src</OcctResourceDir>
+    <OcctFreetypeRoot>E:\OCCT\product\freetype-2.5.5-vc14-64\</OcctFreetypeRoot>
+    <OcctFreetypeBinDir>$(OcctFreetypeRoot)bin</OcctFreetypeBinDir>
+    <OcctLibs>TKernel.lib;TKMath.lib;TKG2d.lib;TKG3d.lib;TKGeomBase.lib;TKBRep.lib;TKGeomAlgo.lib;TKTopAlgo.lib;TKPrim.lib;TKBO.lib;TKBool.lib;TKFillet.lib;TKShHealing.lib;TKMesh.lib;TKDE.lib;TKXSBase.lib;TKDESTEP.lib;TKDEIGES.lib;TKDESTL.lib</OcctLibs>
+    <OcctThirdPartyLibs>freetype.lib</OcctThirdPartyLibs>
+    <OcctSystemLibs>advapi32.lib;user32.lib;gdi32.lib;ole32.lib;oleaut32.lib;uuid.lib;ws2_32.lib;winmm.lib</OcctSystemLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OcctLinkMode)'=='Shared'">
+    <OcctIncludeDir>$(OcctBuildRoot)inc</OcctIncludeDir>
+    <OcctLibDir Condition="'$(Configuration)'=='Debug'">$(OcctBuildRoot)win64\vc14\libd</OcctLibDir>
+    <OcctLibDir Condition="'$(Configuration)'=='Release'">$(OcctBuildRoot)win64\vc14\lib</OcctLibDir>
+    <OcctBinDir Condition="'$(Configuration)'=='Debug'">$(OcctBuildRoot)win64\vc14\bind</OcctBinDir>
+    <OcctBinDir Condition="'$(Configuration)'=='Release'">$(OcctBuildRoot)win64\vc14\bin</OcctBinDir>
+    <OcctCompileDefs>HAVE_FREETYPE;NOMINMAX;_USE_MATH_DEFINES</OcctCompileDefs>
+    <!-- FreeType is already linked into OCCT shared DLLs (TKService etc.). -->
+    <OcctThirdPartyLibs></OcctThirdPartyLibs>
+  </PropertyGroup>
+  <!-- Release OCCT 导入库不完整时回退到 Debug 目录（本地仅构建了 bind/libd 时） -->
+  <PropertyGroup Condition="'$(OcctLinkMode)'=='Shared' and '$(Configuration)'=='Release' and !Exists('$(OcctBuildRoot)win64\vc14\lib\TKBO.lib')">
+    <OcctLibDir>$(OcctBuildRoot)win64\vc14\libd</OcctLibDir>
+    <OcctBinDir>$(OcctBuildRoot)win64\vc14\bind</OcctBinDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OcctLinkMode)'=='Static'">
+    <OcctIncludeDir>$(OcctRoot)include</OcctIncludeDir>
+    <OcctLibDir Condition="'$(Configuration)'=='Debug'">$(OcctRoot)lib\libd</OcctLibDir>
+    <OcctLibDir Condition="'$(Configuration)'=='Release'">$(OcctRoot)lib\lib</OcctLibDir>
+    <OcctCompileDefs>OCCT_STATIC_BUILD;OCCT_NO_PLUGINS;HAVE_FREETYPE;NOMINMAX;_USE_MATH_DEFINES</OcctCompileDefs>
+    <OcctThirdPartyLibs>freetype.lib</OcctThirdPartyLibs>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(OcctIncludeDir);$(OcctThirdPartyIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(OcctCompileDefs);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Lib>
+      <AdditionalLibraryDirectories>$(OcctLibDir);$(OcctThirdPartyLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(OcctLibs);$(OcctThirdPartyLibs);$(OcctSystemLibs);%(AdditionalDependencies)</AdditionalDependencies>
+    </Lib>
+    <Link>
+      <AdditionalLibraryDirectories>$(OcctLibDir);$(OcctThirdPartyLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(OcctLibs);$(OcctThirdPartyLibs);$(OcctSystemLibs);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

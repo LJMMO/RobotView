@@ -1,0 +1,301 @@
+# =============================================================================
+# Robot — C++ / Qt / MSVC monorepo (repo root: E:\Robot)
+#
+# 原则：跟踪源码、工程、脚本、配置模板、文档、小型资源；
+#       忽略构建产物、IDE 私有文件、运行时日志、大型二进制与 SDK 运行时 DLL。
+# =============================================================================
+
+# =============================================================================
+# 1. MSBuild / 链接输出（RobotBin.props → bin/x64*）
+# =============================================================================
+bin/x64/
+bin/x64d/
+bin/x64middle/
+bin/x64dmiddle/
+
+# 可执行文件与动态库（仅 bin 下；不影响源码目录）
+bin/**/*.exe
+bin/**/*.dll
+bin/**/*.pdb
+bin/**/*.lib
+bin/**/*.exp
+bin/**/*.ilk
+bin/**/*.idb
+
+# 运行时日志与缓存（保留 bin/resource 下静态资源）
+bin/**/logs/
+bin/**/log/
+bin/**/tmp/
+bin/**/cache/
+
+# =============================================================================
+# 2. bin/resource — 应用资源（尽量保留重要文件）
+# =============================================================================
+# 用户本机标定/设置（运行后生成，不应入库）
+bin/resource/calibration/settings.json
+
+# 大型模型权重（本地放置；可用 dataset.yaml + 说明文档指引）
+bin/resource/**/*.onnx
+bin/resource/**/*.engine
+bin/resource/**/*.pt
+bin/resource/**/*.pth
+bin/resource/**/*.weights
+
+# YOLO 训练图片目录（体积大；保留目录结构用 .gitkeep）
+bin/resource/yolov8/images/*
+!bin/resource/yolov8/images/
+!bin/resource/yolov8/images/.gitkeep
+
+# 纹理缓存（若为空目录可提交 .gitkeep）
+bin/resource/textures/*
+!bin/resource/textures/
+!bin/resource/textures/.gitkeep
+
+# 明确保留（ negation 仅作说明，以下路径默认未被上面规则忽略）：
+#   bin/resource/docs/
+#   bin/resource/yolov8/dataset.yaml
+#   bin/resource/model/*.STEP
+#   bin/resource/calibration/*.json（除 settings.json）
+
+# =============================================================================
+# 3. SDK — 脚本/头文件/静态库保留；运行时与安装包忽略
+# =============================================================================
+# 第三方 DLL 运行时分发目录（由 setup_runtime.cmd / deploy_dlls.cmd 生成）
+SDK/runtime/
+SDK/osg/bin/
+SDK/opencv/bin/
+SDK/onnxruntime/bin/
+SDK/occt/bin/
+
+# 安装包与压缩包（本地解压后使用）
+SDK/**/*.zip
+SDK/**/*.7z
+SDK/**/*.tar
+SDK/**/*.tar.gz
+SDK/**/*.rar
+SDK/**/*.tgz
+SDK/**/*.msi
+SDK/**/*.dmg
+SDK/**/*.deb
+SDK/**/*.rpm
+SDK/opencv/opencv-4.5.5-vc15_vc16.exe
+
+# OpenCV / OCCT 本地解压构建树
+SDK/opencv/extracted/
+SDK/occt/build/
+SDK/occt/extracted/
+SDK/occt/install/
+
+# RobWork：源码/脚本保留；Boost 构建树、CMake 产物、依赖压缩包忽略
+SDK/robwork/Build/
+SDK/robwork/boost/
+SDK/robwork/deps/
+SDK/robwork/repo/
+
+# Eigen：仅头文件库，忽略测试/文档/CI（减小仓库体积，不影响编译）
+SDK/eigen/**/test/
+SDK/eigen/**/tests/
+SDK/eigen/test/
+SDK/eigen/doc/
+SDK/eigen/bench/
+SDK/eigen/demos/
+SDK/eigen/failtest/
+SDK/eigen/unsupported/test/
+SDK/eigen/unsupported/doc/
+SDK/eigen/unsupported/bench/
+SDK/eigen/.gitlab/
+SDK/eigen/.gitlab-ci.yml
+SDK/eigen/CMakeLists.txt
+SDK/eigen/CTestConfig.cmake
+SDK/eigen/CTestCustom.cmake.in
+SDK/eigen/eigen-*.zip
+SDK/eigen-*.zip
+
+# SDK 内 MSVC 中间产物（若出现在 vendor 树中）
+SDK/**/*.obj
+SDK/**/*.pch
+SDK/**/*.idb
+SDK/**/*.pdb
+SDK/**/*.ilk
+SDK/**/*.exp
+
+# =============================================================================
+# 4. Visual Studio / MSBuild
+# =============================================================================
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.db-shm
+*.VC.db-wal
+*.VC.VC.opendb
+*.VC.opendb
+*.aps
+*.ncb
+Browse.VC.db*
+Solution.VC.db*
+
+# 工程用户私有（路径/调试器/本机 Qt 路径）
+*.vcxproj.user
+*.vcxproj.user.*
+*.vcxproj.filters.user
+
+# ReSharper / 构建日志
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+*.binlog
+*.VisualState.xml
+*.lastbuildstate
+*.tlog/
+*.recipe
+
+# 编译中间文件（任意目录下的散落产物）
+*.obj
+*.pch
+*.iobj
+*.ipdb
+*.sbr
+*.dep
+*.metagen
+*.bi
+
+# Qt / uic / moc / rcc 生成物（IntDir 外若出现也忽略）
+**/moc_*.cpp
+**/moc_*.h
+**/qrc_*.cpp
+**/ui_*.h
+**/.qmake.stash
+**/.qmake.cache
+**/qtvars.xml
+**/qt_work.log
+Robot/**/qt/
+
+# 工程目录下的 MSBuild/Qt 日志
+*.log
+!bin/resource/**/*.log
+
+# 常见 VS 输出目录名（源码树内若生成）
+**/ipch/
+**/Win32/
+**/ARM/
+**/ARM64/
+
+# =============================================================================
+# 5. CMake / Ninja（SDK 或实验性构建）
+# =============================================================================
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+Testing/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+_deps/
+build.ninja
+.ninja_log
+.ninja_deps
+cmake-build-*/
+
+# =============================================================================
+# 6. Cursor / VS Code（保留团队共享规则与配置）
+# =============================================================================
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
+
+.vscode/*
+!.vscode/c_cpp_properties.json
+!.vscode/settings.json
+!.vscode/settings.json.example
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/.gitkeep
+
+# =============================================================================
+# 7. JetBrains / Node / Python 工具链
+# =============================================================================
+.idea/
+*.iml
+*.ipr
+*.iws
+
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =============================================================================
+# 8. 操作系统与编辑器临时文件
+# =============================================================================
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+System Volume Information/
+.DS_Store
+._*
+*~
+*.swp
+*.swo
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+
+# Office 临时锁文件
+~$*.docx
+~$*.doc
+~$*.xlsx
+~$*.pptx
+
+# =============================================================================
+# 9. 测试 / 覆盖率 / 打包
+# =============================================================================
+TestResults/
+*.trx
+.coverage
+htmlcov/
+/dist/
+/build-output/
+/release/
+/publish/
+packages/
+*.nupkg
+
+# =============================================================================
+# 10. 仓库根目录 — 软著/导出物（非工程源码）
+# =============================================================================
+/Robot_*.docx
+/Robot_*.pdf
+/Robot_*.txt
+/Robot_*.zip
+!/Robot_*.template
+
+# 旧路径（已迁移到 bin/resource/calibration/）
+/calibration_samples/
+/calibration_result.json
+
+# 手动备份
+/backup/
+*.backup
+
+# =============================================================================
+# 11. 日志（全局 *.log 易误伤；仅忽略常见运行/构建日志位置）
+# =============================================================================
+*.buildlog
+bin/**/*.log
