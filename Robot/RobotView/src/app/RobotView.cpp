@@ -67,11 +67,12 @@ RobotView::RobotView(QWidget* parent)
     pageMenuBar_ = new RobotMenuBar(this, this);
     pageMenuBar_->createPage(
         tr("三维预览"),
-        QStringList() << tr("手眼标定") << tr("YOLO 分割") << tr("设备库") << tr("属性")
+        QStringList() << tr("手眼标定") << tr("YOLO 分割") << tr("点云处理") << tr("设备库") << tr("属性")
                       << tr("数据管理器") << tr("轨迹规划") << tr("设备参数"),
         0);
     connect(pageMenuBar_, &RobotMenuBar::pageActivated, this, &RobotView::onPageActivated);
-    pageMenuBar_->installOn(ui.menuBar);
+    // 工作区固定为三维预览，不在菜单栏显示「三维预览」切换项。
+    pageMenuBar_->installOn(ui.menuBar, false);
 
     setupModules();
 

@@ -28,10 +28,10 @@
     <PclAvailable Condition="Exists('$(PclIncludeDir)\pcl\point_cloud.h')">true</PclAvailable>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
-    <PclLibs>pcl_commond.lib;pcl_filtersd.lib;pcl_featuresd.lib;pcl_kdtreed.lib;pcl_searchd.lib;pcl_octreed.lib;flann_cpp-gd.lib</PclLibs>
+    <PclLibs>pcl_commond.lib;pcl_filtersd.lib;pcl_featuresd.lib;pcl_kdtreed.lib;pcl_searchd.lib;pcl_octreed.lib;pcl_sample_consensusd.lib;pcl_segmentationd.lib;pcl_registrationd.lib;flann_cpp-gd.lib</PclLibs>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
-    <PclLibs>pcl_common.lib;pcl_filters.lib;pcl_features.lib;pcl_kdtree.lib;pcl_search.lib;pcl_octree.lib;flann_cpp.lib</PclLibs>
+    <PclLibs>pcl_common.lib;pcl_filters.lib;pcl_features.lib;pcl_kdtree.lib;pcl_search.lib;pcl_octree.lib;pcl_sample_consensus.lib;pcl_segmentation.lib;pcl_registration.lib;flann_cpp.lib</PclLibs>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PclAvailable)'=='true'">
     <PclCompileDefs>ROBOT_HAS_PCL;NOMINMAX;_USE_MATH_DEFINES;EIGEN_MPL2_ONLY</PclCompileDefs>

@@ -36,7 +36,7 @@ void RobotMenuBar::setDockWindow(QMainWindow* window)
     dockWindow_ = window;
 }
 
-void RobotMenuBar::installOn(QMenuBar* menuBar)
+void RobotMenuBar::installOn(QMenuBar* menuBar, bool showPageSwitcher)
 {
     if (!menuBar || pages_.isEmpty())
     {
@@ -46,15 +46,18 @@ void RobotMenuBar::installOn(QMenuBar* menuBar)
     menuBar_ = menuBar;
     pageActions_.clear();
 
-    for (int index = 0; index < pages_.size(); ++index)
+    if (showPageSwitcher)
     {
-        const PageConfig& config = pages_[index];
-        QAction* action = menuBar_->addAction(config.title);
-        pageActions_.push_back(action);
+        for (int index = 0; index < pages_.size(); ++index)
+        {
+            const PageConfig& config = pages_[index];
+            QAction* action = menuBar_->addAction(config.title);
+            pageActions_.push_back(action);
 
-        connect(action, &QAction::triggered, this, [this, index]() {
-            applyPage(index);
-        });
+            connect(action, &QAction::triggered, this, [this, index]() {
+                applyPage(index);
+            });
+        }
     }
 
     switchToPage(0);

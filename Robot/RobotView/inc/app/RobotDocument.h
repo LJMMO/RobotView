@@ -15,6 +15,7 @@ class RobotDataManager;
 class RobotHandEyeModule;
 class RobotModelViewerModule;
 class RobotDeviceLibraryModule;
+class RobotPointCloudProcessingModule;
 
 // 一个独立工作区文档：拥有自己的数据管理器、功能模块、dock 布局与 .jun 工程状态。
 class RobotDocument : public QObject
@@ -34,6 +35,10 @@ public:
     RobotHandEyeModule* handEyeModule() const { return handEyeModule_; }
     RobotModelViewerModule* modelViewerModule() const { return modelViewerModule_; }
     RobotDeviceLibraryModule* deviceLibraryModule() const { return deviceLibraryModule_; }
+    RobotPointCloudProcessingModule* pointCloudProcessingModule() const
+    {
+        return pointCloudProcessingModule_;
+    }
 
     QString displayName() const { return displayName_; }
     void setDisplayName(const QString& name);
@@ -82,6 +87,7 @@ private:
     RobotHandEyeModule* handEyeModule_ = nullptr;
     RobotModelViewerModule* modelViewerModule_ = nullptr;
     RobotDeviceLibraryModule* deviceLibraryModule_ = nullptr;
+    RobotPointCloudProcessingModule* pointCloudProcessingModule_ = nullptr;
     RobotJunDocument junDocument_;
     QVector<ModuleDock> moduleDocks_;
     QString displayName_;

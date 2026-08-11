@@ -118,6 +118,7 @@
     <QtMoc Include="inc\ui\RobotLogPanelWidget.h" />
     <QtMoc Include="inc\ui\RobotDataManagerWidget.h" />
     <QtMoc Include="inc\ui\RobotMenuBar.h" />
+    <ClInclude Include="inc\ui\RobotImportProgressDialog.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
@@ -128,6 +129,7 @@
     <ClCompile Include="src\ui\RobotLogPanelWidget.cpp" />
     <ClCompile Include="src\ui\RobotDataManagerWidget.cpp" />
     <ClCompile Include="src\ui\RobotMenuBar.cpp" />
+    <ClCompile Include="src\ui\RobotImportProgressDialog.cpp" />
     <ClCompile Include="src\io\RobotAppLogger.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

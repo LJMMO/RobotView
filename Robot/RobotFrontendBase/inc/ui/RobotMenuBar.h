@@ -33,7 +33,8 @@ public:
 
     void setCentralStack(QStackedWidget* stack);
     void setDockWindow(QMainWindow* window);
-    void installOn(QMenuBar* menuBar);
+    // showPageSwitcher=false：不在菜单栏添加页面切换项（界面固定三维工作区时使用）。
+    void installOn(QMenuBar* menuBar, bool showPageSwitcher = true);
 
     void switchToPage(int pageIndex);
     int currentPageIndex() const;

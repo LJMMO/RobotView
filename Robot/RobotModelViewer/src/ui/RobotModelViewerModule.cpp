@@ -28,6 +28,7 @@
 #include "io/RobotOcctModelImporter.h"
 #include "io/RobotOcctShapeSerializer.h"
 #include "solid/RobotOcctSolidStore.h"
+#include "ui/RobotImportProgressDialog.h"
 
 #include <TopoDS_Shape.hxx>
 
@@ -704,11 +705,15 @@ void RobotModelViewerModule::importPointCloud()
         return;
     }
 
+    RobotImportProgressDialog progress(this, tr("导入点云"));
+    progress.setStage(0, 3, tr("正在读取点云文件…\n%1").arg(QFileInfo(filePath).fileName()));
+
     RobotColoredPointCloud cloud;
     QString loadError;
     QString unitMessage;
     if (!RobotPlyPointCloudLoader::load(filePath, cloud, loadError, true, &unitMessage))
     {
+        progress.finish();
         QMessageBox::warning(
             this,
             tr("导入失败"),
@@ -716,6 +721,7 @@ void RobotModelViewerModule::importPointCloud()
         return;
     }
 
+    progress.setStage(1, 3, tr("正在创建点云对象…（%1 点）").arg(cloud.pointCount()));
     const QString objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const auto model = robotCreatePointCloudModel(
         objectId,
@@ -724,13 +730,16 @@ void RobotModelViewerModule::importPointCloud()
         cloud);
     if (!model)
     {
+        progress.finish();
         QMessageBox::warning(this, tr("导入失败"), tr("无法创建点云对象"));
         return;
     }
 
+    progress.setStage(2, 3, tr("正在显示到三维场景…"));
     QString displayError;
     if (!showPointCloudModel(model, &displayError))
     {
+        progress.finish();
         QMessageBox::warning(
             this,
             tr("导入失败"),
@@ -738,6 +747,7 @@ void RobotModelViewerModule::importPointCloud()
         return;
     }
 
+    progress.finish();
     if (!unitMessage.isEmpty())
     {
         RV_LOG_INFO(unitMessage);
@@ -1270,6 +1280,9 @@ void RobotModelViewerModule::importCadModel()
         return;
     }
 
+    RobotImportProgressDialog progress(this, tr("导入 CAD 模型"));
+    progress.setStage(0, 4, tr("正在读取 CAD 文件…\n%1").arg(QFileInfo(filePath).fileName()));
+
     RobotOcctMeshData mesh;
     TopoDS_Shape shape;
     bool hasBrepSolid = false;
@@ -1277,6 +1290,7 @@ void RobotModelViewerModule::importCadModel()
     if (!RobotOcctModelImporter::importCadWithSolid(
             filePath.toStdString(), mesh, shape, hasBrepSolid, errorMessage))
     {
+        progress.finish();
         QMessageBox::warning(
             this,
             tr("导入失败"),
@@ -1287,8 +1301,10 @@ void RobotModelViewerModule::importCadModel()
         return;
     }
 
+    progress.setStage(1, 4, tr("正在构建显示网格…"));
     osg::ref_ptr<osg::Node> sceneNode = buildOsgNodeFromOcctMesh(mesh);
 
+    progress.setStage(2, 4, tr("正在注册场景对象…"));
     QString objectId;
     QString displayName = QFileInfo(filePath).fileName();
     if (dataManager_)
@@ -1318,12 +1334,14 @@ void RobotModelViewerModule::importCadModel()
     options.triangleCount = static_cast<int>(mesh.indices.size() / 3);
     options.hasEditableSolid = hasBrepSolid;
 
+    progress.setStage(3, 4, tr("正在显示到三维场景…"));
     if (!sceneNode || !osgViewer_->displayModel(sceneNode, options))
     {
         if (dataManager_ && !objectId.isEmpty())
         {
             dataManager_->removeSceneModel(objectId);
         }
+        progress.finish();
         QMessageBox::warning(this, tr("导入失败"), tr("无法显示 CAD 模型:\n%1").arg(filePath));
         RV_LOG_ERROR(tr("CAD 模型显示失败: %1").arg(filePath));
         return;
@@ -1345,6 +1363,7 @@ void RobotModelViewerModule::importCadModel()
     }
 
     refreshSceneObjects();
+    progress.finish();
     RV_LOG_INFO(tr("已导入 CAD 模型: %1 (顶点 %2, 三角面 %3)")
         .arg(displayName)
         .arg(mesh.vertices.size() / 3)

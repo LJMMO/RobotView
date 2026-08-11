@@ -74,6 +74,9 @@
     <ProjectReference Include="..\RobotHandEyeCalibration\RobotHandEyeCalibration.vcxproj">
       <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000002}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\RobotPointCloudProcessing\RobotPointCloudProcessing.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000004}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\RobotModelViewer\RobotModelViewer.vcxproj">
       <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000003}</Project>
     </ProjectReference>
@@ -109,7 +112,7 @@
     <SpdlogIncludeDir>$(SpdlogRoot)include</SpdlogIncludeDir>
   </PropertyGroup>
   <PropertyGroup>
-    <IncludePath>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotPointCloudProcessing\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);$(IncludePath)</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
     <OutDir Condition="'$(RobotOutDir)' != ''">$(RobotOutDir)</OutDir>
@@ -140,7 +143,7 @@
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotPointCloudProcessing\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;ROBOT_SHARED_LIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -148,7 +151,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(OutDir);$(OsgLibDir);$(OpenCvLibDir);$(OrtLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreadsd.lib;osgd.lib;osgDBd.lib;osgGAd.lib;osgManipulatord.lib;osgUtild.lib;osgViewerd.lib;osgTextd.lib;opencv_world455d.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotPointCloudProcessing.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreadsd.lib;osgd.lib;osgDBd.lib;osgGAd.lib;osgManipulatord.lib;osgUtild.lib;osgViewerd.lib;osgTextd.lib;opencv_world455d.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Command>"$(RobotDeployScript)" $(Configuration) "$(OutDir)."</Command>
@@ -163,7 +166,7 @@
       <ConformanceMode>true</ConformanceMode>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotHandEyeCalibration\inc;$(ProjectDir)..\RobotPointCloudProcessing\inc;$(ProjectDir)..\RobotModelViewer\inc;$(ProjectDir)..\RobotDeviceLibrary\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotPcl\inc;$(RobotSdkRoot)osg\include;$(RobotSdkRoot)osg\sdk;$(RobotSdkRoot)opencv\include;$(EigenRoot);$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;ROBOT_SHARED_LIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -173,7 +176,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <AdditionalLibraryDirectories>$(OutDir);$(OsgLibDir);$(OpenCvLibDir);$(OrtLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreads.lib;osg.lib;osgDB.lib;osgGA.lib;osgManipulator.lib;osgUtil.lib;osgViewer.lib;osgText.lib;opencv_world455.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>RobotDeviceLibrary.lib;RobotKinematics.lib;RobotModelViewer.lib;RobotPointCloudProcessing.lib;RobotHandEyeCalibration.lib;RobotFrontendBase.lib;RobotBackend.lib;RobotCameraCalibration.lib;RobotOCC.lib;RobotPcl.lib;OpenThreads.lib;osg.lib;osgDB.lib;osgGA.lib;osgManipulator.lib;osgUtil.lib;osgViewer.lib;osgText.lib;opencv_world455.lib;onnxruntime.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Command>"$(RobotDeployScript)" $(Configuration) "$(OutDir)."</Command>

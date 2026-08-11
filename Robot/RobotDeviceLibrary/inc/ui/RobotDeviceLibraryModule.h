@@ -83,6 +83,7 @@ private slots:
     void onPlayFromDataManagerRequested();
 
 private:
+    void importUrdfFileWithProgress(const QString& urdfPath);
     void registerArmDevice(const std::shared_ptr<RobotArmDevice>& arm);
     void selectArm(const std::shared_ptr<RobotArmDevice>& arm);
     void upsertDeviceObject(const std::shared_ptr<RobotArmDevice>& arm);

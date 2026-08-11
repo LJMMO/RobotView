@@ -115,19 +115,25 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="inc\core\RobotColoredPointCloud.h" />
+    <ClInclude Include="inc\filter\RobotPointCloudFilter.h" />
     <ClInclude Include="inc\model\RobotPointCloudFeatureBlock.h" />
     <ClInclude Include="inc\model\RobotPointCloudModel.h" />
     <ClInclude Include="inc\planning\RobotPointCloudNormalEstimator.h" />
     <ClInclude Include="inc\planning\RobotSurfaceRasterPlanner.h" />
+    <ClInclude Include="inc\registration\RobotPointCloudIcpMatcher.h" />
+    <ClInclude Include="inc\segmentation\RobotPointCloudSegmenter.h" />
     <ClInclude Include="inc\vision\RobotDepthImageInfo.h" />
     <ClInclude Include="inc\vision\RobotDepthPointCloudBuilder.h" />
     <ClInclude Include="inc\vision\RobotPclIntrinsics.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\filter\RobotPointCloudFilter.cpp" />
     <ClCompile Include="src\model\RobotPointCloudModel.cpp" />
     <ClCompile Include="src\planning\RobotPointCloudNormalEstimator.cpp" />
     <ClCompile Include="src\planning\RobotSurfaceRasterPlanner.cpp" />
+    <ClCompile Include="src\registration\RobotPointCloudIcpMatcher.cpp" />
+    <ClCompile Include="src\segmentation\RobotPointCloudSegmenter.cpp" />
     <ClCompile Include="src\vision\RobotDepthPointCloudBuilder.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

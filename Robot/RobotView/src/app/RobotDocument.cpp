@@ -6,6 +6,7 @@
 #include "ui/RobotDeviceLibraryModule.h"
 #include "ui/RobotHandEyeModule.h"
 #include "ui/RobotModelViewerModule.h"
+#include "ui/RobotPointCloudProcessingModule.h"
 #include "ui/RobotWorkspaceModule.h"
 
 #include <QDockWidget>
@@ -114,6 +115,10 @@ void RobotDocument::activate()
     {
         deviceLibraryModule_->activate();
     }
+    if (pointCloudProcessingModule_)
+    {
+        pointCloudProcessingModule_->activate();
+    }
     updateLeftDockWidths();
     updateRightDockWidths();
 }
@@ -132,6 +137,10 @@ void RobotDocument::deactivate()
     {
         deviceLibraryModule_->deactivate();
     }
+    if (pointCloudProcessingModule_)
+    {
+        pointCloudProcessingModule_->deactivate();
+    }
 }
 
 void RobotDocument::applyTheme()
@@ -147,6 +156,10 @@ void RobotDocument::applyTheme()
     if (deviceLibraryModule_)
     {
         deviceLibraryModule_->applyThemeToModule();
+    }
+    if (pointCloudProcessingModule_)
+    {
+        pointCloudProcessingModule_->applyThemeToModule();
     }
 }
 
@@ -164,6 +177,10 @@ void RobotDocument::applyAppSettings()
     {
         deviceLibraryModule_->applyAppSettingsToModule();
     }
+    if (pointCloudProcessingModule_)
+    {
+        pointCloudProcessingModule_->applyAppSettingsToModule();
+    }
 }
 
 void RobotDocument::saveSettings()
@@ -179,6 +196,7 @@ void RobotDocument::setupModules()
     handEyeModule_ = new RobotHandEyeModule(window_);
     modelViewerModule_ = new RobotModelViewerModule(window_);
     deviceLibraryModule_ = new RobotDeviceLibraryModule(window_);
+    pointCloudProcessingModule_ = new RobotPointCloudProcessingModule(window_);
 
     connectModules();
 
@@ -187,6 +205,7 @@ void RobotDocument::setupModules()
     modelViewerModule_->setDataManager(dataManager_);
     handEyeModule_->setDataManager(dataManager_);
     deviceLibraryModule_->setDataManager(dataManager_);
+    pointCloudProcessingModule_->setDataManager(dataManager_);
     deviceLibraryModule_->setJunExtractPrefix(documentId_);
     modelViewerModule_->setDeviceRegistry(&deviceLibraryModule_->deviceRegistry());
 
@@ -200,8 +219,10 @@ void RobotDocument::setupModules()
     modelViewerModule_->setDirtyNotifier(markDirty);
     deviceLibraryModule_->setDirtyNotifier(markDirty);
     handEyeModule_->setDirtyNotifier(markDirty);
+    pointCloudProcessingModule_->setDirtyNotifier(markDirty);
 
-    junDocument_.setModules({modelViewerModule_, deviceLibraryModule_, handEyeModule_});
+    junDocument_.setModules(
+        {modelViewerModule_, deviceLibraryModule_, handEyeModule_, pointCloudProcessingModule_});
 }
 
 RobotDocument::~RobotDocument()
@@ -219,6 +240,10 @@ RobotDocument::~RobotDocument()
     {
         handEyeModule_->setDirtyNotifier({});
     }
+    if (pointCloudProcessingModule_)
+    {
+        pointCloudProcessingModule_->setDirtyNotifier({});
+    }
 }
 
 void RobotDocument::connectModules()
@@ -232,6 +257,11 @@ void RobotDocument::connectModules()
     connect(
         handEyeModule_,
         &RobotHandEyeModule::yoloPointCloudModelReady,
+        modelViewerModule_,
+        &RobotModelViewerModule::displayPointCloudModel);
+    connect(
+        pointCloudProcessingModule_,
+        &RobotPointCloudProcessingModule::processedCloudReady,
         modelViewerModule_,
         &RobotModelViewerModule::displayPointCloudModel);
     connect(
@@ -341,7 +371,8 @@ void RobotDocument::buildModuleDocks()
     const QList<RobotWorkspaceModule*> dockModules = {
         handEyeModule_,
         modelViewerModule_,
-        deviceLibraryModule_};
+        deviceLibraryModule_,
+        pointCloudProcessingModule_};
     for (RobotWorkspaceModule* module : dockModules)
     {
         const QList<RobotWorkspaceModule::DockSpec> specs = module->docks();

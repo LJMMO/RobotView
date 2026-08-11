@@ -15,6 +15,7 @@
 #include "ui/RobotArmParamsPanel.h"
 #include "ui/RobotDeviceProgramData.h"
 #include "ui/RobotDeviceTreePanel.h"
+#include "ui/RobotImportProgressDialog.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -306,15 +307,7 @@ void RobotDeviceLibraryModule::onCatalogImportRequested(const QString& urdfPath)
     {
         return;
     }
-
-    std::shared_ptr<RobotArmDevice> arm;
-    QString error;
-    if (!RobotArmImporter::importFromUrdfFile(urdfPath, arm, &error))
-    {
-        RV_LOG_ERROR(error);
-        return;
-    }
-    registerArmDevice(arm);
+    importUrdfFileWithProgress(urdfPath);
 }
 
 void RobotDeviceLibraryModule::applyThemeToModule()
@@ -347,15 +340,27 @@ void RobotDeviceLibraryModule::onImportUrdfRequested()
     {
         return;
     }
+    importUrdfFileWithProgress(filePath);
+}
+
+void RobotDeviceLibraryModule::importUrdfFileWithProgress(const QString& urdfPath)
+{
+    RobotImportProgressDialog progress(this, tr("导入 URDF 机械臂"));
+    progress.setStage(0, 3, tr("正在解析 URDF…\n%1").arg(QFileInfo(urdfPath).fileName()));
 
     std::shared_ptr<RobotArmDevice> arm;
     QString error;
-    if (!RobotArmImporter::importFromUrdfFile(filePath, arm, &error))
+    if (!RobotArmImporter::importFromUrdfFile(urdfPath, arm, &error))
     {
+        progress.finish();
         RV_LOG_ERROR(error);
         return;
     }
+
+    progress.setStage(1, 3, tr("正在注册设备…"));
     registerArmDevice(arm);
+    progress.setStage(2, 3, tr("导入完成"));
+    progress.finish();
 }
 
 void RobotDeviceLibraryModule::onDataManagerDeviceActivated(const QString& objectId)

@@ -18,6 +18,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotModelViewer", "RobotMo
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotHandEyeCalibration", "RobotHandEyeCalibration\RobotHandEyeCalibration.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000002}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotPointCloudProcessing", "RobotPointCloudProcessing\RobotPointCloudProcessing.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000004}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotKinematics", "RobotKinematics\RobotKinematics.vcxproj", "{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotDeviceLibrary", "RobotDeviceLibrary\RobotDeviceLibrary.vcxproj", "{F4A5B6C7-D8E9-0123-F456-7890ABCDEF01}"
@@ -62,6 +64,10 @@ Global
 		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Debug|x64.Build.0 = Debug|x64
 		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Release|x64.ActiveCfg = Release|x64
 		{C2E5A1F0-1111-4A2B-8C3D-000000000002}.Release|x64.Build.0 = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000004}.Debug|x64.ActiveCfg = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000004}.Debug|x64.Build.0 = Debug|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000004}.Release|x64.ActiveCfg = Release|x64
+		{C2E5A1F0-1111-4A2B-8C3D-000000000004}.Release|x64.Build.0 = Release|x64
 		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Debug|x64.ActiveCfg = Debug|x64
 		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Debug|x64.Build.0 = Debug|x64
 		{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}.Release|x64.ActiveCfg = Release|x64
