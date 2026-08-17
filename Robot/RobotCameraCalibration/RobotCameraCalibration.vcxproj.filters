@@ -56,12 +56,6 @@
     <ClInclude Include="inc\vision\RobotYoloSegTypes.h">
       <Filter>Header Files\vision</Filter>
     </ClInclude>
-    <ClInclude Include="inc\vision\RobotDepthPointCloudBuilder.h">
-      <Filter>Header Files\vision</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\vision\RobotDepthImageInfo.h">
-      <Filter>Header Files\vision</Filter>
-    </ClInclude>
     <ClInclude Include="inc\vision\RobotColorImageLoader.h">
       <Filter>Header Files\vision</Filter>
     </ClInclude>
@@ -119,15 +113,15 @@
     <ClInclude Include="inc\robot\RobotSimulatedPoseProvider.h">
       <Filter>Header Files\robot</Filter>
     </ClInclude>
+    <ClInclude Include="inc\vision\RobotYoloDepthOverlay.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\vision\RobotCameraModel.cpp">
       <Filter>Source Files\vision</Filter>
     </ClCompile>
     <ClCompile Include="src\vision\RobotYoloSegEngine.cpp">
-      <Filter>Source Files\vision</Filter>
-    </ClCompile>
-    <ClCompile Include="src\vision\RobotDepthPointCloudBuilder.cpp">
       <Filter>Source Files\vision</Filter>
     </ClCompile>
     <ClCompile Include="src\vision\RobotColorImageLoader.cpp">
@@ -174,6 +168,12 @@
     </ClCompile>
     <ClCompile Include="src\robot\RobotSimulatedPoseProvider.cpp">
       <Filter>Source Files\robot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vision\RobotYoloDepthOverlay.cpp">
+      <Filter>Source Files\core</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

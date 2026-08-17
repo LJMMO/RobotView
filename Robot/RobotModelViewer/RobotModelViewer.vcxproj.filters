@@ -155,6 +155,9 @@
     <ClInclude Include="inc\ui\osg\RobotOsgWorldFloorGridFactory.h">
       <Filter>Header Files\ui\osg</Filter>
     </ClInclude>
+    <QtMoc Include="inc\ui\RobotTrajectoryPlanningPanel.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\io\RobotPlyPointCloudLoader.cpp">
@@ -270,6 +273,12 @@
     </ClCompile>
     <ClCompile Include="src\ui\osg\RobotOsgArticulatedArmBuilder.cpp">
       <Filter>Source Files\ui\osg</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotTrajectoryPlanningPanel.cpp">
+      <Filter>Source Files\ui</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

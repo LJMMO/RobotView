@@ -67,6 +67,7 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
     stateSet->setMode(GL_LIGHTING, osg::StateAttribute::ON);
     // 双面光照，避免法线朝向不一致时一面发黑、看起来像“没上色”。
     stateSet->setMode(GL_LIGHT_MODEL_TWO_SIDE, osg::StateAttribute::ON);
+    stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
 
     const QColor resolvedColor = (faceColor && faceColor->isValid())
         ? *faceColor
@@ -189,5 +190,61 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPoin
         }
     }
 
+    return geode;
+}
+
+osg::ref_ptr<osg::Node> buildOsgNodeFromCameraSightLines(
+    const RobotColoredPointCloud& cloud,
+    int maxLines)
+{
+    const int pointCount = cloud.pointCount();
+    if (pointCount <= 0 || maxLines <= 0)
+    {
+        return nullptr;
+    }
+
+    const int stride = std::max(1, (pointCount + maxLines - 1) / maxLines);
+    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+    vertices->reserve(static_cast<unsigned int>((pointCount / stride + 1) * 2));
+
+    const osg::Vec3 origin(0.0f, 0.0f, 0.0f);
+    for (int index = 0; index < pointCount; index += stride)
+    {
+        const auto& point = cloud.cloud.points[static_cast<std::size_t>(index)];
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
+        {
+            continue;
+        }
+        vertices->push_back(origin);
+        vertices->push_back(osg::Vec3(
+            RobotOsgSceneUnits::metersToSceneF(point.x),
+            RobotOsgSceneUnits::metersToSceneF(point.y),
+            RobotOsgSceneUnits::metersToSceneF(point.z)));
+    }
+
+    if (vertices->empty())
+    {
+        return nullptr;
+    }
+
+    osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+    geometry->setVertexArray(vertices.get());
+    osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+    colors->push_back(osg::Vec4(1.0f, 0.92f, 0.2f, 1.0f));
+    geometry->setColorArray(colors.get(), osg::Array::BIND_OVERALL);
+    geometry->addPrimitiveSet(new osg::DrawArrays(
+        GL_LINES,
+        0,
+        static_cast<GLsizei>(vertices->size())));
+    geometry->setUseDisplayList(false);
+    geometry->setUseVertexBufferObjects(true);
+
+    osg::StateSet* stateSet = geometry->getOrCreateStateSet();
+    stateSet->setMode(GL_LIGHTING, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+    stateSet->setAttributeAndModes(new osg::LineWidth(1.25f), osg::StateAttribute::ON);
+
+    osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+    geode->setName("RobotFeatureSightLinesGeode");
+    geode->addDrawable(geometry.get());
     return geode;
 }

@@ -119,7 +119,7 @@
     <ClInclude Include="inc\model\RobotPointCloudFeatureBlock.h" />
     <ClInclude Include="inc\model\RobotPointCloudModel.h" />
     <ClInclude Include="inc\planning\RobotPointCloudNormalEstimator.h" />
-    <ClInclude Include="inc\planning\RobotSurfaceRasterPlanner.h" />
+    <ClInclude Include="inc\planning\RobotFeatureRelativeHeightEstimator.h" />
     <ClInclude Include="inc\registration\RobotPointCloudIcpMatcher.h" />
     <ClInclude Include="inc\segmentation\RobotPointCloudSegmenter.h" />
     <ClInclude Include="inc\vision\RobotDepthImageInfo.h" />
@@ -131,7 +131,7 @@
     <ClCompile Include="src\filter\RobotPointCloudFilter.cpp" />
     <ClCompile Include="src\model\RobotPointCloudModel.cpp" />
     <ClCompile Include="src\planning\RobotPointCloudNormalEstimator.cpp" />
-    <ClCompile Include="src\planning\RobotSurfaceRasterPlanner.cpp" />
+    <ClCompile Include="src\planning\RobotFeatureRelativeHeightEstimator.cpp" />
     <ClCompile Include="src\registration\RobotPointCloudIcpMatcher.cpp" />
     <ClCompile Include="src\segmentation\RobotPointCloudSegmenter.cpp" />
     <ClCompile Include="src\vision\RobotDepthPointCloudBuilder.cpp" />

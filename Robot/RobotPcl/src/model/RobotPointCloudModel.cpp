@@ -50,6 +50,24 @@ void RobotPointCloudModel::clearFeatureBlocks()
     featureBlocks_.clear();
 }
 
+bool RobotPointCloudModel::setFeatureBlockRelativeHeight(
+    int blockIndex,
+    double relativeHeightMeters,
+    double featureDepthMeters,
+    double bodyDepthMeters)
+{
+    if (blockIndex < 0 || static_cast<size_t>(blockIndex) >= featureBlocks_.size())
+    {
+        return false;
+    }
+    auto& block = featureBlocks_[static_cast<size_t>(blockIndex)];
+    block.hasRelativeHeight = true;
+    block.relativeHeightMeters = relativeHeightMeters;
+    block.featureDepthMeters = featureDepthMeters;
+    block.bodyDepthMeters = bodyDepthMeters;
+    return true;
+}
+
 const RobotColoredPointCloud* RobotPointCloudModel::resolveCloud(int blockIndex) const
 {
     if (blockIndex < 0)

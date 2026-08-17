@@ -36,7 +36,7 @@ RobotTrajectoryPlanningPanel::RobotTrajectoryPlanningPanel(QWidget* parent)
     root->addWidget(title);
 
     auto* tip = new QLabel(
-        tr("本面板直接对点云计算法向，不涉及机械臂或程序指令。"),
+        tr("选择特征块后，可估计法向、计算相对高度、显示相机视线，或导出特征点云 PLY。"),
         this);
     tip->setWordWrap(true);
     tip->setStyleSheet(QStringLiteral("color: #666;"));
@@ -53,6 +53,9 @@ RobotTrajectoryPlanningPanel::RobotTrajectoryPlanningPanel(QWidget* parent)
     refreshRow->addStretch();
     refreshRow->addWidget(refreshButton);
     cloudLayout->addLayout(refreshRow);
+    showSightLinesCheck_ = new QCheckBox(tr("选中特征时显示相机视线"), cloudGroup);
+    showSightLinesCheck_->setChecked(true);
+    cloudLayout->addWidget(showSightLinesCheck_);
     root->addWidget(cloudGroup);
 
     auto* normalGroup = new QGroupBox(tr("法向估计"), this);
@@ -87,6 +90,27 @@ RobotTrajectoryPlanningPanel::RobotTrajectoryPlanningPanel(QWidget* parent)
     auto* computeButton = new QPushButton(tr("计算点云法向量"), this);
     root->addWidget(computeButton);
 
+    auto* heightGroup = new QGroupBox(tr("特征相对高度"), this);
+    auto* heightForm = new QFormLayout(heightGroup);
+    heightNeighborhoodRadiusSpin_ = new QDoubleSpinBox(heightGroup);
+    heightNeighborhoodRadiusSpin_->setRange(0.002, 0.200);
+    heightNeighborhoodRadiusSpin_->setDecimals(3);
+    heightNeighborhoodRadiusSpin_->setSingleStep(0.001);
+    heightNeighborhoodRadiusSpin_->setValue(0.015);
+    heightNeighborhoodRadiusSpin_->setSuffix(tr(" m"));
+    heightForm->addRow(tr("本体邻域半径"), heightNeighborhoodRadiusSpin_);
+
+    heightResultLabel_ = new QLabel(tr("尚未计算"), heightGroup);
+    heightResultLabel_->setWordWrap(true);
+    heightForm->addRow(tr("结果"), heightResultLabel_);
+    root->addWidget(heightGroup);
+
+    auto* heightButton = new QPushButton(tr("计算特征高度"), this);
+    root->addWidget(heightButton);
+
+    auto* exportButton = new QPushButton(tr("导出特征点云 PLY..."), this);
+    root->addWidget(exportButton);
+
     statusLabel_ = new QLabel(tr("请选择点云（整体或特征块）"), this);
     statusLabel_->setWordWrap(true);
     root->addWidget(statusLabel_);
@@ -94,6 +118,28 @@ RobotTrajectoryPlanningPanel::RobotTrajectoryPlanningPanel(QWidget* parent)
 
     connect(refreshButton, &QPushButton::clicked, this, &RobotTrajectoryPlanningPanel::onRefreshClicked);
     connect(computeButton, &QPushButton::clicked, this, &RobotTrajectoryPlanningPanel::onComputeNormalsClicked);
+    connect(
+        heightButton,
+        &QPushButton::clicked,
+        this,
+        &RobotTrajectoryPlanningPanel::onComputeFeatureHeightClicked);
+    connect(
+        exportButton,
+        &QPushButton::clicked,
+        this,
+        &RobotTrajectoryPlanningPanel::onExportFeatureCloudClicked);
+    connect(
+        cloudTree_,
+        &QTreeWidget::currentItemChanged,
+        this,
+        [this](QTreeWidgetItem*, QTreeWidgetItem*) {
+            onCloudTreeSelectionChanged();
+        });
+    connect(
+        showSightLinesCheck_,
+        &QCheckBox::toggled,
+        this,
+        &RobotTrajectoryPlanningPanel::onShowSightLinesToggled);
     connect(useRadiusCheck_, &QCheckBox::toggled, this, [this](bool on) {
         if (kSearchSpin_)
         {
@@ -110,6 +156,14 @@ void RobotTrajectoryPlanningPanel::setDataManager(RobotDataManager* manager)
 {
     dataManager_ = manager;
     refreshPointCloudList();
+}
+
+void RobotTrajectoryPlanningPanel::setFeatureHeightResultText(const QString& text)
+{
+    if (heightResultLabel_)
+    {
+        heightResultLabel_->setText(text);
+    }
 }
 
 void RobotTrajectoryPlanningPanel::refreshPointCloudList()
@@ -159,15 +213,21 @@ void RobotTrajectoryPlanningPanel::refreshPointCloudList()
         {
             auto* blockItem = new QTreeWidgetItem(rootItem);
             const auto& block = blocks[static_cast<size_t>(index)];
-            const QString blockNormalTag = block.cloud.hasNormals()
-                ? tr("，已有法向")
-                : QString();
+            QString extra;
+            if (block.cloud.hasNormals())
+            {
+                extra += tr("，已有法向");
+            }
+            if (block.hasRelativeHeight)
+            {
+                extra += tr("，高 %1 mm").arg(block.relativeHeightMeters * 1000.0, 0, 'f', 2);
+            }
             blockItem->setText(
                 0,
                 tr("%1（%2 点%3）")
                     .arg(block.label)
                     .arg(block.cloud.pointCount())
-                    .arg(blockNormalTag));
+                    .arg(extra));
             blockItem->setData(0, kRoleModelId, pointCloud->id());
             blockItem->setData(0, kRoleBlockIndex, index);
         }
@@ -197,7 +257,64 @@ void RobotTrajectoryPlanningPanel::onComputeNormalsClicked()
         setStatus(tr("请先选择整体点云或特征块"));
         return;
     }
-    Q_EMIT computeNormalsRequested(selection.modelId, selection.blockIndex, currentParams());
+    Q_EMIT computeNormalsRequested(selection.modelId, selection.blockIndex, currentNormalParams());
+}
+
+void RobotTrajectoryPlanningPanel::onComputeFeatureHeightClicked()
+{
+    const Selection selection = currentSelection();
+    if (!selection.valid)
+    {
+        setStatus(tr("请先选择特征块"));
+        return;
+    }
+    if (selection.blockIndex < 0)
+    {
+        setStatus(tr("请选择某个特征块（不能选整体点云）"));
+        return;
+    }
+    Q_EMIT computeFeatureHeightRequested(
+        selection.modelId,
+        selection.blockIndex,
+        currentHeightParams());
+}
+
+void RobotTrajectoryPlanningPanel::onExportFeatureCloudClicked()
+{
+    const Selection selection = currentSelection();
+    if (!selection.valid)
+    {
+        setStatus(tr("请先选择特征块"));
+        return;
+    }
+    if (selection.blockIndex < 0)
+    {
+        setStatus(tr("请选择某个特征块（不能选整体点云）"));
+        return;
+    }
+    Q_EMIT exportFeatureCloudRequested(selection.modelId, selection.blockIndex);
+}
+
+void RobotTrajectoryPlanningPanel::onCloudTreeSelectionChanged()
+{
+    emitFeatureSightLinesForCurrentSelection();
+}
+
+void RobotTrajectoryPlanningPanel::onShowSightLinesToggled(bool)
+{
+    emitFeatureSightLinesForCurrentSelection();
+}
+
+void RobotTrajectoryPlanningPanel::emitFeatureSightLinesForCurrentSelection()
+{
+    const bool enabled = showSightLinesCheck_ && showSightLinesCheck_->isChecked();
+    const Selection selection = currentSelection();
+    if (!enabled || !selection.valid || selection.blockIndex < 0)
+    {
+        Q_EMIT featureSightLinesRequested(QString(), -1, false);
+        return;
+    }
+    Q_EMIT featureSightLinesRequested(selection.modelId, selection.blockIndex, true);
 }
 
 RobotTrajectoryPlanningPanel::Selection RobotTrajectoryPlanningPanel::currentSelection() const
@@ -218,7 +335,7 @@ RobotTrajectoryPlanningPanel::Selection RobotTrajectoryPlanningPanel::currentSel
     return selection;
 }
 
-RobotPointCloudNormalEstimateParams RobotTrajectoryPlanningPanel::currentParams() const
+RobotPointCloudNormalEstimateParams RobotTrajectoryPlanningPanel::currentNormalParams() const
 {
     RobotPointCloudNormalEstimateParams params;
     const bool useRadius = useRadiusCheck_ && useRadiusCheck_->isChecked();
@@ -226,6 +343,14 @@ RobotPointCloudNormalEstimateParams RobotTrajectoryPlanningPanel::currentParams(
     params.radiusMeters = radiusSpin_ ? radiusSpin_->value() : 0.01;
     params.flipNormals = flipNormalCheck_ && flipNormalCheck_->isChecked();
     params.orientTowardViewpoint = !orientViewpointCheck_ || orientViewpointCheck_->isChecked();
+    return params;
+}
+
+RobotFeatureRelativeHeightParams RobotTrajectoryPlanningPanel::currentHeightParams() const
+{
+    RobotFeatureRelativeHeightParams params;
+    params.neighborhoodRadiusMeters =
+        heightNeighborhoodRadiusSpin_ ? heightNeighborhoodRadiusSpin_->value() : 0.015;
     return params;
 }
 

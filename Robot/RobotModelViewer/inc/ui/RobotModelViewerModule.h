@@ -5,6 +5,7 @@
 #include "core/RobotTypes.h"
 #include "model/RobotSceneModel.h"
 #include "planning/RobotPointCloudNormalEstimator.h"
+#include "planning/RobotFeatureRelativeHeightEstimator.h"
 #include "simulation/RobotMotionInstruction.h"
 #include "ui/RobotWorkspaceModule.h"
 #include "workspace/RobotOcctWorkspace.h"
@@ -112,6 +113,15 @@ private slots:
         const QString& cloudModelId,
         int blockIndex,
         const RobotPointCloudNormalEstimateParams& params);
+    void onComputeFeatureHeightRequested(
+        const QString& cloudModelId,
+        int blockIndex,
+        const RobotFeatureRelativeHeightParams& params);
+    void onExportFeatureCloudRequested(const QString& cloudModelId, int blockIndex);
+    void onFeatureSightLinesRequested(
+        const QString& cloudModelId,
+        int blockIndex,
+        bool enabled);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

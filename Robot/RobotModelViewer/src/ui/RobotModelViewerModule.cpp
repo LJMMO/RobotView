@@ -23,6 +23,7 @@
 #include "model/RobotSceneModel.h"
 #include "core/RobotColoredPointCloud.h"
 #include "planning/RobotPointCloudNormalEstimator.h"
+#include "planning/RobotFeatureRelativeHeightEstimator.h"
 #include "io/RobotAppLogger.h"
 #include "io/RobotJunProject.h"
 #include "io/RobotOcctModelImporter.h"
@@ -34,6 +35,7 @@
 
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -48,10 +50,10 @@
 #include <QSizePolicy>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QUuid>
 #include <QAbstractButton>
 #include <QButtonGroup>
 #include <QEvent>
-#include <QUuid>
 #include <QVBoxLayout>
 #include <QVariantMap>
 
@@ -181,6 +183,29 @@ namespace
         return QStringLiteral("%1_featvis_%2").arg(modelId).arg(blockIndex);
     }
 
+    QString featureSightOverlayId(const QString& modelId)
+    {
+        return QStringLiteral("%1_featsight").arg(modelId);
+    }
+
+    constexpr const char* kFeatureSightIdSuffix = "_featsight";
+
+    void clearAllFeatureSightOverlays(RobotOsgViewerWidget* viewer)
+    {
+        if (!viewer)
+        {
+            return;
+        }
+        const QList<RobotOsgModelInfo> models = viewer->sceneModels();
+        for (const RobotOsgModelInfo& info : models)
+        {
+            if (info.id.endsWith(QString::fromLatin1(kFeatureSightIdSuffix)))
+            {
+                viewer->removeModelById(info.id);
+            }
+        }
+    }
+
     bool hasOsgModelId(RobotOsgViewerWidget* viewer, const QString& modelId)
     {
         if (!viewer || modelId.isEmpty())
@@ -210,10 +235,13 @@ namespace
 
         const QString featPrefix = modelId + QStringLiteral("_featvis_");
         const QString blockPrefix = modelId + QStringLiteral("_block_");
+        const QString sightId = featureSightOverlayId(modelId);
         const QList<RobotOsgModelInfo> models = viewer->sceneModels();
         for (const RobotOsgModelInfo& info : models)
         {
-            if (!info.id.startsWith(featPrefix) && !info.id.startsWith(blockPrefix))
+            if (!info.id.startsWith(featPrefix) &&
+                !info.id.startsWith(blockPrefix) &&
+                info.id != sightId)
             {
                 continue;
             }
@@ -333,6 +361,21 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
         &RobotTrajectoryPlanningPanel::computeNormalsRequested,
         this,
         &RobotModelViewerModule::onComputeNormalsRequested);
+    connect(
+        trajectoryPlanningPanel_,
+        &RobotTrajectoryPlanningPanel::computeFeatureHeightRequested,
+        this,
+        &RobotModelViewerModule::onComputeFeatureHeightRequested);
+    connect(
+        trajectoryPlanningPanel_,
+        &RobotTrajectoryPlanningPanel::exportFeatureCloudRequested,
+        this,
+        &RobotModelViewerModule::onExportFeatureCloudRequested);
+    connect(
+        trajectoryPlanningPanel_,
+        &RobotTrajectoryPlanningPanel::featureSightLinesRequested,
+        this,
+        &RobotModelViewerModule::onFeatureSightLinesRequested);
 
     escClearSelectionShortcut_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     escClearSelectionShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
@@ -1108,12 +1151,233 @@ void RobotModelViewerModule::onComputeNormalsRequested(
     refreshTrajectoryPlanningCloudList();
 }
 
+void RobotModelViewerModule::onComputeFeatureHeightRequested(
+    const QString& cloudModelId,
+    int blockIndex,
+    const RobotFeatureRelativeHeightParams& params)
+{
+    if (!dataManager_ || cloudModelId.isEmpty() || blockIndex < 0)
+    {
+        updateStatus(tr("高度计算失败：请选择特征块"));
+        return;
+    }
+
+    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(cloudModelId));
+    if (!model)
+    {
+        updateStatus(tr("高度计算失败：找不到点云模型"));
+        return;
+    }
+
+    const auto& blocks = model->featureBlocks();
+    if (static_cast<size_t>(blockIndex) >= blocks.size())
+    {
+        updateStatus(tr("高度计算失败：特征块无效"));
+        return;
+    }
+
+    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
+    const RobotFeatureRelativeHeightResult result =
+        RobotFeatureRelativeHeightEstimator::estimate(model->cloud(), block.cloud, params);
+    if (!result.success)
+    {
+        if (trajectoryPlanningPanel_)
+        {
+            trajectoryPlanningPanel_->setFeatureHeightResultText(result.message);
+        }
+        updateStatus(result.message);
+        RV_LOG_WARN(result.message);
+        return;
+    }
+
+    model->setFeatureBlockRelativeHeight(
+        blockIndex,
+        result.relativeHeightMeters,
+        result.featureDepthMeters,
+        result.bodyDepthMeters);
+
+    if (trajectoryPlanningPanel_)
+    {
+        trajectoryPlanningPanel_->setFeatureHeightResultText(result.message);
+        trajectoryPlanningPanel_->refreshPointCloudList();
+    }
+    updateStatus(result.message);
+    RV_LOG_INFO(result.message);
+    notifyDirty();
+}
+
+void RobotModelViewerModule::onExportFeatureCloudRequested(
+    const QString& cloudModelId,
+    int blockIndex)
+{
+    if (!dataManager_ || cloudModelId.isEmpty() || blockIndex < 0)
+    {
+        updateStatus(tr("导出失败：请选择特征块"));
+        return;
+    }
+
+    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(cloudModelId));
+    if (!model)
+    {
+        updateStatus(tr("导出失败：找不到点云模型"));
+        return;
+    }
+
+    const auto& blocks = model->featureBlocks();
+    if (static_cast<size_t>(blockIndex) >= blocks.size())
+    {
+        updateStatus(tr("导出失败：特征块无效"));
+        return;
+    }
+
+    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
+    if (block.cloud.empty())
+    {
+        QMessageBox::information(this, tr("导出特征点云"), tr("所选特征块点云为空。"));
+        updateStatus(tr("导出失败：特征块点云为空"));
+        return;
+    }
+
+    QString suggestedName = block.label.trimmed();
+    if (suggestedName.isEmpty())
+    {
+        suggestedName = tr("feature_%1").arg(blockIndex + 1);
+    }
+    suggestedName.replace(QRegularExpression(QStringLiteral(R"([\\/:*?"<>|])")), QStringLiteral("_"));
+    if (!suggestedName.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
+    {
+        suggestedName += QStringLiteral(".ply");
+    }
+
+    const QString filePath = QFileDialog::getSaveFileName(
+        this,
+        tr("导出特征点云"),
+        suggestedName,
+        tr("PLY 点云 (*.ply);;所有文件 (*.*)"));
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    QString savePath = filePath;
+    if (!savePath.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
+    {
+        savePath += QStringLiteral(".ply");
+    }
+
+    QString saveError;
+    if (!RobotPlyPointCloudWriter::save(savePath, block.cloud, saveError))
+    {
+        QMessageBox::warning(
+            this,
+            tr("导出失败"),
+            saveError.isEmpty() ? tr("无法保存点云:\n%1").arg(savePath) : saveError);
+        RV_LOG_ERROR(saveError.isEmpty() ? tr("特征点云导出失败") : saveError);
+        updateStatus(tr("导出失败"));
+        return;
+    }
+
+    const QString message = tr("已导出特征点云: %1（%2 点）")
+        .arg(QFileInfo(savePath).fileName())
+        .arg(block.cloud.pointCount());
+    RV_LOG_INFO(tr("已导出特征点云: %1（%2 点）").arg(savePath).arg(block.cloud.pointCount()));
+    updateStatus(message);
+}
+
+void RobotModelViewerModule::onFeatureSightLinesRequested(
+    const QString& cloudModelId,
+    int blockIndex,
+    bool enabled)
+{
+    if (!osgViewer_)
+    {
+        return;
+    }
+
+    clearAllFeatureSightOverlays(osgViewer_);
+    if (!enabled || cloudModelId.isEmpty() || blockIndex < 0 || !dataManager_)
+    {
+        return;
+    }
+
+    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(cloudModelId));
+    if (!model)
+    {
+        updateStatus(tr("视线显示失败：找不到点云模型"));
+        return;
+    }
+
+    const auto& blocks = model->featureBlocks();
+    if (static_cast<size_t>(blockIndex) >= blocks.size())
+    {
+        updateStatus(tr("视线显示失败：特征块无效"));
+        return;
+    }
+
+    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
+    if (block.cloud.empty())
+    {
+        updateStatus(tr("视线显示失败：特征块点云为空"));
+        return;
+    }
+
+    osg::ref_ptr<osg::Node> sightNode = buildOsgNodeFromCameraSightLines(block.cloud);
+    if (!sightNode)
+    {
+        updateStatus(tr("视线显示失败：无法构建视线几何"));
+        return;
+    }
+
+    const QString overlayId = featureSightOverlayId(cloudModelId);
+    RobotOsgModelLoadOptions options;
+    options.modelId = overlayId;
+    options.displayName = tr("%1 / 特征视线").arg(model->name());
+    options.sourcePath = model->sourcePath();
+    options.kind = RobotOsgModelKind::Unknown;
+    options.skipContentCentering = true;
+    options.skipAutoFrame = true;
+    options.hasInitialPosition = true;
+    options.hasInitialRotation = true;
+
+    const QList<RobotOsgModelInfo> sceneModels = osgViewer_->sceneModels();
+    for (const RobotOsgModelInfo& info : sceneModels)
+    {
+        if (info.id != model->id())
+        {
+            continue;
+        }
+        options.initialPositionX = info.positionX;
+        options.initialPositionY = info.positionY;
+        options.initialPositionZ = info.positionZ;
+        options.initialRotationX = info.rotationX;
+        options.initialRotationY = info.rotationY;
+        options.initialRotationZ = info.rotationZ;
+        break;
+    }
+
+    if (!osgViewer_->displayModel(sightNode.get(), options))
+    {
+        updateStatus(tr("视线显示失败"));
+        RV_LOG_WARN(tr("特征视线显示失败: %1").arg(overlayId));
+        return;
+    }
+
+    updateStatus(
+        tr("已显示特征视线：%1（抽样最多 400 条，相机原点→特征点）")
+            .arg(block.label));
+}
+
 void RobotModelViewerModule::clearPointCloudModels()
 {
     if (!osgViewer_)
     {
         return;
     }
+
+    clearAllFeatureSightOverlays(osgViewer_);
 
     QStringList idsToRemove;
     if (dataManager_)

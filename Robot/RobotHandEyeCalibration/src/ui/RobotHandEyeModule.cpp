@@ -657,6 +657,7 @@ void RobotHandEyeModule::setupYoloSegPanel()
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::loadModelRequested, this, &RobotHandEyeModule::onYoloLoadModelRequested);
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::inferRequested, this, &RobotHandEyeModule::onYoloInferRequested);
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::viewDetectionResultsRequested, this, &RobotHandEyeModule::onYoloViewDetectionResults);
+    yoloSegPanel_->applyDefaultSampleImagesIfAvailable();
 }
 
 void RobotHandEyeModule::onYoloImageSelected(const QString& imagePath)

@@ -15,5 +15,9 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
     const RobotOcctMeshData& mesh,
     const QColor* faceColor = nullptr);
 osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPointCloud& cloud);
+/// 相机原点 (0,0,0) 到点云各点的视线（米→场景单位）；点数过多时抽样。
+osg::ref_ptr<osg::Node> buildOsgNodeFromCameraSightLines(
+    const RobotColoredPointCloud& cloud,
+    int maxLines = 400);
 
 #endif // _ROBOTVIEW_OSG_MESH_BUILDER_H_

@@ -40,6 +40,8 @@ public:
     void setModelInfo(const QString& modelPath, int width, int height);
     void syncModelPreparedState(bool prepared);
     void applyUiSettings(const RobotCameraIntrinsics& intrinsics, double depthScale);
+    /// 若默认测试 RGB/深度图存在则自动选中（对话框起始目录也指向该目录）。
+    void applyDefaultSampleImagesIfAvailable();
 
 signals:
     void imageSelected(const QString& imagePath);
@@ -58,6 +60,10 @@ private slots:
 
 private:
     void setupUi();
+    bool applySelectedImage(const QString& filePath);
+    bool applySelectedDepth(const QString& filePath);
+    QString imageBrowseStartPath() const;
+    QString depthBrowseStartPath() const;
     void updateDetectionButton();
     void refreshActionButtons();
     void updateInferButtonState();

@@ -8,6 +8,9 @@ namespace RobotAppPaths
 {
 QString ROBOTBACKEND_API textureLibraryDir();
 QString ROBOTBACKEND_API yoloResourceDir();
+QString ROBOTBACKEND_API yoloTestResourceDir();
+QString ROBOTBACKEND_API defaultYoloRgbImagePath();
+QString ROBOTBACKEND_API defaultYoloDepthImagePath();
 QString ROBOTBACKEND_API yoloOnnxBrowseDirectory();
 QString ROBOTBACKEND_API findDefaultYoloOnnxFile();
 QString ROBOTBACKEND_API yoloSegModelPath();

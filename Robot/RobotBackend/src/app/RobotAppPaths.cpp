@@ -18,6 +18,24 @@ QString yoloResourceDir()
     return appDir.filePath(QStringLiteral("../resource/yolov8"));
 }
 
+QString yoloTestResourceDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/yolo测试")));
+}
+
+QString defaultYoloRgbImagePath()
+{
+    return QDir(yoloTestResourceDir()).filePath(
+        QStringLiteral("rgb_image_20260623_133815_890.png"));
+}
+
+QString defaultYoloDepthImagePath()
+{
+    return QDir(yoloTestResourceDir()).filePath(
+        QStringLiteral("depth_image_20260623_133815_890.png"));
+}
+
 QString yoloOnnxBrowseDirectory()
 {
     return yoloResourceDir();

@@ -1,11 +1,13 @@
 #include "ui/RobotYoloSegPanelWidget.h"
 
+#include "app/RobotAppPaths.h"
 #include "io/RobotYoloSettingsStore.h"
 #include "ui/RobotInputEditHelper.h"
 #include "vision/RobotDepthImageInfo.h"
 #include "vision/RobotDepthPointCloudBuilder.h"
 #include "vision/RobotColorImageLoader.h"
 
+#include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QLineEdit>
@@ -399,11 +401,58 @@ void RobotYoloSegPanelWidget::onSelectImage()
     const QString filePath = QFileDialog::getOpenFileName(
         this,
         tr("选择图片"),
-        QString(),
+        imageBrowseStartPath(),
         RobotColorImageLoader::openFileDialogFilter());
     if (filePath.isEmpty())
     {
         return;
+    }
+    applySelectedImage(filePath);
+}
+
+QString RobotYoloSegPanelWidget::imageBrowseStartPath() const
+{
+    if (!selectedImagePath_.isEmpty() && QFileInfo::exists(selectedImagePath_))
+    {
+        return selectedImagePath_;
+    }
+    const QString defaultRgb = RobotAppPaths::defaultYoloRgbImagePath();
+    if (QFileInfo::exists(defaultRgb))
+    {
+        return defaultRgb;
+    }
+    const QString testDir = RobotAppPaths::yoloTestResourceDir();
+    if (QDir(testDir).exists())
+    {
+        return testDir;
+    }
+    return QString();
+}
+
+QString RobotYoloSegPanelWidget::depthBrowseStartPath() const
+{
+    if (!selectedDepthPath_.isEmpty() && QFileInfo::exists(selectedDepthPath_))
+    {
+        return selectedDepthPath_;
+    }
+    const QString defaultDepth = RobotAppPaths::defaultYoloDepthImagePath();
+    if (QFileInfo::exists(defaultDepth))
+    {
+        return defaultDepth;
+    }
+    const QString testDir = RobotAppPaths::yoloTestResourceDir();
+    if (QDir(testDir).exists())
+    {
+        return testDir;
+    }
+    return QString();
+}
+
+bool RobotYoloSegPanelWidget::applySelectedImage(const QString& filePath)
+{
+    if (filePath.isEmpty() || !QFileInfo::exists(filePath))
+    {
+        return false;
     }
 
     selectedImagePath_ = filePath;
@@ -420,6 +469,7 @@ void RobotYoloSegPanelWidget::onSelectImage()
         setStatusText(tr("已选择图片，请先「选择模型并加载」"));
     }
     Q_EMIT imageSelected(filePath);
+    return true;
 }
 
 void RobotYoloSegPanelWidget::clearDepthFormatDisplay()
@@ -514,7 +564,7 @@ void RobotYoloSegPanelWidget::onSelectDepth()
     const QString filePath = QFileDialog::getOpenFileName(
         this,
         tr("选择深度图"),
-        QString(),
+        depthBrowseStartPath(),
         tr("深度图 (*.png *.jpg *.jpeg *.tif *.tiff *.exr *.bmp);;"
            "JPEG (*.jpg *.jpeg);;"
            "PNG/TIF (*.png *.tif *.tiff);;"
@@ -522,6 +572,15 @@ void RobotYoloSegPanelWidget::onSelectDepth()
     if (filePath.isEmpty())
     {
         return;
+    }
+    applySelectedDepth(filePath);
+}
+
+bool RobotYoloSegPanelWidget::applySelectedDepth(const QString& filePath)
+{
+    if (filePath.isEmpty() || !QFileInfo::exists(filePath))
+    {
+        return false;
     }
 
     selectedDepthPath_ = filePath;
@@ -539,7 +598,7 @@ void RobotYoloSegPanelWidget::onSelectDepth()
         setStatusText(depthInfo.errorMessage.isEmpty()
             ? tr("深度图加载失败")
             : depthInfo.errorMessage);
-        return;
+        return false;
     }
 
     updateDepthFormatDisplay(depthInfo);
@@ -552,7 +611,24 @@ void RobotYoloSegPanelWidget::onSelectDepth()
     }
     else
     {
-        setStatusText(depthInfo.errorMessage);
+        setStatusText(depthInfo.errorMessage.isEmpty()
+            ? tr("深度图已选择，但格式识别失败")
+            : depthInfo.errorMessage);
+    }
+    return depthInfo.valid;
+}
+
+void RobotYoloSegPanelWidget::applyDefaultSampleImagesIfAvailable()
+{
+    const QString rgbPath = RobotAppPaths::defaultYoloRgbImagePath();
+    const QString depthPath = RobotAppPaths::defaultYoloDepthImagePath();
+    if (QFileInfo::exists(rgbPath))
+    {
+        applySelectedImage(rgbPath);
+    }
+    if (QFileInfo::exists(depthPath))
+    {
+        applySelectedDepth(depthPath);
     }
 }
 

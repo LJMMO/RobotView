@@ -29,8 +29,14 @@ public:
     void setCloud(const RobotColoredPointCloud& cloud);
 
     const std::vector<RobotPointCloudFeatureBlock>& featureBlocks() const { return featureBlocks_; }
+    std::vector<RobotPointCloudFeatureBlock>& featureBlocks() { return featureBlocks_; }
     void setFeatureBlocks(std::vector<RobotPointCloudFeatureBlock> blocks);
     void clearFeatureBlocks();
+    bool setFeatureBlockRelativeHeight(
+        int blockIndex,
+        double relativeHeightMeters,
+        double featureDepthMeters,
+        double bodyDepthMeters);
 
     /// blockIndex < 0：整体云；否则取对应特征块。失败返回空云。
     const RobotColoredPointCloud* resolveCloud(int blockIndex) const;
