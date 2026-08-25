@@ -7,11 +7,15 @@
 #include "planning/RobotPointCloudNormalEstimator.h"
 #include "planning/RobotFeatureRelativeHeightEstimator.h"
 #include "simulation/RobotMotionInstruction.h"
+#include "simulation/RobotArmFrameSet.h"
 #include "ui/RobotWorkspaceModule.h"
 #include "workspace/RobotOcctWorkspace.h"
 
 #include <QString>
 #include <QWidget>
+#include <QMap>
+#include <QStringList>
+#include <functional>
 #include <memory>
 
 class QButtonGroup;
@@ -78,21 +82,55 @@ public:
     void clearPointCloudModels();
     void selectPoseWaypoint(const QString& id);
     void showLogicInstructionProperties(int index, const RobotMotionInstruction& instruction);
+    void showCallInstructionProperties(
+        int index,
+        const RobotMotionInstruction& instruction,
+        const QStringList& programIds,
+        const QStringList& programNames);
+    void showFrameInstructionProperties(
+        int index,
+        const RobotMotionInstruction& instruction,
+        const RobotArmFrameSet& frameSet);
+    void showArmFrameProperties(const RobotArmFrameEntry& entry);
+    void showArmBasicProperties(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
+    void refreshArmBasicProperties(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
+    void updateArmBasicEndEffector(const Pose6d& poseMeters);
+    void setActiveFrameSetProvider(std::function<RobotArmFrameSet()> provider);
+    void updateArmSimulationPose(
+        const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm,
+        const RobotArmFrameSet& frameSet);
+    void syncArmFrameAxes(
+        const QString& armId,
+        const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm,
+        const RobotArmFrameSet& frameSet);
+    void clearArmFrameAxes(const QString& armId);
     void refreshTrajectoryPlanningCloudList();
+    void setPolishingPathPreview(const std::vector<Pose6d>& posesMeters);
+    void clearPolishingPathPreview();
+    void setCadFeaturePickMode(int pickKind, const QString& modelId = QString(), bool continuous = false);
+    void onInstructionSelectionCleared();
 
     RobotDataManagerWidget* dataManagerWidget() const { return dataManagerWidget_; }
     RobotOcctWorkspace& occtWorkspace() { return occtWorkspace_; }
     const RobotOcctWorkspace& occtWorkspace() const { return occtWorkspace_; }
+    void syncSceneModelsToBackend();
     void setDeviceRegistry(class ROBOTKINEMATICS_API RobotDeviceRegistry* registry);
 
 signals:
     void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
     void poseWaypointSelected(const QString& id);
     void logicInstructionEdited(int index, const RobotMotionInstruction& instruction);
+    void callInstructionEdited(int index, const RobotMotionInstruction& instruction);
+    void frameInstructionEdited(int index, const RobotMotionInstruction& instruction);
+    void armFrameEdited(const RobotArmFrameEntry& entry);
     void armJointsEdited(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
     void programPlayRequested();
     void programPauseRequested();
     void programStopRequested();
+    void programPlaybackSpeedChanged(double speed);
+    void cadFeatureEdgePicked(const QString& modelId, int edgeIndex);
+    void cadFeatureFacePicked(const QString& modelId, int faceIndex);
+    void viewportSelectionCleared();
 
 public slots:
     void showOsgViewport();
@@ -145,6 +183,8 @@ private:
         RobotJunProjectReader& reader,
         const QJsonObject& entry,
         QString& errorMessage);
+    Pose6d activeTcpPoseInBase(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm) const;
+    void refreshArmFrameOverlays(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
 
     RobotDataManager* dataManager_ = nullptr;
     QWidget* viewportCentralPage_ = nullptr;
@@ -165,6 +205,8 @@ private:
     RobotTrajectoryPlanningPanel* trajectoryPlanningPanel_ = nullptr;
     QShortcut* escClearSelectionShortcut_ = nullptr;
     RobotOcctWorkspace occtWorkspace_;
+    QMap<QString, QStringList> armFrameAxisIds_;
+    std::function<RobotArmFrameSet()> activeFrameSetProvider_;
 };
 
 #endif // _ROBOTMODELVIEWER_MODULE_H_

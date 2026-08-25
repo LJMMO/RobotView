@@ -16,6 +16,8 @@ class RobotHandEyeModule;
 class RobotModelViewerModule;
 class RobotDeviceLibraryModule;
 class RobotPointCloudProcessingModule;
+class RobotTpStrategyModule;
+class RobotProgramExportModule;
 
 // 一个独立工作区文档：拥有自己的数据管理器、功能模块、dock 布局与 .jun 工程状态。
 class RobotDocument : public QObject
@@ -39,6 +41,8 @@ public:
     {
         return pointCloudProcessingModule_;
     }
+    RobotTpStrategyModule* tpStrategyModule() const { return tpStrategyModule_; }
+    RobotProgramExportModule* programExportModule() const { return programExportModule_; }
 
     QString displayName() const { return displayName_; }
     void setDisplayName(const QString& name);
@@ -68,6 +72,7 @@ private:
         QDockWidget* dock = nullptr;
         int preferredWidth = 320;
         Qt::DockWidgetArea area = Qt::LeftDockWidgetArea;
+        QString tabGroup;
     };
 
     void setupModules();
@@ -75,10 +80,16 @@ private:
     void connectModules();
     void connectViewerLeftDockTabs();
     void registerFrontendObjects();
+    void applyViewerLeftDockDefaults();
+    QVector<QDockWidget*> viewerLeftDocks() const;
+    QTabBar* findViewerLeftTabBar() const;
     void onViewerLeftDockTabChanged(QTabBar* tabBar, int index);
+    void onDockVisibilityToggleRequested(const QString& objectId);
     void updateLeftDockWidths();
     void updateRightDockWidths();
     void buildLogDock();
+    void setArmPropertiesDockVisible(bool visible);
+    void syncTpStrategyPlanningEnvironment();
 
     QMainWindow* window_ = nullptr;
     QWidget* containerWidget_ = nullptr;
@@ -88,8 +99,11 @@ private:
     RobotModelViewerModule* modelViewerModule_ = nullptr;
     RobotDeviceLibraryModule* deviceLibraryModule_ = nullptr;
     RobotPointCloudProcessingModule* pointCloudProcessingModule_ = nullptr;
+    RobotTpStrategyModule* tpStrategyModule_ = nullptr;
+    RobotProgramExportModule* programExportModule_ = nullptr;
     RobotJunDocument junDocument_;
     QVector<ModuleDock> moduleDocks_;
+    QDockWidget* armPropertiesDock_ = nullptr;
     QString displayName_;
     bool dirty_ = false;
     QString documentId_;

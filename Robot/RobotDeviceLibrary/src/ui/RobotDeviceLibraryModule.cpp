@@ -14,8 +14,13 @@
 #include "ui/RobotAppTheme.h"
 #include "ui/RobotArmParamsPanel.h"
 #include "ui/RobotDeviceProgramData.h"
+
+#include "device/RobotArmDevice.h"
 #include "ui/RobotDeviceTreePanel.h"
 #include "ui/RobotImportProgressDialog.h"
+
+#include <QTimer>
+#include <QCoreApplication>
 
 #include <QDir>
 #include <QFileInfo>
@@ -112,22 +117,22 @@ namespace
             return;
         }
 
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] ===== URDF 导入诊断 ====="));
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] 设备: %1  id=%2")
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] ===== URDF 导入诊断 ====="));
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] 设备: %1  id=%2")
             .arg(arm->name(), arm->id()));
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] 源文件: %1").arg(arm->sourcePath()));
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] 运动学: %1  根 link=%2  可动关节数=%3")
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] 源文件: %1").arg(arm->sourcePath()));
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] 运动学: %1  根 link=%2  可动关节数=%3")
             .arg(arm->usesUrdfKinematics() ? QStringLiteral("URDF") : QStringLiteral("DH"))
             .arg(arm->urdfRootLinkName())
             .arg(arm->actuatedJointCount()));
 
         const auto& urdfJoints = arm->urdfJoints();
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] urdfJoints 数量=%1 (FK/滑条)").arg(urdfJoints.size()));
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] urdfJoints 数量=%1 (FK/滑条)").arg(urdfJoints.size()));
         for (size_t index = 0; index < urdfJoints.size(); ++index)
         {
             const RobotUrdfJoint& joint = urdfJoints[index];
             const auto tr = joint.origin.translation();
-            RV_LOG_INFO(QStringLiteral("[ArmDiag]   FK[%1] %2  %3→%4  origin(m)=(%5,%6,%7)")
+            RV_LOG_DEBUG(QStringLiteral("[ArmDiag]   FK[%1] %2  %3→%4  origin(m)=(%5,%6,%7)")
                 .arg(index)
                 .arg(joint.name, joint.parentLink, joint.childLink)
                 .arg(tr[0], 0, 'f', 4)
@@ -136,13 +141,13 @@ namespace
         }
 
         const auto& sceneJoints = arm->urdfSceneJoints();
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] urdfSceneJoints 数量=%1 (OSG 场景链)")
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] urdfSceneJoints 数量=%1 (OSG 场景链)")
             .arg(sceneJoints.size()));
         for (size_t index = 0; index < sceneJoints.size(); ++index)
         {
             const RobotUrdfJoint& joint = sceneJoints[index];
             const auto tr = joint.origin.translation();
-            RV_LOG_INFO(QStringLiteral("[ArmDiag]   Scene[%1] %2 type=%3  %4→%5  origin(m)=(%6,%7,%8)")
+            RV_LOG_DEBUG(QStringLiteral("[ArmDiag]   Scene[%1] %2 type=%3  %4→%5  origin(m)=(%6,%7,%8)")
                 .arg(index)
                 .arg(joint.name)
                 .arg(jointTypeLabel(joint.type))
@@ -153,12 +158,12 @@ namespace
         }
 
         const QHash<QString, RobotArmLinkVisual>& linkVisuals = arm->urdfLinkVisuals();
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] urdfLinkVisuals 数量=%1").arg(linkVisuals.size()));
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] urdfLinkVisuals 数量=%1").arg(linkVisuals.size()));
         for (auto it = linkVisuals.constBegin(); it != linkVisuals.constEnd(); ++it)
         {
             const RobotArmLinkVisual& visual = it.value();
             const bool meshExists = visual.hasMesh && QFileInfo::exists(visual.meshPath);
-            RV_LOG_INFO(QStringLiteral("[ArmDiag]   link=%1  hasMesh=%2  meshExists=%3  path=%4  scale=(%5,%6,%7)")
+            RV_LOG_DEBUG(QStringLiteral("[ArmDiag]   link=%1  hasMesh=%2  meshExists=%3  path=%4  scale=(%5,%6,%7)")
                 .arg(it.key())
                 .arg(visual.hasMesh ? 1 : 0)
                 .arg(meshExists ? 1 : 0)
@@ -168,30 +173,18 @@ namespace
                 .arg(visual.meshScale[2], 0, 'g', 4));
         }
 
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] linkVisuals(关节序) 数量=%1").arg(arm->linkVisuals().size()));
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] linkVisuals(关节序) 数量=%1").arg(arm->linkVisuals().size()));
         for (size_t index = 0; index < arm->linkVisuals().size(); ++index)
         {
             const RobotArmLinkVisual& visual = arm->linkVisuals()[index];
-            RV_LOG_INFO(QStringLiteral("[ArmDiag]   linkVisuals[%1] link=%2  hasMesh=%3  path=%4")
+            RV_LOG_DEBUG(QStringLiteral("[ArmDiag]   linkVisuals[%1] link=%2  hasMesh=%3  path=%4")
                 .arg(index)
                 .arg(visual.linkName)
                 .arg(visual.hasMesh ? 1 : 0)
                 .arg(visual.meshPath));
         }
-        RV_LOG_INFO(QStringLiteral("[ArmDiag] ===== 导入诊断结束 ====="));
-
-        if (arm->hasRobWorkModel())
-        {
-            RV_LOG_INFO(QStringLiteral("[RobWork] URDF臂模型构建成功 | %1")
-                .arg(arm->robWorkModelStatus()));
-        }
-        else
-        {
-            RV_LOG_WARN(QStringLiteral("[RobWork] URDF臂模型构建未成功 | %1").arg(
-                arm->robWorkModelStatus().isEmpty()
-                    ? QStringLiteral("RobWork 模型未构建（无状态信息）")
-                    : arm->robWorkModelStatus()));
-        }
+        RV_LOG_DEBUG(QStringLiteral("[ArmDiag] ===== 导入诊断结束 ====="));
+        RV_LOG_DEBUG(QStringLiteral("[RobWork] 模型将在仿真/IK 首次使用时构建"));
     }
 }
 
@@ -212,6 +205,16 @@ RobotDeviceLibraryModule::RobotDeviceLibraryModule(QWidget* parent)
     connect(deviceTreePanel_, &RobotDeviceTreePanel::catalogImportRequested, this, &RobotDeviceLibraryModule::onCatalogImportRequested);
     connect(deviceTreePanel_, &RobotDeviceTreePanel::importArmRequested, this, &RobotDeviceLibraryModule::onImportUrdfRequested);
     connect(armParamsPanel_, &RobotArmParamsPanel::armChanged, this, &RobotDeviceLibraryModule::onArmParamsChanged);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::simulationViewportUpdate,
+        this,
+        [this](const std::shared_ptr<RobotArmDevice>& arm) {
+            if (arm)
+            {
+                Q_EMIT armSimulationPoseUpdated(arm);
+            }
+        });
     connect(armParamsPanel_, &RobotArmParamsPanel::poseWaypointAdded, this, &RobotDeviceLibraryModule::poseWaypointAdded);
     connect(armParamsPanel_, &RobotArmParamsPanel::poseWaypointRemoved, this, &RobotDeviceLibraryModule::poseWaypointRemoved);
     connect(
@@ -224,7 +227,33 @@ RobotDeviceLibraryModule::RobotDeviceLibraryModule(QWidget* parent)
         &RobotArmParamsPanel::logicInstructionActivateRequested,
         this,
         &RobotDeviceLibraryModule::logicInstructionActivateRequested);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::callInstructionActivateRequested,
+        this,
+        &RobotDeviceLibraryModule::callInstructionActivateRequested);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::frameInstructionActivateRequested,
+        this,
+        &RobotDeviceLibraryModule::frameInstructionActivateRequested);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::armFrameActivateRequested,
+        this,
+        &RobotDeviceLibraryModule::armFrameActivateRequested);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::instructionSelectionCleared,
+        this,
+        &RobotDeviceLibraryModule::instructionSelectionCleared);
+    connect(
+        armParamsPanel_,
+        &RobotArmParamsPanel::exportProgramRequested,
+        this,
+        &RobotDeviceLibraryModule::exportProgramRequested);
     connect(armParamsPanel_, &RobotArmParamsPanel::programChanged, this, &RobotDeviceLibraryModule::onArmProgramChanged);
+    connect(armParamsPanel_, &RobotArmParamsPanel::frameSetChanged, this, &RobotDeviceLibraryModule::onArmFrameSetChanged);
     connect(
         armParamsPanel_,
         &RobotArmParamsPanel::playFromDataManagerRequested,
@@ -267,10 +296,10 @@ QList<RobotWorkspaceModule::DockSpec> RobotDeviceLibraryModule::docks() const
     library.tabGroup = QStringLiteral("viewerLeft");
 
     DockSpec params;
-    params.title = tr("设备参数");
+    params.title = tr("机械臂属性");
     params.widget = armParamsPanel_;
     params.area = Qt::RightDockWidgetArea;
-    params.preferredWidth = kDeviceParamsDockMinimumWidth;
+    params.preferredWidth = 360;
     params.tabGroup = QStringLiteral("viewerRight");
 
     return {library, params};
@@ -346,7 +375,7 @@ void RobotDeviceLibraryModule::onImportUrdfRequested()
 void RobotDeviceLibraryModule::importUrdfFileWithProgress(const QString& urdfPath)
 {
     RobotImportProgressDialog progress(this, tr("导入 URDF 机械臂"));
-    progress.setStage(0, 3, tr("正在解析 URDF…\n%1").arg(QFileInfo(urdfPath).fileName()));
+    progress.setStage(0, 4, tr("正在解析 URDF…\n%1").arg(QFileInfo(urdfPath).fileName()));
 
     std::shared_ptr<RobotArmDevice> arm;
     QString error;
@@ -357,9 +386,11 @@ void RobotDeviceLibraryModule::importUrdfFileWithProgress(const QString& urdfPat
         return;
     }
 
-    progress.setStage(1, 3, tr("正在注册设备…"));
+    progress.setStage(1, 4, tr("正在注册设备…"));
     registerArmDevice(arm);
-    progress.setStage(2, 3, tr("导入完成"));
+    progress.setStage(2, 4, tr("正在加载连杆网格…"));
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    progress.setStage(3, 4, tr("导入完成"));
     progress.finish();
 }
 
@@ -457,34 +488,42 @@ void RobotDeviceLibraryModule::selectArm(const std::shared_ptr<RobotArmDevice>& 
         armParamsPanel_->bindArm(arm);
 
         // 从数据管理器恢复该臂下的程序（重选同一臂时不丢指令）。
-        RobotRobotProgram stored;
+        RobotArmProgramSet stored;
+        RobotArmFrameSet storedFrames;
         QString loadError;
         if (dataManager_ &&
-            RobotDeviceProgramData::loadProgramFromDataManager(
+            RobotDeviceProgramData::loadArmProgramDataFromDataManager(
                 dataManager_,
                 arm->id(),
                 stored,
-                &loadError) &&
-            stored.instructionCount() > 0)
+                storedFrames,
+                &loadError))
         {
-            armParamsPanel_->restoreProgram(stored);
+            RobotDeviceProgramData::migrateArmProgramBundle(stored, storedFrames, arm->endEffectorPose());
+            armParamsPanel_->restoreProgramSet(stored);
+            armParamsPanel_->restoreFrameSet(storedFrames);
             if (!sameArm)
             {
-                RV_LOG_INFO(QStringLiteral("[程序] 已从数据管理器恢复指令: %1 条")
-                    .arg(stored.instructionCount()));
+                armParamsPanel_->refreshActiveProgramWaypoints();
+                RV_LOG_INFO(QStringLiteral("[程序] 已从数据管理器恢复程序集: %1 个")
+                    .arg(stored.programCount()));
             }
+            Q_EMIT armFrameSetChanged(arm->id(), storedFrames);
         }
         else if (!sameArm)
         {
-            syncActiveArmProgram(armParamsPanel_->program());
+            syncActiveArmProgramData(armParamsPanel_->programSet(), armParamsPanel_->frameSet());
         }
 
-        Q_EMIT armDeviceReady(arm);
+        QTimer::singleShot(0, this, [this, arm]() {
+            Q_EMIT armDeviceReady(arm);
+        });
     }
     else
     {
         armParamsPanel_->clearArm();
     }
+    Q_EMIT activeArmPresenceChanged(activeArm_ != nullptr);
 }
 
 void RobotDeviceLibraryModule::upsertDeviceObject(const std::shared_ptr<RobotArmDevice>& arm)
@@ -503,36 +542,64 @@ void RobotDeviceLibraryModule::upsertDeviceObject(const std::shared_ptr<RobotArm
     object.sourcePath = arm->sourcePath();
     object.metadata.insert(
         QStringLiteral("RobWork"),
-        arm->hasRobWorkModel() ? QStringLiteral("已就绪") : arm->robWorkModelStatus());
+        arm->robWorkModelStatus().isEmpty()
+            ? QStringLiteral("待加载")
+            : arm->robWorkModelStatus());
     dataManager_->upsertObject(object);
 
     // 仅在尚无程序节点时创建空程序，避免覆盖已有指令树。
     if (!dataManager_->objectById(RobotDeviceProgramData::programObjectId(arm->id())).isValid())
     {
-        RobotDeviceProgramData::syncProgramTree(
+        RobotDeviceProgramData::syncArmProgramData(
             dataManager_,
             arm->id(),
             arm->name(),
-            RobotRobotProgram{});
+            RobotArmProgramSet::createDefault(),
+            RobotArmFrameSet::createDefault());
     }
 }
 
-void RobotDeviceLibraryModule::syncActiveArmProgram(const RobotRobotProgram& program)
+void RobotDeviceLibraryModule::syncActiveArmProgramData(
+    const RobotArmProgramSet& programSet,
+    const RobotArmFrameSet& frameSet)
 {
     if (!dataManager_ || !activeArm_)
     {
         return;
     }
-    RobotDeviceProgramData::syncProgramTree(
+    RobotDeviceProgramData::syncArmProgramData(
         dataManager_,
         activeArm_->id(),
         activeArm_->name(),
-        program);
+        programSet,
+        frameSet);
 }
 
-void RobotDeviceLibraryModule::onArmProgramChanged(const RobotRobotProgram& program)
+void RobotDeviceLibraryModule::syncActiveArmProgram(const RobotArmProgramSet& programSet)
 {
-    syncActiveArmProgram(program);
+    syncActiveArmProgramData(programSet, armParamsPanel_ ? armParamsPanel_->frameSet() : RobotArmFrameSet::createDefault());
+}
+
+void RobotDeviceLibraryModule::syncActiveArmFrameSet(const RobotArmFrameSet& frameSet)
+{
+    syncActiveArmProgramData(
+        armParamsPanel_ ? armParamsPanel_->programSet() : RobotArmProgramSet::createDefault(),
+        frameSet);
+}
+
+void RobotDeviceLibraryModule::onArmProgramChanged(const RobotArmProgramSet& programSet)
+{
+    syncActiveArmProgram(programSet);
+    notifyDirty();
+}
+
+void RobotDeviceLibraryModule::onArmFrameSetChanged(const RobotArmFrameSet& frameSet)
+{
+    syncActiveArmFrameSet(frameSet);
+    if (activeArm_)
+    {
+        Q_EMIT armFrameSetChanged(activeArm_->id(), frameSet);
+    }
     notifyDirty();
 }
 
@@ -577,6 +644,52 @@ int RobotDeviceLibraryModule::appendLinearPoses(
     return added;
 }
 
+int RobotDeviceLibraryModule::appendPolishingTrajectory(
+    const std::vector<Pose6d>& approachMeters,
+    const std::vector<Pose6d>& machiningMeters,
+    const std::vector<Pose6d>& retractMeters,
+    QString* errorMessage)
+{
+    if (!armParamsPanel_)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = tr("机械臂参数面板未就绪");
+        }
+        return -1;
+    }
+    if (!activeArm_)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = tr("请先在设备库中选择活动机械臂");
+        }
+        return -1;
+    }
+    if (approachMeters.empty() && machiningMeters.empty() && retractMeters.empty())
+    {
+        if (errorMessage)
+        {
+            *errorMessage = tr("位姿序列为空，未写入程序");
+        }
+        return -1;
+    }
+
+    const int added = armParamsPanel_->appendPolishingTrajectory(
+        approachMeters,
+        machiningMeters,
+        retractMeters);
+    if (added <= 0)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = tr("写入 LIN 失败");
+        }
+        return -1;
+    }
+    return added;
+}
+
 void RobotDeviceLibraryModule::onPoseWaypointTransformed(
     const QString& id,
     const Pose6d& poseMeters,
@@ -606,6 +719,34 @@ void RobotDeviceLibraryModule::onLogicInstructionEdited(
     }
 }
 
+void RobotDeviceLibraryModule::onCallInstructionEdited(
+    int index,
+    const RobotMotionInstruction& instruction)
+{
+    if (armParamsPanel_)
+    {
+        armParamsPanel_->applyCallInstructionEdit(index, instruction);
+    }
+}
+
+void RobotDeviceLibraryModule::onFrameInstructionEdited(
+    int index,
+    const RobotMotionInstruction& instruction)
+{
+    if (armParamsPanel_)
+    {
+        armParamsPanel_->applyFrameInstructionEdit(index, instruction);
+    }
+}
+
+void RobotDeviceLibraryModule::onArmFrameEdited(const RobotArmFrameEntry& entry)
+{
+    if (armParamsPanel_)
+    {
+        armParamsPanel_->applyArmFrameEdit(entry);
+    }
+}
+
 void RobotDeviceLibraryModule::onArmJointsEdited(const std::shared_ptr<RobotArmDevice>& arm)
 {
     if (!arm || !armParamsPanel_ || !activeArm_ || arm->id() != activeArm_->id())
@@ -614,6 +755,24 @@ void RobotDeviceLibraryModule::onArmJointsEdited(const std::shared_ptr<RobotArmD
     }
     armParamsPanel_->refreshFromArm();
     notifyDirty();
+}
+
+void RobotDeviceLibraryModule::clearInstructionSelection()
+{
+    if (armParamsPanel_)
+    {
+        armParamsPanel_->clearInstructionSelection();
+    }
+}
+
+RobotArmProgramSet RobotDeviceLibraryModule::activeProgramSet() const
+{
+    return armParamsPanel_ ? armParamsPanel_->programSet() : RobotArmProgramSet::createDefault();
+}
+
+RobotArmFrameSet RobotDeviceLibraryModule::activeFrameSet() const
+{
+    return armParamsPanel_ ? armParamsPanel_->frameSet() : RobotArmFrameSet::createDefault();
 }
 
 void RobotDeviceLibraryModule::onProgramPlayRequested()
@@ -640,6 +799,14 @@ void RobotDeviceLibraryModule::onProgramStopRequested()
     }
 }
 
+void RobotDeviceLibraryModule::onProgramPlaybackSpeedChanged(double speed)
+{
+    if (armParamsPanel_)
+    {
+        armParamsPanel_->setPlaybackSpeed(speed);
+    }
+}
+
 void RobotDeviceLibraryModule::playActiveArmProgramFromDataManager()
 {
     if (!armParamsPanel_ || !activeArm_)
@@ -647,35 +814,39 @@ void RobotDeviceLibraryModule::playActiveArmProgramFromDataManager()
         return;
     }
 
-    RobotRobotProgram program;
+    RobotArmProgramSet programSet = armParamsPanel_->programSet();
+    RobotArmFrameSet unusedFrameSet;
     QString error;
-    if (dataManager_ &&
-        RobotDeviceProgramData::loadProgramFromDataManager(
+    const bool loadedFromDataManager = dataManager_ &&
+        RobotDeviceProgramData::loadArmProgramDataFromDataManager(
             dataManager_,
             activeArm_->id(),
-            program,
-            &error))
+            programSet,
+            unusedFrameSet,
+            &error);
+    if (loadedFromDataManager)
     {
-        if (program.instructionCount() == 0)
+        if (programSet.activeProgram().instructionCount() == 0)
         {
-            RV_LOG_WARN(QStringLiteral("[仿真] 数据管理器程序为空，回退本地程序"));
-            program = armParamsPanel_->program();
+            RV_LOG_WARN(QStringLiteral("[仿真] 数据管理器程序为空，回退本地程序集"));
+            programSet = armParamsPanel_->programSet();
         }
         else
         {
-            RV_LOG_INFO(QStringLiteral("[仿真] 已从数据管理器加载程序: 臂=%1, 指令数=%2")
+            RV_LOG_INFO(QStringLiteral("[仿真] 已从数据管理器加载程序集: 臂=%1, 程序=%2, 指令数=%3")
                 .arg(activeArm_->name())
-                .arg(program.instructionCount()));
+                .arg(programSet.activeEntry() ? programSet.activeEntry()->name : programSet.activeProgramId())
+                .arg(programSet.activeProgram().instructionCount()));
         }
     }
     else
     {
-        RV_LOG_WARN(QStringLiteral("[仿真] 数据管理器读取失败(%1)，回退本地程序")
+        RV_LOG_WARN(QStringLiteral("[仿真] 数据管理器读取失败(%1)，回退本地程序集")
             .arg(error.isEmpty() ? QStringLiteral("未知") : error));
-        program = armParamsPanel_->program();
     }
 
-    armParamsPanel_->playProgram(program);
+    // 坐标系始终使用面板当前值（含 UT 偏置），避免 DM 中旧 frameSet 覆盖 Tool1 等偏置。
+    armParamsPanel_->playProgram(programSet);
 }
 
 void RobotDeviceLibraryModule::onPlayFromDataManagerRequested()
@@ -773,17 +944,21 @@ bool RobotDeviceLibraryModule::saveToProject(RobotJunProjectWriter& writer, QStr
 
         devicesArray.append(entry);
 
-        RobotRobotProgram program;
+        RobotArmProgramSet programSet;
+        RobotArmFrameSet frameSet;
         QString programError;
         if (dataManager_ &&
-            RobotDeviceProgramData::loadProgramFromDataManager(
-                dataManager_, arm->id(), program, &programError))
+            RobotDeviceProgramData::loadArmProgramDataFromDataManager(
+                dataManager_, arm->id(), programSet, frameSet, &programError))
         {
             QJsonObject programEntry;
             programEntry.insert(QStringLiteral("deviceId"), arm->id());
             programEntry.insert(
+                QStringLiteral("programSet"),
+                RobotDeviceProgramData::armProgramBundleToJson(programSet, frameSet));
+            programEntry.insert(
                 QStringLiteral("instructions"),
-                RobotDeviceProgramData::programToJson(program));
+                RobotDeviceProgramData::programToJson(programSet.activeProgram()));
             programsArray.append(programEntry);
         }
     }
@@ -847,6 +1022,8 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
         const QJsonArray programs = programsRoot.value(QStringLiteral("programs")).toArray();
         for (const QJsonValue& value : programs)
         {
+            RobotArmProgramSet programSet;
+            RobotArmFrameSet frameSet = RobotArmFrameSet::createDefault();
             const QJsonObject entry = value.toObject();
             const QString deviceId = entry.value(QStringLiteral("deviceId")).toString();
             const auto arm = deviceRegistry_.armDevice(deviceId);
@@ -855,15 +1032,39 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
                 continue;
             }
 
-            RobotRobotProgram program;
-            RobotDeviceProgramData::programFromJson(
-                entry.value(QStringLiteral("instructions")).toArray(), program);
-            RobotDeviceProgramData::syncProgramTree(dataManager_, deviceId, arm->name(), program);
-            emitProgramWaypoints(deviceId, program);
+            if (entry.contains(QStringLiteral("programSet")))
+            {
+                const QJsonObject bundle = entry.value(QStringLiteral("programSet")).toObject();
+                if (bundle.contains(QStringLiteral("frameSet")))
+                {
+                    RobotDeviceProgramData::armProgramBundleFromJson(bundle, programSet, frameSet, nullptr);
+                }
+                else
+                {
+                    RobotDeviceProgramData::programSetFromJson(bundle, programSet, nullptr);
+                }
+            }
+            else
+            {
+                RobotRobotProgram legacyProgram;
+                RobotDeviceProgramData::programFromJson(
+                    entry.value(QStringLiteral("instructions")).toArray(), legacyProgram);
+                programSet = RobotArmProgramSet::createDefault();
+                if (RobotArmProgramEntry* mainEntry = programSet.findEntry(RobotArmProgramSet::mainProgramId()))
+                {
+                    mainEntry->program = legacyProgram;
+                }
+            }
+
+            RobotDeviceProgramData::syncArmProgramData(dataManager_, deviceId, arm->name(), programSet, frameSet);
+            emitActiveProgramWaypoints(deviceId);
+            Q_EMIT armFrameSetChanged(deviceId, frameSet);
 
             if (activeArm_ && activeArm_->id() == deviceId && armParamsPanel_)
             {
-                armParamsPanel_->restoreProgram(program);
+                armParamsPanel_->restoreProgramSet(programSet);
+                armParamsPanel_->restoreFrameSet(frameSet);
+                armParamsPanel_->refreshActiveProgramWaypoints();
             }
         }
     }
@@ -911,6 +1112,7 @@ void RobotDeviceLibraryModule::resetProjectData()
     {
         armParamsPanel_->clearArm();
     }
+    Q_EMIT activeArmPresenceChanged(false);
 }
 
 bool RobotDeviceLibraryModule::restoreProjectArm(
@@ -1011,5 +1213,15 @@ void RobotDeviceLibraryModule::emitProgramWaypoints(
                 instruction.via,
                 armId);
         }
+    }
+}
+
+void RobotDeviceLibraryModule::emitActiveProgramWaypoints(const QString& armId)
+{
+    RobotArmProgramSet programSet;
+    if (dataManager_ &&
+        RobotDeviceProgramData::loadProgramSetFromDataManager(dataManager_, armId, programSet, nullptr))
+    {
+        emitProgramWaypoints(armId, programSet.activeProgram());
     }
 }

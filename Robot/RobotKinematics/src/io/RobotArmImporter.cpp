@@ -199,10 +199,8 @@ namespace
 
     void resolvePackageLinkMeshScales(QMap<QString, UrdfLinkData>& linksByName)
     {
-        for (auto it = linksByName.begin(); it != linksByName.end(); ++it)
-        {
-            RobotUrdfMeshScale::resolveLinkVisualMeshScale(it.value().visual);
-        }
+        Q_UNUSED(linksByName);
+        // 默认 mesh scale（mm/m）延后到 OSG 构建前，与 mesh 解析合并为单次 I/O。
     }
 
     QDir packageRootDirFromUrdf(const QString& urdfPath)
@@ -256,7 +254,6 @@ namespace
             visual.meshPath = meshPath;
             visual.hasMesh = true;
             visual.primitive = RobotArmVisualPrimitive::Mesh;
-            RobotUrdfMeshScale::resolveLinkVisualMeshScale(visual);
         }
     }
 

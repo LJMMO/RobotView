@@ -8,6 +8,8 @@ QString robotInstructionCategoryLabel(RobotInstructionCategory category)
         return QStringLiteral("运动");
     case RobotInstructionCategory::Logic:
         return QStringLiteral("逻辑");
+    case RobotInstructionCategory::General:
+        return QStringLiteral("通用");
     }
     return QStringLiteral("未知");
 }
@@ -28,17 +30,29 @@ QString robotMotionInstructionTypeLabel(RobotMotionInstructionType type)
         return QStringLiteral("On");
     case RobotMotionInstructionType::Off:
         return QStringLiteral("Off");
-    case RobotMotionInstructionType::AttachFrame:
-        return QStringLiteral("AttachFrame");
+    case RobotMotionInstructionType::SetUserFrame:
+        return QStringLiteral("用户坐标系");
+    case RobotMotionInstructionType::SetToolFrame:
+        return QStringLiteral("工具坐标系");
+    case RobotMotionInstructionType::Call:
+        return QStringLiteral("CALL");
+    case RobotMotionInstructionType::Group:
+        return QStringLiteral("分组");
     }
     return QStringLiteral("未知");
 }
 
 RobotInstructionCategory robotInstructionCategoryOf(RobotMotionInstructionType type)
 {
-    return robotInstructionIsLogic(type)
-        ? RobotInstructionCategory::Logic
-        : RobotInstructionCategory::Motion;
+    if (robotInstructionIsGeneral(type))
+    {
+        return RobotInstructionCategory::General;
+    }
+    if (robotInstructionIsLogic(type))
+    {
+        return RobotInstructionCategory::Logic;
+    }
+    return RobotInstructionCategory::Motion;
 }
 
 bool robotInstructionIsMotion(RobotMotionInstructionType type)
@@ -53,5 +67,12 @@ bool robotInstructionIsLogic(RobotMotionInstructionType type)
     return type == RobotMotionInstructionType::Wait ||
            type == RobotMotionInstructionType::On ||
            type == RobotMotionInstructionType::Off ||
-           type == RobotMotionInstructionType::AttachFrame;
+           type == RobotMotionInstructionType::SetUserFrame ||
+           type == RobotMotionInstructionType::SetToolFrame;
+}
+
+bool robotInstructionIsGeneral(RobotMotionInstructionType type)
+{
+    return type == RobotMotionInstructionType::Call ||
+           type == RobotMotionInstructionType::Group;
 }

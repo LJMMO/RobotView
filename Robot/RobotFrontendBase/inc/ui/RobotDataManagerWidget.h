@@ -21,11 +21,16 @@ public:
     void clearSelection();
 
 signals:
+    void objectSelectionCleared();
     void sceneObjectActivated(const QString& objectId);
     void sceneObjectDeleteRequested(const QString& objectId);
     void deviceObjectActivated(const QString& objectId);
     void deviceObjectDeleteRequested(const QString& objectId);
     void clearSceneRequested();
+    void dockVisibilityToggleRequested(const QString& objectId);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
     void rebuildTree();
@@ -34,9 +39,12 @@ private slots:
 
 private:
     void addObjectRecursive(QTreeWidgetItem* parentItem, const RobotDataObject& object);
+    QTreeWidgetItem* findTreeItemByObjectId(QTreeWidgetItem* item, const QString& objectId) const;
     bool isSceneObject(const RobotDataObject& object) const;
     bool isDeletableSceneObject(const RobotDataObject& object) const;
     bool isDeviceObject(const RobotDataObject& object) const;
+    bool isDockObject(const RobotDataObject& object) const;
+    bool handleDockEyeClick(QTreeWidgetItem* item, const QPoint& viewportPos);
 
     RobotDataManager* dataManager_ = nullptr;
     QTreeWidget* treeWidget_ = nullptr;

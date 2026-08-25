@@ -90,7 +90,7 @@ void RobotMenuBar::applyPage(int pageIndex)
         RobotAppLogger::instance().clearPanel();
     }
 
-    // 只切换当前文档嵌套窗口内的功能 dock；外壳级「运行信息」始终保留。
+    // 固定挂载框始终显示；其余面板保持当前可见性（由右键菜单控制）。
     const QMainWindow* host = dockWindow_ ? dockWindow_ : window_;
     const QList<QDockWidget*> dockWidgets =
         host ? host->findChildren<QDockWidget*>() : QList<QDockWidget*>();
@@ -104,8 +104,10 @@ void RobotMenuBar::applyPage(int pageIndex)
         {
             continue;
         }
-        const bool visible = page.visibleDockTitles.contains(dockWidget->windowTitle());
-        dockWidget->setVisible(visible);
+        if (page.visibleDockTitles.contains(dockWidget->windowTitle()))
+        {
+            dockWidget->setVisible(true);
+        }
     }
 
     if (centralStack_)

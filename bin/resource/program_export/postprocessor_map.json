@@ -1,0 +1,22 @@
+{
+  "postprocessors": [
+    {
+      "id": "fanuc_r30ia",
+      "displayName": "Fanuc R-30iA (LS)",
+      "module": "robot_export.fanuc_r30ia",
+      "class": "RobotPost",
+      "extension": "LS",
+      "defaultAxes": 6,
+      "brands": ["fanuc"]
+    },
+    {
+      "id": "kuka_krc4",
+      "displayName": "KUKA KRC4 (SRC)",
+      "module": "robot_export.kuka_krc4",
+      "class": "RobotPost",
+      "extension": "src",
+      "defaultAxes": 6,
+      "brands": ["kuka"]
+    }
+  ]
+}

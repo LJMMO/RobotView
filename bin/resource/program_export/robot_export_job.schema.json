@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://robotview.local/schemas/robot_export_job.schema.json",
+  "title": "RobotView Export Job",
+  "description": "RobotView 程序导出中间 JSON（schema v2），由 C++ RobotProgramExport 生成，Python run_export.py 消费。",
+  "type": "object",
+  "required": ["schemaVersion", "robot", "postprocessor", "programs"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 2
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "exportedAt": { "type": "string", "format": "date-time" },
+        "exporter": { "type": "string" },
+        "sourceArmDeviceId": { "type": "string" },
+        "sourceProjectPath": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "robot": {
+      "type": "object",
+      "required": ["displayName", "axes"],
+      "properties": {
+        "displayName": { "type": "string" },
+        "axes": { "type": "integer", "minimum": 1 },
+        "axesType": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["R", "L", "T", "J"] }
+        }
+      }
+    },
+    "coordinate": {
+      "type": "object",
+      "properties": {
+        "eulerConvention": {
+          "type": "string",
+          "const": "fixed_xyz_wpr_deg"
+        },
+        "frame": { "$ref": "#/$defs/frameTool" },
+        "tool": { "$ref": "#/$defs/frameTool" }
+      }
+    },
+    "postprocessor": {
+      "type": "object",
+      "required": ["id", "module"],
+      "properties": {
+        "id": { "type": "string" },
+        "module": { "type": "string" },
+        "class": { "type": "string", "default": "RobotPost" },
+        "options": {
+          "type": "object",
+          "properties": {
+            "jointSpeedPercent": { "type": "number" },
+            "linearSpeedMmSec": { "type": "number" },
+            "zoneMm": { "type": "number" }
+          }
+        }
+      }
+    },
+    "programs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/program" }
+    }
+  },
+  "$defs": {
+    "pose": {
+      "type": "object",
+      "required": ["xyzwpr_mm_deg"],
+      "properties": {
+        "xyzwpr_mm_deg": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "frameTool": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "xyzwpr_mm_deg": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 6,
+          "maxItems": 6
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["pose", "joints_deg"],
+      "properties": {
+        "pose": { "$ref": "#/$defs/pose" },
+        "joints_deg": {
+          "type": "array",
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["P2P", "Linear", "Circular", "Wait", "On", "Off", "Call", "Group", "用户坐标系", "工具坐标系"]
+        },
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "sceneObjectId": { "type": "string" },
+        "viaSceneObjectId": { "type": "string" }
+      }
+    },
+    "instruction": {
+      "type": "object",
+      "required": ["op"],
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": ["MoveJ", "MoveL", "MoveC", "Pause", "SetDO", "Call", "RunMessage", "SetFrame", "SetTool"]
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "target": { "$ref": "#/$defs/target" },
+        "via": { "$ref": "#/$defs/target" },
+        "pause_ms": { "type": "integer", "minimum": 0 },
+        "signal": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "value": { "type": "integer", "enum": [0, 1] }
+          }
+        },
+        "call": {
+          "type": "object",
+          "properties": {
+            "programId": { "type": "string" },
+            "programName": { "type": "string" }
+          }
+        },
+        "frame": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer" },
+            "name": { "type": "string" },
+            "pose": { "$ref": "#/$defs/pose" }
+          }
+        },
+        "tool": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer" },
+            "name": { "type": "string" },
+            "pose": { "$ref": "#/$defs/pose" }
+          }
+        },
+        "text": { "type": "string" },
+        "comment": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "const": "MoveJ" } } },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "MoveL" } } },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "MoveC" } } },
+          "then": { "required": ["target", "via"] }
+        }
+      ]
+    },
+    "program": {
+      "type": "object",
+      "required": ["id", "name", "instructions"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "isMain": { "type": "boolean" },
+        "instructions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/instruction" }
+        }
+      }
+    }
+  }
+}

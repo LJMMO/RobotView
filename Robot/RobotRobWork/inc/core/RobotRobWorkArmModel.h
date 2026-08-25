@@ -49,10 +49,31 @@ public:
         RobotRobWorkQTrajectory& outTrajectory,
         QString* errorMessage = nullptr) const;
 
-    /// RobWork MotionType::Linear — CartesianLinearInterpolator + IK。
+    /// RobWork MotionType::Linear — CartesianLinearInterpolator + IK（法兰空间）。
     bool planLinear(
         const RobotTransform3d& startBaseTend,
         const RobotTransform3d& goalBaseTend,
+        const std::vector<double>& seedValues,
+        double durationSec,
+        RobotRobWorkQTrajectory& outTrajectory,
+        QString* errorMessage = nullptr) const;
+
+    /// LIN：基座 TCP 空间直线插值，每点转换到法兰后 IK（UT 含旋转时保证 TCP 过点）。
+    bool planLinearTcp(
+        const RobotTransform3d& startBaseTcp,
+        const RobotTransform3d& goalBaseTcp,
+        const RobotTransform3d& flangeToolTransform,
+        const std::vector<double>& seedValues,
+        double durationSec,
+        RobotRobWorkQTrajectory& outTrajectory,
+        QString* errorMessage = nullptr) const;
+
+    /// CIRC：基座 TCP 空间圆弧插值，每点转换到法兰后 IK（UT 含旋转时保证 TCP 过点）。
+    bool planCircularTcp(
+        const RobotTransform3d& startBaseTcp,
+        const RobotTransform3d& viaBaseTcp,
+        const RobotTransform3d& goalBaseTcp,
+        const RobotTransform3d& flangeToolTransform,
         const std::vector<double>& seedValues,
         double durationSec,
         RobotRobWorkQTrajectory& outTrajectory,

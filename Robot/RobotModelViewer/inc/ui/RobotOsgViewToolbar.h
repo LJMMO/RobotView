@@ -28,8 +28,6 @@ signals:
     void zoomOutRequested();
     void frameContentRequested();
     void renderRequested();
-    void modelOperationRequested();
-    void solidModelingRequested();
 
 private:
 };

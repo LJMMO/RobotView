@@ -76,6 +76,7 @@ public:
 
     RobotKinematicsResult computeForwardKinematics() const;
     /// interactive=true：实时拖动用（更快、精度略松）。
+    /// @param targetPose 基座下法兰位姿；UF/TCP 目标请先经 RobotArmFrameKinematics 转换。
     bool computeInverseKinematics(
         const RobotTransform3d& targetPose,
         QString* errorMessage = nullptr,
@@ -84,6 +85,7 @@ public:
     RobotTransform3d worldTransform() const;
     std::vector<RobotTransform3d> worldLinkTransforms() const;
 
+    /// 基座下法兰位姿（URDF 末端连杆）；用户可见 TCP 请用 RobotArmFrameKinematics::activeToolTcpInBase。
     Pose6d endEffectorPose() const;
     const std::vector<RobotTransform3d>& linkTransforms() const { return linkTransforms_; }
 
@@ -95,6 +97,8 @@ public:
 
     void refreshKinematics();
 
+    void ensureRobWorkModel() const;
+
     bool hasRobWorkModel() const;
     std::shared_ptr<RobotRobWorkArmModel> robWorkModel() const { return robWorkModel_; }
     /// 最近一次 RobWork 模型构建结果说明（成功/失败原因），供日志面板输出。
@@ -104,6 +108,8 @@ public:
 
 private:
     void rebuildRobWorkModel();
+
+    mutable bool robWorkModelDirty_ = true;
     bool tryRobWorkForward(RobotKinematicsResult& result) const;
     bool tryRobWorkInverse(
         const RobotTransform3d& targetPose,

@@ -4,8 +4,15 @@
 #include "core/RobotTransform3d.h"
 #include "device/RobotArmDevice.h"
 #include "simulation/RobotMotionInstructionType.h"
+#include "simulation/RobotArmFrameKinematics.h"
+#include "simulation/RobotProgramFrameContext.h"
 
 #include <algorithm>
+
+namespace
+{
+    constexpr int kMaxCallDepth = 16;
+}
 
 RobotProgramSimulator::RobotProgramSimulator(QObject* parent)
     : QObject(parent)
@@ -20,20 +27,42 @@ void RobotProgramSimulator::bindArm(const std::shared_ptr<RobotArmDevice>& arm)
     stopPlayback();
 }
 
+void RobotProgramSimulator::setProgramSet(const RobotArmProgramSet& programSet)
+{
+    programSet_ = programSet;
+}
+
+void RobotProgramSimulator::setFrameSet(const RobotArmFrameSet& frameSet)
+{
+    frameSet_ = frameSet;
+    frameContext_ = RobotProgramFrameContext::fromFrameSet(frameSet_);
+}
+
 void RobotProgramSimulator::setProgram(const RobotRobotProgram& program)
 {
     program_ = program;
     stopPlayback();
 }
 
-Pose6d RobotProgramSimulator::resolveInstructionStartPose(int instructionIndex) const
+Pose6d RobotProgramSimulator::resolveFlangeGoalPose(
+    const RobotMotionInstruction& instruction,
+    const Pose6d& storedPose) const
+{
+    return RobotArmFrameKinematics::motionInstructionToFlangeInBase(
+        instruction,
+        storedPose,
+        frameSet_,
+        frameContext_);
+}
+
+Pose6d RobotProgramSimulator::resolveInstructionStartFlangeInBase(int instructionIndex) const
 {
     for (int index = instructionIndex - 1; index >= 0; --index)
     {
         const RobotMotionInstruction& previous = program_.instructions()[index];
         if (robotInstructionIsMotion(previous.type))
         {
-            return previous.target;
+            return resolveFlangeGoalPose(previous, previous.target);
         }
     }
     if (arm_)
@@ -43,15 +72,55 @@ Pose6d RobotProgramSimulator::resolveInstructionStartPose(int instructionIndex) 
     return Pose6d{};
 }
 
+Pose6d RobotProgramSimulator::resolveInstructionStartTcpInBase(int instructionIndex) const
+{
+    for (int index = instructionIndex - 1; index >= 0; --index)
+    {
+        const RobotMotionInstruction& previous = program_.instructions()[index];
+        if (robotInstructionIsMotion(previous.type))
+        {
+            return RobotArmFrameKinematics::motionInstructionToTcpInBase(
+                previous,
+                previous.target,
+                frameSet_,
+                frameContext_);
+        }
+    }
+    if (arm_)
+    {
+        return RobotArmFrameKinematics::activeToolTcpInBase(arm_->endEffectorPose(), frameSet_);
+    }
+    return Pose6d{};
+}
+
 void RobotProgramSimulator::failPlayback(const QString& reason)
 {
     playing_ = false;
     timer_.stop();
+    if (!callStack_.isEmpty() || currentProgramId_ != programSet_.activeProgramId())
+    {
+        callStack_.clear();
+        if (const RobotArmProgramEntry* entry = programSet_.findEntry(programSet_.activeProgramId()))
+        {
+            program_ = entry->program;
+            currentProgramId_ = programSet_.activeProgramId();
+            emit simulationProgramFocusChanged(currentProgramId_);
+        }
+    }
+    else
+    {
+        callStack_.clear();
+    }
     const QString message = reason.isEmpty()
         ? QStringLiteral("程序仿真失败")
         : reason;
     emit statusMessage(message);
     emit playbackFailed(message);
+}
+
+void RobotProgramSimulator::setPlaybackSpeed(double speed)
+{
+    playbackSpeed_ = std::max(0.1, speed);
 }
 
 bool RobotProgramSimulator::play()
@@ -72,8 +141,11 @@ bool RobotProgramSimulator::play()
         return false;
     }
 
+    callStack_.clear();
+    currentProgramId_ = programSet_.activeProgramId();
+    frameContext_ = RobotProgramFrameContext::fromFrameSet(frameSet_);
     instructionIndex_ = 0;
-    instructionStartPose_ = resolveInstructionStartPose(0);
+    instructionStartTcpInBase_ = resolveInstructionStartTcpInBase(0);
     elapsedMs_ = 0;
     activeTrajectory_ = RobotProgramTrajectory{};
 
@@ -104,6 +176,20 @@ void RobotProgramSimulator::stopPlayback()
 {
     playing_ = false;
     timer_.stop();
+    if (!callStack_.isEmpty() || currentProgramId_ != programSet_.activeProgramId())
+    {
+        callStack_.clear();
+        if (const RobotArmProgramEntry* entry = programSet_.findEntry(programSet_.activeProgramId()))
+        {
+            program_ = entry->program;
+            currentProgramId_ = programSet_.activeProgramId();
+            emit simulationProgramFocusChanged(currentProgramId_);
+        }
+    }
+    else
+    {
+        callStack_.clear();
+    }
     instructionIndex_ = 0;
     elapsedMs_ = 0;
     activeTrajectory_ = RobotProgramTrajectory{};
@@ -156,6 +242,192 @@ namespace
     }
 }
 
+bool RobotProgramSimulator::enterCalledProgram(
+    const RobotMotionInstruction& instruction,
+    QString* errorMessage)
+{
+    if (instruction.calledProgramId.isEmpty())
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("CALL 未指定目标程序");
+        }
+        return false;
+    }
+
+    const RobotArmProgramEntry* entry = programSet_.findEntry(instruction.calledProgramId);
+    if (!entry)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("CALL 找不到程序: %1").arg(instruction.calledProgramId);
+        }
+        return false;
+    }
+    if (entry->program.instructionCount() == 0)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("CALL 目标程序为空: %1").arg(entry->name);
+        }
+        return false;
+    }
+    if (callStack_.size() >= kMaxCallDepth)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("CALL 嵌套层级过深（上限 %1）").arg(kMaxCallDepth);
+        }
+        return false;
+    }
+
+    CallReturnFrame frame;
+    frame.program = program_;
+    frame.returnInstructionIndex = instructionIndex_ + 1;
+    frame.callerProgramId = currentProgramId_;
+    callStack_.append(frame);
+
+    program_ = entry->program;
+    currentProgramId_ = instruction.calledProgramId;
+    instructionIndex_ = 0;
+    elapsedMs_ = 0;
+    instructionStartTcpInBase_ = resolveInstructionStartTcpInBase(0);
+    activeTrajectory_ = RobotProgramTrajectory{};
+
+    emit instructionIndexChanged(instructionIndex_);
+    emit simulationProgramFocusChanged(currentProgramId_);
+    emit statusMessage(QStringLiteral("CALL → %1").arg(entry->name));
+
+    QString prepareError;
+        if (!prepareCurrentInstruction(&prepareError))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = prepareError.isEmpty()
+                    ? QStringLiteral("CALL 进入程序 %1 后首条指令规划失败").arg(entry->name)
+                    : prepareError;
+            }
+            if (!callStack_.isEmpty())
+            {
+                const CallReturnFrame restore = callStack_.takeLast();
+                program_ = restore.program;
+                currentProgramId_ = restore.callerProgramId;
+                instructionIndex_ = restore.returnInstructionIndex - 1;
+                emit simulationProgramFocusChanged(currentProgramId_);
+            }
+            return false;
+        }
+    return true;
+}
+
+bool RobotProgramSimulator::returnFromCalledProgram(QString* errorMessage)
+{
+    if (callStack_.isEmpty())
+    {
+        return false;
+    }
+
+    const CallReturnFrame frame = callStack_.takeLast();
+    program_ = frame.program;
+    currentProgramId_ = frame.callerProgramId;
+    instructionIndex_ = frame.returnInstructionIndex;
+    elapsedMs_ = 0;
+    instructionStartTcpInBase_ = resolveInstructionStartTcpInBase(instructionIndex_);
+    activeTrajectory_ = RobotProgramTrajectory{};
+
+    emit instructionIndexChanged(instructionIndex_);
+    emit simulationProgramFocusChanged(currentProgramId_);
+    emit statusMessage(QStringLiteral("CALL 返回"));
+
+    if (instructionIndex_ >= program_.instructionCount())
+    {
+        return finishOrReturnFromCall();
+    }
+
+    QString prepareError;
+    if (!prepareCurrentInstruction(&prepareError))
+    {
+        if (errorMessage)
+        {
+            *errorMessage = prepareError.isEmpty()
+                ? QStringLiteral("CALL 返回后第 %1 条指令规划失败").arg(instructionIndex_ + 1)
+                : prepareError;
+        }
+        return false;
+    }
+    return true;
+}
+
+bool RobotProgramSimulator::finishOrReturnFromCall()
+{
+    if (!callStack_.isEmpty())
+    {
+        QString error;
+        if (!returnFromCalledProgram(&error))
+        {
+            failPlayback(error.isEmpty() ? QStringLiteral("CALL 返回失败") : error);
+            return false;
+        }
+        return true;
+    }
+
+    pause();
+    emit playbackFinished();
+    emit statusMessage(QStringLiteral("程序仿真完成"));
+    return true;
+}
+
+bool RobotProgramSimulator::verifyP2pTcpGoal(
+    const RobotMotionInstruction& instruction,
+    const std::vector<double>& qGoal,
+    QString* errorMessage) const
+{
+    if (!instruction.targetInUserFrame || !arm_ || !arm_->robWorkModel())
+    {
+        return true;
+    }
+
+    const RobotArmFrameEntry* toolFrame = RobotArmFrameKinematics::resolveMotionToolFrameEntry(
+        frameSet_,
+        frameContext_,
+        instruction.toolFrameEntryId);
+    if (!toolFrame)
+    {
+        return true;
+    }
+
+    const RobotArmFrameEntry* userFrame = RobotArmFrameKinematics::resolveUserFrameEntry(
+        frameSet_,
+        frameContext_,
+        instruction.userFrameEntryId);
+    if (!userFrame)
+    {
+        return true;
+    }
+
+    const Pose6d goalTcp = RobotArmFrameKinematics::tcpInUserFrameToTcpInBase(
+        instruction.target,
+        *userFrame);
+    const RobotRobWorkFkResult fk = arm_->robWorkModel()->forwardKinematics(qGoal);
+    const Pose6d actualTcp =
+        RobotArmFrameKinematics::toolTcpPoseInBase(fk.endEffector.toPose(), *toolFrame);
+
+    constexpr double kPosTolM = 0.005;
+    const double dx = actualTcp.x - goalTcp.x;
+    const double dy = actualTcp.y - goalTcp.y;
+    const double dz = actualTcp.z - goalTcp.z;
+    if ((dx * dx + dy * dy + dz * dz) > kPosTolM * kPosTolM)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral(
+                "P2P 终点 TCP 与指令偏差过大（>5 mm），请检查 UF/UT 偏置或 IK 解");
+        }
+        return false;
+    }
+    return true;
+}
+
 bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
 {
     activeTrajectory_ = RobotProgramTrajectory{};
@@ -177,7 +449,32 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
     }
 
     const RobotMotionInstruction& instruction = program_.instructions()[instructionIndex_];
-    // RobWork Action 族：无轨迹，按时长保持当前关节；On/Off/AttachFrame 仅标记执行。
+    if (instruction.type == RobotMotionInstructionType::Call)
+    {
+        return true;
+    }
+
+    if (instruction.type == RobotMotionInstructionType::SetUserFrame ||
+        instruction.type == RobotMotionInstructionType::SetToolFrame)
+    {
+        if (!frameContext_.applyInstruction(instruction, frameSet_))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = QStringLiteral("无效的坐标系引用：%1").arg(instruction.frameEntryId);
+            }
+            return false;
+        }
+        const RobotArmFrameEntry* entry = instruction.type == RobotMotionInstructionType::SetUserFrame
+            ? frameContext_.activeUserFrame(frameSet_)
+            : frameContext_.activeToolFrame(frameSet_);
+        emit statusMessage(
+            QStringLiteral("执行 %1 → %2")
+                .arg(robotMotionInstructionTypeLabel(instruction.type),
+                     entry ? entry->name : instruction.frameEntryId));
+        return true;
+    }
+
     if (robotInstructionIsLogic(instruction.type))
     {
         switch (instruction.type)
@@ -198,15 +495,6 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
                     ? QStringLiteral("(未指定信号)")
                     : instruction.actionSignal));
             break;
-        case RobotMotionInstructionType::AttachFrame:
-            emit statusMessage(QStringLiteral("执行 AttachFrame: %1 -> %2")
-                .arg(instruction.attachFrameId.isEmpty()
-                    ? QStringLiteral("(frame)")
-                    : instruction.attachFrameId)
-                .arg(instruction.attachParentId.isEmpty()
-                    ? QStringLiteral("(parent)")
-                    : instruction.attachParentId));
-            break;
         default:
             break;
         }
@@ -216,23 +504,61 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
     auto model = arm_->robWorkModel();
     const double durationSec = std::max(0.1, instruction.durationMs / 1000.0);
     const std::vector<double> qStart = arm_->jointValues();
-    const RobotTransform3d goalTend = RobotTransform3d::fromPose(instruction.target);
     RobotRobWorkQTrajectory planned;
 
-    // Cartesian 类指令（Linear / Circular）起点：上一条运动终点；贴近时用当前末端保连续。
-    auto resolveCartesianStart = [&]() -> RobotTransform3d {
-        const Pose6d resolvedStart = resolveInstructionStartPose(instructionIndex_);
-        const Pose6d currentEe = arm_->endEffectorPose();
-        instructionStartPose_ =
-            posesNearlyEqual(resolvedStart, currentEe, 0.02) ? currentEe : resolvedStart;
-        return RobotTransform3d::fromPose(instructionStartPose_);
+    const RobotArmFrameEntry* userFrame = nullptr;
+    const RobotArmFrameEntry* toolFrame = nullptr;
+    if (instruction.targetInUserFrame)
+    {
+        userFrame = RobotArmFrameKinematics::resolveUserFrameEntry(
+            frameSet_,
+            frameContext_,
+            instruction.userFrameEntryId);
+        toolFrame = RobotArmFrameKinematics::resolveMotionToolFrameEntry(
+            frameSet_,
+            frameContext_,
+            instruction.toolFrameEntryId);
+        if (!userFrame || !toolFrame)
+        {
+            if (errorMessage)
+            {
+                *errorMessage = QStringLiteral(
+                    "无法解析用户/工具坐标系，无法按 TCP 规划路径");
+            }
+            return false;
+        }
+    }
+
+    const Pose6d flangeGoal = resolveFlangeGoalPose(instruction, instruction.target);
+    const RobotTransform3d goalTend = RobotTransform3d::fromPose(flangeGoal);
+
+    auto resolveCartesianStartTcp = [&](const RobotArmFrameEntry* toolFrame) -> Pose6d {
+        const Pose6d startTcp = resolveInstructionStartTcpInBase(instructionIndex_);
+        if (!toolFrame || !arm_)
+        {
+            instructionStartTcpInBase_ = startTcp;
+            return instructionStartTcpInBase_;
+        }
+        const Pose6d currentTcp = RobotArmFrameKinematics::toolTcpPoseInBase(
+            arm_->endEffectorPose(),
+            *toolFrame);
+        instructionStartTcpInBase_ =
+            posesNearlyEqual(startTcp, currentTcp, 0.02) ? currentTcp : startTcp;
+        return instructionStartTcpInBase_;
+    };
+
+    auto resolveCartesianStartFlange = [&]() -> RobotTransform3d {
+        const Pose6d currentFlange = arm_->endEffectorPose();
+        const Pose6d startFlange = resolveInstructionStartFlangeInBase(instructionIndex_);
+        const Pose6d resolvedStart =
+            posesNearlyEqual(startFlange, currentFlange, 0.02) ? currentFlange : startFlange;
+        return RobotTransform3d::fromPose(resolvedStart);
     };
 
     switch (instruction.type)
     {
     case RobotMotionInstructionType::P2P:
     {
-        // RobWork P2P：目标位姿 IK → 关节空间 LinearInterpolator。
         std::vector<double> qGoal;
         if (!model->inverseKinematics(goalTend, qStart, qGoal, errorMessage))
         {
@@ -242,14 +568,39 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
         {
             return false;
         }
+        if (!verifyP2pTcpGoal(instruction, qGoal, errorMessage))
+        {
+            return false;
+        }
         break;
     }
     case RobotMotionInstructionType::Linear:
     {
-        // RobWork Linear：CartesianLinearInterpolator + 逐点 IK。
-        const RobotTransform3d startTend = resolveCartesianStart();
+        if (instruction.targetInUserFrame)
+        {
+            const Pose6d startTcp = resolveCartesianStartTcp(toolFrame);
+            const Pose6d goalTcp = RobotArmFrameKinematics::motionInstructionToTcpInBase(
+                instruction,
+                instruction.target,
+                frameSet_,
+                frameContext_);
+            const RobotTransform3d toolTransform =
+                RobotTransform3d::fromPose(toolFrame->poseInFlange);
+            if (!model->planLinearTcp(
+                    RobotTransform3d::fromPose(startTcp),
+                    RobotTransform3d::fromPose(goalTcp),
+                    toolTransform,
+                    qStart,
+                    durationSec,
+                    planned,
+                    errorMessage))
+            {
+                return false;
+            }
+            break;
+        }
         if (!model->planLinear(
-                startTend,
+                resolveCartesianStartFlange(),
                 goalTend,
                 qStart,
                 durationSec,
@@ -262,27 +613,48 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
     }
     case RobotMotionInstructionType::Circular:
     {
-        // Circular：RobWork CircularInterpolator(起/中间点/终)，中间点定弧向，整段逐点 IK。
-        const RobotTransform3d startTend = resolveCartesianStart();
-        const Pose6d& startPose = instructionStartPose_;
-        const Pose6d& viaPose = instruction.via;
-        const Pose6d& endPose = instruction.target;
-        auto formatMm = [](double meters) {
-            return QString::number(meters * 1000.0, 'f', 1);
-        };
-        //emit statusMessage(QStringLiteral(
-        //    "[Circular] 起点 X=%1 Y=%2 Z=%3 | 中间点 X=%4 Y=%5 Z=%6 | 终点 X=%7 Y=%8 Z=%9 mm")
-        //    .arg(formatMm(startPose.x))
-        //    .arg(formatMm(startPose.y))
-        //    .arg(formatMm(startPose.z))
-        //    .arg(formatMm(viaPose.x))
-        //    .arg(formatMm(viaPose.y))
-        //    .arg(formatMm(viaPose.z))
-        //    .arg(formatMm(endPose.x))
-        //    .arg(formatMm(endPose.y))
-        //    .arg(formatMm(endPose.z)));
-
-        if (posesNearlyEqual(startPose, viaPose) || posesNearlyEqual(viaPose, endPose))
+        if (instruction.targetInUserFrame)
+        {
+            const Pose6d startTcp = resolveCartesianStartTcp(toolFrame);
+            const Pose6d viaTcp = RobotArmFrameKinematics::motionInstructionToTcpInBase(
+                instruction,
+                instruction.via,
+                frameSet_,
+                frameContext_);
+            const Pose6d goalTcp = RobotArmFrameKinematics::motionInstructionToTcpInBase(
+                instruction,
+                instruction.target,
+                frameSet_,
+                frameContext_);
+            if (posesNearlyEqual(startTcp, viaTcp) || posesNearlyEqual(viaTcp, goalTcp))
+            {
+                if (errorMessage)
+                {
+                    *errorMessage = QStringLiteral(
+                        "Circular 退化：中间点不能与起点或终点重合，请调整中间点");
+                }
+                return false;
+            }
+            const RobotTransform3d toolTransform =
+                RobotTransform3d::fromPose(toolFrame->poseInFlange);
+            if (!model->planCircularTcp(
+                    RobotTransform3d::fromPose(startTcp),
+                    RobotTransform3d::fromPose(viaTcp),
+                    RobotTransform3d::fromPose(goalTcp),
+                    toolTransform,
+                    qStart,
+                    durationSec,
+                    planned,
+                    errorMessage))
+            {
+                return false;
+            }
+            break;
+        }
+        const RobotTransform3d startTend = resolveCartesianStartFlange();
+        const Pose6d viaFlange = resolveFlangeGoalPose(instruction, instruction.via);
+        if (posesNearlyEqual(startTend.toPose(), viaFlange) ||
+            posesNearlyEqual(viaFlange, flangeGoal))
         {
             if (errorMessage)
             {
@@ -293,7 +665,7 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
         }
         if (!model->planCircular(
                 startTend,
-                RobotTransform3d::fromPose(viaPose),
+                RobotTransform3d::fromPose(viaFlange),
                 goalTend,
                 qStart,
                 durationSec,
@@ -320,11 +692,12 @@ void RobotProgramSimulator::advanceInstruction()
 {
     ++instructionIndex_;
     elapsedMs_ = 0;
-    instructionStartPose_ = resolveInstructionStartPose(instructionIndex_);
+    instructionStartTcpInBase_ = resolveInstructionStartTcpInBase(instructionIndex_);
     emit instructionIndexChanged(instructionIndex_);
 
     if (!playing_ || instructionIndex_ >= program_.instructionCount())
     {
+        finishOrReturnFromCall();
         return;
     }
 
@@ -343,14 +716,24 @@ void RobotProgramSimulator::onTick()
 {
     if (!arm_ || !playing_ || instructionIndex_ >= program_.instructionCount())
     {
-        pause();
-        emit playbackFinished();
+        finishOrReturnFromCall();
         return;
     }
 
     const RobotMotionInstruction& instruction = program_.instructions()[instructionIndex_];
+
+    if (instruction.type == RobotMotionInstructionType::Call)
+    {
+        QString error;
+        if (!enterCalledProgram(instruction, &error))
+        {
+            failPlayback(error.isEmpty() ? QStringLiteral("CALL 执行失败") : error);
+        }
+        return;
+    }
+
     const int durationMs = std::max(100, instruction.durationMs);
-    elapsedMs_ += timer_.interval();
+    elapsedMs_ += static_cast<int>(timer_.interval() * playbackSpeed_);
 
     if (robotInstructionIsLogic(instruction.type))
     {
@@ -359,9 +742,7 @@ void RobotProgramSimulator::onTick()
         {
             if (instructionIndex_ + 1 >= program_.instructionCount())
             {
-                pause();
-                emit playbackFinished();
-                emit statusMessage(QStringLiteral("程序仿真完成"));
+                finishOrReturnFromCall();
                 return;
             }
             advanceInstruction();
@@ -387,9 +768,7 @@ void RobotProgramSimulator::onTick()
     {
         if (instructionIndex_ + 1 >= program_.instructionCount())
         {
-            pause();
-            emit playbackFinished();
-            emit statusMessage(QStringLiteral("程序仿真完成"));
+            finishOrReturnFromCall();
             return;
         }
         advanceInstruction();

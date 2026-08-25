@@ -9,7 +9,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 
-/// 逻辑指令属性页（Wait / On / Off / AttachFrame），显示在左侧「属性」停靠框。
+/// 逻辑指令属性页（Wait / On / Off），显示在左侧「属性」停靠框。
 class ROBOTMODELVIEWER_API RobotLogicInstructionPropertyPage : public RobotPropertyPage
 {
     Q_OBJECT
@@ -42,10 +42,6 @@ private:
     QDoubleSpinBox* durationSecSpin_ = nullptr;
     QLabel* signalLabel_ = nullptr;
     QLineEdit* signalEdit_ = nullptr;
-    QLabel* attachFrameLabel_ = nullptr;
-    QLineEdit* attachFrameEdit_ = nullptr;
-    QLabel* attachParentLabel_ = nullptr;
-    QLineEdit* attachParentEdit_ = nullptr;
 };
 
 #endif // _ROBOTVIEW_LOGIC_INSTRUCTION_PROPERTY_PAGE_H_

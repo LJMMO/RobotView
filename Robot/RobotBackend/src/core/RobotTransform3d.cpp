@@ -112,11 +112,12 @@ RobotTransform3d RobotTransform3d::inverse() const
     const auto rotation = this->rotation();
     const auto rotationT = MathUtils::rotationTranspose(rotation);
     const auto translation = this->translation();
-
+    // inv(T) = [R^T | -R^T t]；rotationT 为行主序，必须按行点乘（与 rotationMultiplyVector 一致）。
+    const auto rotatedTranslation = MathUtils::rotationMultiplyVector(rotationT, translation);
     const std::array<double, 3> inverseTranslation = {
-        -(rotationT[0] * translation[0] + rotationT[3] * translation[1] + rotationT[6] * translation[2]),
-        -(rotationT[1] * translation[0] + rotationT[4] * translation[1] + rotationT[7] * translation[2]),
-        -(rotationT[2] * translation[0] + rotationT[5] * translation[1] + rotationT[8] * translation[2])
+        -rotatedTranslation[0],
+        -rotatedTranslation[1],
+        -rotatedTranslation[2]
     };
 
     return fromRt(rotationT, inverseTranslation);

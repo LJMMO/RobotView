@@ -46,20 +46,14 @@ void RobotLogicInstructionPropertyPage::setupUi()
     durationSecSpin_->setSuffix(tr(" s"));
     durationSecSpin_->setKeyboardTracking(false);
     signalEdit_ = new QLineEdit(formHost);
-    attachFrameEdit_ = new QLineEdit(formHost);
-    attachParentEdit_ = new QLineEdit(formHost);
 
     durationLabel_ = createFieldLabel(tr("等待时间"), formHost);
     signalLabel_ = createFieldLabel(tr("信号名"), formHost);
-    attachFrameLabel_ = createFieldLabel(tr("坐标系"), formHost);
-    attachParentLabel_ = createFieldLabel(tr("父坐标系"), formHost);
 
     form->addRow(createFieldLabel(tr("指令类型"), formHost), typeValue_);
     form->addRow(createFieldLabel(tr("名称"), formHost), nameEdit_);
     form->addRow(durationLabel_, durationSecSpin_);
     form->addRow(signalLabel_, signalEdit_);
-    form->addRow(attachFrameLabel_, attachFrameEdit_);
-    form->addRow(attachParentLabel_, attachParentEdit_);
     root->addWidget(formHost);
     root->addStretch();
 
@@ -67,8 +61,6 @@ void RobotLogicInstructionPropertyPage::setupUi()
     connect(durationSecSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, &RobotLogicInstructionPropertyPage::onFieldEdited);
     connect(signalEdit_, &QLineEdit::editingFinished, this, &RobotLogicInstructionPropertyPage::onFieldEdited);
-    connect(attachFrameEdit_, &QLineEdit::editingFinished, this, &RobotLogicInstructionPropertyPage::onFieldEdited);
-    connect(attachParentEdit_, &QLineEdit::editingFinished, this, &RobotLogicInstructionPropertyPage::onFieldEdited);
 }
 
 void RobotLogicInstructionPropertyPage::load(int index, const RobotMotionInstruction& instruction)
@@ -86,8 +78,6 @@ void RobotLogicInstructionPropertyPage::load(int index, const RobotMotionInstruc
     nameEdit_->setText(instruction.name);
     durationSecSpin_->setValue(std::max(0.1, instruction.durationMs / 1000.0));
     signalEdit_->setText(instruction.actionSignal);
-    attachFrameEdit_->setText(instruction.attachFrameId);
-    attachParentEdit_->setText(instruction.attachParentId);
     updateFieldVisibility(instruction.type);
     loading_ = false;
 }
@@ -101,8 +91,6 @@ void RobotLogicInstructionPropertyPage::clear()
     nameEdit_->clear();
     durationSecSpin_->setValue(2.0);
     signalEdit_->clear();
-    attachFrameEdit_->clear();
-    attachParentEdit_->clear();
     updateFieldVisibility(type_);
     loading_ = false;
 }
@@ -112,7 +100,6 @@ void RobotLogicInstructionPropertyPage::updateFieldVisibility(RobotMotionInstruc
     const bool showDuration = robotInstructionIsLogic(type);
     const bool showSignal =
         type == RobotMotionInstructionType::On || type == RobotMotionInstructionType::Off;
-    const bool showAttach = type == RobotMotionInstructionType::AttachFrame;
 
     durationLabel_->setText(
         type == RobotMotionInstructionType::Wait ? tr("等待时间") : tr("执行时长"));
@@ -120,10 +107,6 @@ void RobotLogicInstructionPropertyPage::updateFieldVisibility(RobotMotionInstruc
     durationSecSpin_->setVisible(showDuration);
     signalLabel_->setVisible(showSignal);
     signalEdit_->setVisible(showSignal);
-    attachFrameLabel_->setVisible(showAttach);
-    attachFrameEdit_->setVisible(showAttach);
-    attachParentLabel_->setVisible(showAttach);
-    attachParentEdit_->setVisible(showAttach);
 }
 
 RobotMotionInstruction RobotLogicInstructionPropertyPage::collectInstruction() const
@@ -135,8 +118,6 @@ RobotMotionInstruction RobotLogicInstructionPropertyPage::collectInstruction() c
         std::lround((durationSecSpin_ ? durationSecSpin_->value() : 2.0) * 1000.0));
     instruction.durationMs = std::max(100, instruction.durationMs);
     instruction.actionSignal = signalEdit_ ? signalEdit_->text().trimmed() : QString();
-    instruction.attachFrameId = attachFrameEdit_ ? attachFrameEdit_->text().trimmed() : QString();
-    instruction.attachParentId = attachParentEdit_ ? attachParentEdit_->text().trimmed() : QString();
     return instruction;
 }
 

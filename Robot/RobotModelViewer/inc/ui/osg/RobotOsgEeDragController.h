@@ -2,6 +2,7 @@
 #define _ROBOTMODELVIEWER_OSG_EE_DRAG_CONTROLLER_H_
 #include "RobotExport.h"
 
+#include "simulation/RobotArmFrameSet.h"
 #include "ui/osg/RobotOsgBodyFrameCompassFactory.h"
 
 #include <QString>
@@ -35,6 +36,8 @@ public:
 
     using ArmSceneLookup = std::function<bool(const QString& armId, ArmSceneFrame& outFrame)>;
     using ArmDeviceLookup = std::function<std::shared_ptr<RobotArmDevice>(const QString& armId)>;
+    /// 必须按值返回：调用方传入的 frameSet 往往是临时对象，禁止返回指向其内部的指针。
+    using ActiveToolFrameLookup = std::function<RobotArmFrameEntry(const QString& armId)>;
     /// commitUi=false：仅刷新三维；true：同步设备参数面板等。
     using JointsAppliedHandler =
         std::function<void(const std::shared_ptr<RobotArmDevice>& arm, bool commitUi)>;
@@ -43,6 +46,7 @@ public:
     void setOverlayRoot(osg::Group* overlayRoot);
     void setArmSceneLookup(ArmSceneLookup lookup);
     void setArmDeviceLookup(ArmDeviceLookup lookup);
+    void setActiveToolFrameLookup(ActiveToolFrameLookup lookup);
     void setJointsAppliedHandler(JointsAppliedHandler handler);
 
     void attachToArm(const QString& armId);
@@ -67,6 +71,7 @@ private:
     bool beginDrag(RobotBodyFrameCompassPart part, int x, int y, int widgetHeight);
     bool applyTargetMatrix(const osg::Matrixd& targetSceneMm, bool commitUi);
     bool resolveArmFrame(ArmSceneFrame& outFrame) const;
+    RobotArmFrameEntry resolveActiveToolFrame() const;
     osg::Matrixd armBaseSceneMatrix(const ArmSceneFrame& frame) const;
     osg::Matrixd currentEeSceneMatrix() const;
     osg::Matrixd gizmoWorldMatrix() const;
@@ -82,6 +87,7 @@ private:
     osg::ref_ptr<osg::MatrixTransform> gizmoRoot_;
     ArmSceneLookup armSceneLookup_;
     ArmDeviceLookup armDeviceLookup_;
+    ActiveToolFrameLookup activeToolFrameLookup_;
     JointsAppliedHandler jointsAppliedHandler_;
     QString armId_;
 
@@ -99,6 +105,9 @@ private:
     float startWindowX_ = 0.0f;
     float startWindowY_ = 0.0f;
     std::chrono::steady_clock::time_point lastIkTime_{};
+    /// 拖动期间锁定 UT，避免查找回调返回临时对象或中途切换工具导致偏置跳变。
+    RobotArmFrameEntry dragToolFrame_{};
+    bool dragToolFrameValid_ = false;
 };
 
 #endif // _ROBOTMODELVIEWER_OSG_EE_DRAG_CONTROLLER_H_

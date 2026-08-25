@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}</ProjectGuid>
+    <Keyword>QtVS_v304</Keyword>
+    <RootNamespace>RobotTpStrategyModule</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(LOCALAPPDATA)\QtMsBuild</QtMsBuild>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RobotDllExportDefine>ROBOTTPSTRATEGYMODULE_EXPORTS</RobotDllExportDefine>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
+    <Import Project="$(QtMsBuild)\qt_defaults.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets</QtModules>
+    <QtBuildConfig>debug</QtBuildConfig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core;gui;widgets</QtModules>
+    <QtBuildConfig>release</QtBuildConfig>
+  </PropertyGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+    <Import Project="$(RobotSdkRoot)occt\RobotOcct.props" />
+  </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
+      <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotFrontendBase\RobotFrontendBase.vcxproj">
+      <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotTpStrategy\RobotTpStrategy.vcxproj">
+      <Project>{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotOCC\RobotOCC.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678902}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotTpStrategy\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\..\SDK\qtpropertybrowser;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotTpStrategy\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\..\SDK\qtpropertybrowser;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <QtMoc Include="inc\ui\RobotTpStrategyModule.h" />
+    <QtMoc Include="inc\ui\RobotTpStrategyPanel.h" />
+    <QtMoc Include="inc\ui\RobotTpStrategyPropertyPanel.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtRcc Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.qrc" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\ui\RobotTpStrategyModule.cpp" />
+    <ClCompile Include="src\ui\RobotTpStrategyPanel.cpp" />
+    <ClCompile Include="src\ui\RobotTpStrategyPropertyPanel.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertymanager.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qteditorfactory.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtvariantproperty.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qttreepropertybrowser.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtbuttonpropertybrowser.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtgroupboxpropertybrowser.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowserutils.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\moc_qtpropertybrowserutils_p.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
+    <Import Project="$(QtMsBuild)\qt.targets" />
+  </ImportGroup>
+</Project>

@@ -2,6 +2,8 @@
 
 #include "ui/osg/RobotOsgSceneModelData.h"
 
+#include "ui/osg/RobotOsgSceneModelData.h"
+
 #include <cmath>
 
 #include <osg/Camera>
@@ -125,6 +127,25 @@ osg::MatrixTransform* RobotOsgModelSurfacePicker::findModelWrapper(
     return nullptr;
 }
 
+osg::Matrixd RobotOsgModelSurfacePicker::computeModelShapeToWorldMatrix(osg::MatrixTransform* wrapper)
+{
+    if (!wrapper)
+    {
+        return osg::Matrixd::identity();
+    }
+
+    osg::NodePath path;
+    path.push_back(wrapper);
+    if (wrapper->getNumChildren() > 0)
+    {
+        if (auto* contentOffset = dynamic_cast<osg::MatrixTransform*>(wrapper->getChild(0)))
+        {
+            path.push_back(contentOffset);
+        }
+    }
+    return osg::computeLocalToWorld(path);
+}
+
 RobotOsgModelSurfaceHit RobotOsgModelSurfacePicker::pickModelSurface(
     const QString& modelId,
     int x,
@@ -201,22 +222,9 @@ RobotOsgModelSurfaceHit RobotOsgModelSurfacePicker::pickModelSurface(
         return hit;
     }
 
-    osg::Matrixd wrapperWorld;
-    osg::NodePath wrapperPath;
-    for (osg::Node* node : closest->nodePath)
-    {
-        wrapperPath.push_back(node);
-        if (node == wrapper)
-        {
-            break;
-        }
-    }
-    if (!wrapperPath.empty())
-    {
-        wrapperWorld = osg::computeLocalToWorld(wrapperPath);
-    }
+    const osg::Matrixd shapeToWorld = computeModelShapeToWorldMatrix(wrapper);
 
-    const osg::Vec3d worldCenter = wrapperWorld.getTrans();
+    const osg::Vec3d worldCenter = shapeToWorld.getTrans();
     const osg::Vec3d toHit = hit.worldPoint - worldCenter;
     if ((worldNormal * toHit) > 0.0)
     {
@@ -225,9 +233,112 @@ RobotOsgModelSurfaceHit RobotOsgModelSurfacePicker::pickModelSurface(
 
     hit.worldNormal = worldNormal;
     hit.wrapper = wrapper;
-    hit.wrapperWorldMatrix = wrapperWorld;
+    hit.wrapperWorldMatrix = shapeToWorld;
 
-    const osg::Matrixd shapeFromWorld = osg::Matrixd::inverse(wrapperWorld);
+    const osg::Matrixd shapeFromWorld = osg::Matrixd::inverse(shapeToWorld);
+    hit.shapePoint = transformPoint(shapeFromWorld, hit.worldPoint);
+    hit.shapeNormal = transformDirection(shapeFromWorld, hit.worldNormal);
+    const double normalLength = hit.shapeNormal.length();
+    if (normalLength > 1.0e-12)
+    {
+        hit.shapeNormal /= normalLength;
+    }
+
+    hit.valid = true;
+    return hit;
+}
+
+RobotOsgModelSurfaceHit RobotOsgModelSurfacePicker::pickAnyCadModelSurface(
+    int x,
+    int y,
+    int widgetHeight) const
+{
+    RobotOsgModelSurfaceHit hit;
+    if (!viewer_ || !contentRoot_)
+    {
+        return hit;
+    }
+
+    osg::Camera* camera = viewer_->getCamera();
+    if (!camera)
+    {
+        return hit;
+    }
+
+    osg::NodePath pickPath;
+    if (osg::Group* sceneRoot = dynamic_cast<osg::Group*>(viewer_->getSceneData()))
+    {
+        pickPath.push_back(sceneRoot);
+    }
+    pickPath.push_back(contentRoot_);
+
+    osgUtil::LineSegmentIntersector::Intersections intersections;
+    if (!viewer_->computeIntersections(
+            camera,
+            osgUtil::Intersector::WINDOW,
+            static_cast<float>(x),
+            windowYFromQt(widgetHeight, y),
+            pickPath,
+            intersections))
+    {
+        return hit;
+    }
+
+    const osgUtil::LineSegmentIntersector::Intersection* closest = nullptr;
+    for (const auto& intersection : intersections)
+    {
+        if (isPickProxyIntersection(intersection))
+        {
+            continue;
+        }
+
+        RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::findInNodePath(intersection.nodePath);
+        if (!modelData || !modelData->hasEditableSolid())
+        {
+            continue;
+        }
+
+        closest = &intersection;
+        break;
+    }
+
+    if (!closest)
+    {
+        return hit;
+    }
+
+    hit.worldPoint = closest->getWorldIntersectPoint();
+
+    osg::Vec3d worldNormal;
+    if (!computeTriangleNormalFromIntersection(*closest, worldNormal))
+    {
+        return hit;
+    }
+
+    RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::findInNodePath(closest->nodePath);
+    if (!modelData)
+    {
+        return hit;
+    }
+
+    hit.wrapper = modelData->transformNode();
+    if (!hit.wrapper)
+    {
+        return hit;
+    }
+
+    hit.wrapperWorldMatrix = computeModelShapeToWorldMatrix(hit.wrapper);
+
+    const osg::Vec3d worldCenter = hit.wrapperWorldMatrix.getTrans();
+    const osg::Vec3d toHit = hit.worldPoint - worldCenter;
+    if ((worldNormal * toHit) > 0.0)
+    {
+        worldNormal = -worldNormal;
+    }
+
+    hit.worldNormal = worldNormal;
+
+    const osg::Matrixd shapeFromWorld = osg::Matrixd::inverse(hit.wrapperWorldMatrix);
     hit.shapePoint = transformPoint(shapeFromWorld, hit.worldPoint);
     hit.shapeNormal = transformDirection(shapeFromWorld, hit.worldNormal);
     const double normalLength = hit.shapeNormal.length();

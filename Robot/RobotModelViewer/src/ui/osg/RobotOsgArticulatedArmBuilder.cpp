@@ -1,7 +1,7 @@
 #include "ui/osg/RobotOsgArticulatedArmBuilder.h"
 
 #include "device/RobotArmDevice.h"
-#include "io/RobotOcctModelImporter.h"
+#include "io/RobotOcctMeshCache.h"
 #include "io/RobotAppLogger.h"
 #include "io/RobotUrdfMeshScale.h"
 #include "kinematics/RobotDhKinematics.h"
@@ -204,7 +204,7 @@ namespace
         RobotOcctMeshData mesh;
         std::string errorMessage;
         const std::string meshPath = visual.meshPath.toLocal8Bit().constData();
-        if (!RobotOcctModelImporter::importFile(meshPath, mesh, errorMessage))
+        if (!RobotOcctMeshCache::getOrLoad(meshPath, mesh, errorMessage))
         {
             RV_LOG_WARN(QStringLiteral("[ArmDiag] mesh 导入失败 link=%1 path=%2 err=%3")
                 .arg(linkNameForLog)
@@ -217,7 +217,8 @@ namespace
         const QColor urdfColor = qColorFromVisual(visual);
         osg::ref_ptr<osg::Node> meshNode = buildOsgNodeFromOcctMesh(
             mesh,
-            urdfColor.isValid() ? &urdfColor : nullptr);
+            urdfColor.isValid() ? &urdfColor : nullptr,
+            true);
         if (!meshNode)
         {
             RV_LOG_WARN(QStringLiteral("[ArmDiag] OSG mesh 节点为空 link=%1 path=%2 verts=%3 tris=%4")

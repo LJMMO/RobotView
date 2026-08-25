@@ -1,6 +1,7 @@
 #include "ui/RobotModelViewerModule.h"
 
 #include "device/RobotArmDevice.h"
+#include "simulation/RobotArmFrameKinematics.h"
 
 #include "ui/RobotOsgViewerWidget.h"
 #include "ui/RobotOsgModelPropertiesPanel.h"
@@ -16,6 +17,7 @@
 #include "workspace/RobotOcctWorkspace.h"
 
 #include "app/RobotAppSettings.h"
+#include "app/RobotAppPaths.h"
 #include "ui/osg/RobotOsgModelInfo.h"
 #include "data/RobotDataManager.h"
 #include "data/RobotDataObject.h"
@@ -307,12 +309,22 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointTransformed, this, &RobotModelViewerModule::poseWaypointTransformed);
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointSelected, this, &RobotModelViewerModule::poseWaypointSelected);
     connect(osgViewer_, &RobotOsgViewerWidget::armJointsEdited, this, &RobotModelViewerModule::armJointsEdited);
+    connect(osgViewer_, &RobotOsgViewerWidget::armJointsEdited, this, [this](const std::shared_ptr<RobotArmDevice>& arm) {
+        refreshArmFrameOverlays(arm);
+    });
     connect(osgViewer_, &RobotOsgViewerWidget::programPlayRequested, this, &RobotModelViewerModule::programPlayRequested);
     connect(osgViewer_, &RobotOsgViewerWidget::programPauseRequested, this, &RobotModelViewerModule::programPauseRequested);
     connect(osgViewer_, &RobotOsgViewerWidget::programStopRequested, this, &RobotModelViewerModule::programStopRequested);
+    connect(
+        osgViewer_,
+        &RobotOsgViewerWidget::programPlaybackSpeedChanged,
+        this,
+        &RobotModelViewerModule::programPlaybackSpeedChanged);
     connect(osgViewer_, &RobotOsgViewerWidget::modelSelected, this, &RobotModelViewerModule::onViewportModelSelected);
     connect(osgViewer_, &RobotOsgViewerWidget::modelSelectionCleared, this, &RobotModelViewerModule::onViewportModelSelectionCleared);
     connect(osgViewer_, &RobotOsgViewerWidget::sceneModelsChanged, this, &RobotModelViewerModule::refreshSceneObjects);
+    connect(osgViewer_, &RobotOsgViewerWidget::cadFeatureEdgePicked, this, &RobotModelViewerModule::cadFeatureEdgePicked);
+    connect(osgViewer_, &RobotOsgViewerWidget::cadFeatureFacePicked, this, &RobotModelViewerModule::cadFeatureFacePicked);
     connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelPositionEdited, osgViewer_, &RobotOsgViewerWidget::setModelPosition);
     connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelRotationEdited, osgViewer_, &RobotOsgViewerWidget::setModelRotation);
     connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelPositionEdited, this, [this](double, double, double) {
@@ -328,14 +340,14 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
         this,
         [this](const RobotOsgModelInfo&) { notifyDirty(); },
         Qt::QueuedConnection);
-    connect(
-        osgViewer_,
-        &RobotOsgViewerWidget::solidModelingEdited,
-        this,
-        [this]() { notifyDirty(); },
-        Qt::QueuedConnection);
     connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::logicInstructionEdited,
             this, &RobotModelViewerModule::logicInstructionEdited);
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::callInstructionEdited,
+            this, &RobotModelViewerModule::callInstructionEdited);
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::frameInstructionEdited,
+            this, &RobotModelViewerModule::frameInstructionEdited);
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::armFrameEdited,
+            this, &RobotModelViewerModule::armFrameEdited);
     connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::worldFloorGridEdited, this, [this](const RobotWorldFloorGridParams& params) {
         if (osgViewer_)
         {
@@ -356,6 +368,17 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectActivated, this, &RobotModelViewerModule::onSceneObjectActivated);
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectDeleteRequested, this, &RobotModelViewerModule::onSceneObjectDeleteRequested);
     connect(dataManagerWidget_, &RobotDataManagerWidget::clearSceneRequested, this, &RobotModelViewerModule::onClearSceneRequested);
+    connect(dataManagerWidget_, &RobotDataManagerWidget::objectSelectionCleared, this, [this]() {
+        if (osgViewer_)
+        {
+            osgViewer_->clearSelection();
+        }
+        if (modelPropertiesPanel_)
+        {
+            modelPropertiesPanel_->clearSelection();
+        }
+        Q_EMIT viewportSelectionCleared();
+    });
     connect(
         trajectoryPlanningPanel_,
         &RobotTrajectoryPlanningPanel::computeNormalsRequested,
@@ -668,6 +691,55 @@ void RobotModelViewerModule::setDeviceRegistry(RobotDeviceRegistry* registry)
     {
         osgViewer_->setDeviceRegistry(registry);
     }
+}
+
+void RobotModelViewerModule::setActiveFrameSetProvider(std::function<RobotArmFrameSet()> provider)
+{
+    activeFrameSetProvider_ = std::move(provider);
+    if (!osgViewer_)
+    {
+        return;
+    }
+    osgViewer_->setActiveFrameSetProvider(activeFrameSetProvider_);
+}
+
+Pose6d RobotModelViewerModule::activeTcpPoseInBase(
+    const std::shared_ptr<RobotArmDevice>& arm) const
+{
+    if (!arm)
+    {
+        return Pose6d{};
+    }
+    const RobotArmFrameSet frameSet =
+        activeFrameSetProvider_ ? activeFrameSetProvider_() : RobotArmFrameSet::createDefault();
+    return RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+}
+
+void RobotModelViewerModule::updateArmSimulationPose(
+    const std::shared_ptr<RobotArmDevice>& arm,
+    const RobotArmFrameSet& frameSet)
+{
+    if (!arm)
+    {
+        return;
+    }
+    updateArmDevice(arm);
+    syncArmFrameAxes(arm->id(), arm, frameSet);
+    updateArmBasicEndEffector(
+        RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+}
+
+void RobotModelViewerModule::refreshArmFrameOverlays(const std::shared_ptr<RobotArmDevice>& arm)
+{
+    if (!arm)
+    {
+        return;
+    }
+    const RobotArmFrameSet frameSet =
+        activeFrameSetProvider_ ? activeFrameSetProvider_() : RobotArmFrameSet::createDefault();
+    syncArmFrameAxes(arm->id(), arm, frameSet);
+    updateArmBasicEndEffector(
+        RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
 }
 
 void RobotModelViewerModule::activate()
@@ -1493,6 +1565,37 @@ void RobotModelViewerModule::displayPoseWaypoint(
     osgViewer_->selectModelById(id);
 }
 
+void RobotModelViewerModule::setPolishingPathPreview(const std::vector<Pose6d>& posesMeters)
+{
+    if (!osgViewer_)
+    {
+        return;
+    }
+    setViewportDisplayMode(ViewportDisplayMode::Osg);
+    osgViewer_->setActive(true);
+    osgViewer_->setPolishingPathPreview(posesMeters);
+}
+
+void RobotModelViewerModule::clearPolishingPathPreview()
+{
+    if (!osgViewer_)
+    {
+        return;
+    }
+    osgViewer_->setPolishingPathPreview({});
+}
+
+void RobotModelViewerModule::setCadFeaturePickMode(int pickKind, const QString& modelId, bool continuous)
+{
+    if (!osgViewer_)
+    {
+        return;
+    }
+    setViewportDisplayMode(ViewportDisplayMode::Osg);
+    osgViewer_->setActive(true);
+    osgViewer_->setCadFeaturePickMode(pickKind, modelId, continuous);
+}
+
 void RobotModelViewerModule::removePoseWaypoint(const QString& id)
 {
     if (id.isEmpty() || !osgViewer_)
@@ -1531,13 +1634,162 @@ void RobotModelViewerModule::showLogicInstructionProperties(
     modelPropertiesPanel_->showLogicInstruction(index, instruction);
 }
 
+void RobotModelViewerModule::showCallInstructionProperties(
+    int index,
+    const RobotMotionInstruction& instruction,
+    const QStringList& programIds,
+    const QStringList& programNames)
+{
+    if (!modelPropertiesPanel_)
+    {
+        return;
+    }
+    if (osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    modelPropertiesPanel_->showCallInstruction(index, instruction, programIds, programNames);
+}
+
+void RobotModelViewerModule::showFrameInstructionProperties(
+    int index,
+    const RobotMotionInstruction& instruction,
+    const RobotArmFrameSet& frameSet)
+{
+    if (!modelPropertiesPanel_)
+    {
+        return;
+    }
+    if (osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    modelPropertiesPanel_->showFrameInstruction(index, instruction, frameSet);
+}
+
+void RobotModelViewerModule::showArmFrameProperties(const RobotArmFrameEntry& entry)
+{
+    if (!modelPropertiesPanel_)
+    {
+        return;
+    }
+    if (osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    modelPropertiesPanel_->showArmFrame(entry);
+}
+
+void RobotModelViewerModule::showArmBasicProperties(const std::shared_ptr<RobotArmDevice>& arm)
+{
+    if (!modelPropertiesPanel_)
+    {
+        return;
+    }
+    if (osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    modelPropertiesPanel_->showArmBasic(arm);
+    if (arm)
+    {
+        updateArmBasicEndEffector(activeTcpPoseInBase(arm));
+    }
+}
+
+void RobotModelViewerModule::refreshArmBasicProperties(const std::shared_ptr<RobotArmDevice>& arm)
+{
+    if (modelPropertiesPanel_)
+    {
+        modelPropertiesPanel_->refreshArmBasic(arm);
+        if (arm)
+        {
+            updateArmBasicEndEffector(activeTcpPoseInBase(arm));
+        }
+    }
+}
+
+void RobotModelViewerModule::updateArmBasicEndEffector(const Pose6d& poseMeters)
+{
+    if (modelPropertiesPanel_)
+    {
+        modelPropertiesPanel_->updateArmBasicEndEffector(poseMeters);
+    }
+}
+
+void RobotModelViewerModule::syncArmFrameAxes(
+    const QString& armId,
+    const std::shared_ptr<RobotArmDevice>& arm,
+    const RobotArmFrameSet& frameSet)
+{
+    if (!osgViewer_ || armId.isEmpty())
+    {
+        return;
+    }
+    const Pose6d flangeInBase = arm ? arm->endEffectorPose() : Pose6d{};
+    QSet<QString> desiredVisibleIds;
+    QStringList newAxisIds;
+
+    for (const RobotArmFrameEntry& entry : frameSet.entries())
+    {
+        const QString axisId = entry.sceneObjectId.isEmpty()
+            ? QStringLiteral("frame-axis-%1-%2").arg(armId, entry.id)
+            : entry.sceneObjectId;
+
+        if (!entry.visibleInViewport)
+        {
+            if (armFrameAxisIds_.value(armId).contains(axisId))
+            {
+                osgViewer_->removePoseWaypoint(axisId);
+            }
+            continue;
+        }
+
+        desiredVisibleIds.insert(axisId);
+        const Pose6d axisPose =
+            RobotArmFrameKinematics::frameAxisPoseInBase(entry, flangeInBase);
+        const QString label = QStringLiteral("%1 (%2%3)")
+                                  .arg(entry.name)
+                                  .arg(entry.kind == RobotArmFrameKind::User ? QStringLiteral("UF")
+                                                                             : QStringLiteral("UT"))
+                                  .arg(entry.controllerIndex);
+        if (!osgViewer_->updatePoseWaypointPose(axisId, axisPose, armId))
+        {
+            osgViewer_->displayPoseWaypoint(axisId, label, axisPose, armId);
+        }
+        newAxisIds.append(axisId);
+    }
+
+    for (const QString& oldId : armFrameAxisIds_.value(armId))
+    {
+        if (!desiredVisibleIds.contains(oldId))
+        {
+            osgViewer_->removePoseWaypoint(oldId);
+        }
+    }
+    armFrameAxisIds_.insert(armId, newAxisIds);
+}
+
+void RobotModelViewerModule::clearArmFrameAxes(const QString& armId)
+{
+    if (!osgViewer_ || armId.isEmpty())
+    {
+        return;
+    }
+    for (const QString& id : armFrameAxisIds_.value(armId))
+    {
+        osgViewer_->removePoseWaypoint(id);
+    }
+    armFrameAxisIds_.remove(armId);
+}
+
 void RobotModelViewerModule::importCadModel()
 {
     const QString filter = QString::fromStdString(RobotOcctModelImporter::supportedFormatsFilter());
     const QString filePath = QFileDialog::getOpenFileName(
         this,
         tr("导入 CAD 模型"),
-        QString(),
+        RobotAppPaths::cadModelImportDir(),
         filter);
     if (filePath.isEmpty())
     {
@@ -1634,6 +1886,11 @@ void RobotModelViewerModule::importCadModel()
         .arg(mesh.indices.size() / 3));
     updateStatus(tr("已导入 CAD 模型: %1").arg(displayName));
     notifyDirty();
+}
+
+void RobotModelViewerModule::syncSceneModelsToBackend()
+{
+    refreshSceneObjects();
 }
 
 void RobotModelViewerModule::refreshSceneObjects()
@@ -1794,6 +2051,19 @@ void RobotModelViewerModule::onViewportModelSelectionCleared()
     if (dataManagerWidget_)
     {
         dataManagerWidget_->clearSelection();
+    }
+    Q_EMIT viewportSelectionCleared();
+}
+
+void RobotModelViewerModule::onInstructionSelectionCleared()
+{
+    if (osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    if (modelPropertiesPanel_)
+    {
+        modelPropertiesPanel_->clearSelection();
     }
 }
 

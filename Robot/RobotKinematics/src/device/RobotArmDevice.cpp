@@ -44,7 +44,7 @@ void RobotArmDevice::setJoints(const std::vector<RobotDhJoint>& joints)
     {
         linkVisuals_.assign(joints_.size(), RobotArmLinkVisual{});
     }
-    rebuildRobWorkModel();
+    robWorkModelDirty_ = true;
     refreshKinematics();
 }
 
@@ -59,7 +59,7 @@ void RobotArmDevice::setUrdfJoints(const std::vector<RobotUrdfJoint>& joints)
     {
         linkVisuals_.assign(urdfJoints_.size(), RobotArmLinkVisual{});
     }
-    rebuildRobWorkModel();
+    robWorkModelDirty_ = true;
     refreshKinematics();
 }
 
@@ -161,6 +161,16 @@ void RobotArmDevice::setJointValue(int index, double value)
     jointValues_[static_cast<size_t>(index)] = value;
     refreshKinematics();
 }
+void RobotArmDevice::ensureRobWorkModel() const
+{
+    if (!robWorkModelDirty_ && robWorkModel_ && robWorkModel_->isReady())
+    {
+        return;
+    }
+    const_cast<RobotArmDevice*>(this)->rebuildRobWorkModel();
+    robWorkModelDirty_ = false;
+}
+
 void RobotArmDevice::rebuildRobWorkModel()
 {
     robWorkModel_.reset();
@@ -244,6 +254,7 @@ void RobotArmDevice::rebuildRobWorkModel()
 
 bool RobotArmDevice::hasRobWorkModel() const
 {
+    ensureRobWorkModel();
     return robWorkModel_ && robWorkModel_->isReady();
 }
 

@@ -88,18 +88,6 @@ RobotOsgViewToolbar::RobotOsgViewToolbar(QWidget* parent)
 
     addButton("osg_render.svg", tr("渲染"), &RobotOsgViewToolbar::renderRequested);
 
-    auto* operationSeparator = new QWidget;
-    operationSeparator->setFixedWidth(4);
-    layout->addWidget(operationSeparator);
-
-    addButton("osg_model_operation.svg", tr("模型操作"), &RobotOsgViewToolbar::modelOperationRequested);
-
-    auto* modelingSeparator = new QWidget;
-    modelingSeparator->setFixedWidth(4);
-    layout->addWidget(modelingSeparator);
-
-    addButton("osg_solid_modeling.svg", tr("Solid 建模"), &RobotOsgViewToolbar::solidModelingRequested);
-
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 }
 

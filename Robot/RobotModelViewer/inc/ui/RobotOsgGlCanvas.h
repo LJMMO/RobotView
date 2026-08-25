@@ -4,15 +4,12 @@
 
 #include "core/RobotColoredPointCloud.h"
 #include "core/RobotTypes.h"
+#include "mesh/RobotOcctMeshData.h"
 #include "model/RobotWorldFloorGrid.h"
 #include "ui/osg/RobotOsgArticulatedArmBuilder.h"
 #include "ui/osg/RobotOsgEeDragController.h"
-#include "ui/osg/RobotOsgFillDirectionMode.h"
 #include "ui/osg/RobotOsgModelRenderManager.h"
 #include "ui/osg/RobotOsgModelSelectionManager.h"
-#include "ui/osg/RobotOsgModelEditController.h"
-#include "ui/osg/RobotOsgSolidModelingController.h"
-#include "ui/osg/RobotOsgVisualHoleManager.h"
 
 #include <QColor>
 #include <QHash>
@@ -20,8 +17,6 @@
 #include <QString>
 #include <QOpenGLWidget>
 #include <QPoint>
-
-#include <QPointF>
 
 #include <memory>
 #include <vector>
@@ -34,10 +29,6 @@ namespace osg
 {
 class Geode;
 class Geometry;
-}
-
-namespace osg
-{
 class Node;
 }
 
@@ -49,6 +40,7 @@ class Viewer;
 class ROBOTMODELVIEWER_API RobotArmDevice;
 class RobotOcctWorkspace;
 class ROBOTKINEMATICS_API RobotDeviceRegistry;
+class ROBOTMODELVIEWER_API RobotOsgCadFeaturePickController;
 
 class ROBOTMODELVIEWER_API RobotOsgGlCanvas : public QOpenGLWidget
 {
@@ -91,6 +83,11 @@ public:
         const QString& name,
         const Pose6d& poseMeters,
         const QString& armId = QString());
+    bool updatePoseWaypointPose(
+        const QString& id,
+        const Pose6d& poseMeters,
+        const QString& armId = QString());
+    void setActiveToolFrameLookup(RobotOsgEeDragController::ActiveToolFrameLookup lookup);
     void setActive(bool active);
     bool hasScene() const;
     QString scenePath() const;
@@ -112,42 +109,8 @@ public:
     void applyModelTexture(const QString& modelId, const QString& imagePath);
     void clearModelRender(const QString& modelId);
     bool replaceModelMesh(const QString& modelId, const RobotOcctMeshData& mesh);
-    void setModelOperationModeActive(bool active);
-    bool isModelOperationModeActive() const { return modelOperationModeActive_; }
-    void setModelOperationConfig(
-        const QString& modelId,
-        double primarySize,
-        double depth,
-        RobotOsgModelEditTool toolType,
-        RobotOsgFillDirectionMode fillDirectionMode,
-        RobotOsgCutInteractionMode interactionMode);
-    void clearVisualHoles(const QString& modelId);
-    bool rebuildSolidModelingPart(const QString& modelId, const QString& partId, QString& errorMessage);
-    bool createBlankPartModel(const QString& partId, QString& outModelId, QString& errorMessage);
-    void frameStandardSketchPlane(int planeKindIndex);
-    void frameCustomSketchPlane(
-        double ox, double oy, double oz,
-        double nx, double ny, double nz,
-        double xx, double xy, double xz);
-    void setSolidModelingModeActive(bool active);
-    void setSolidModelingTargetModelId(const QString& modelId);
-    void setSolidModelingInteractionMode(int mode);
-    void setSolidModelingSketchTool(int tool);
-    void syncSolidModelingSketchOverlay(
-        const QList<QPair<QPointF, QPointF>>& lines,
-        const QList<QPair<QPointF, QPointF>>& rectangles,
-        const QList<QPair<QPointF, double>>& circles);
-    void getSolidModelingViewportSketch(
-        QList<QPair<QPointF, QPointF>>& lines,
-        QList<QPair<QPointF, QPointF>>& rectangles,
-        QList<QPair<QPointF, double>>& circles) const;
-    void updateSolidModelingSketchPlaneFromSelection(const QString& partId, const QString& featureId);
-    bool isSolidModelingModeActive() const { return solidModelingModeActive_; }
-    bool exportModelStep(const QString& modelId, const QString& filePath, QString& errorMessage);
-    bool exportModelStl(const QString& modelId, const QString& filePath, QString& errorMessage);
-    void restoreModelImportState(const QString& modelId);
+    void setCadFeaturePickMode(int pickKind, const QString& modelId, bool continuous = false);
     void setDataManager(class ROBOTMODELVIEWER_API RobotDataManager* manager);
-    // 本文档的 OCCT 工作区，由所属模块注入；canvas 会转发给两个控制器。
     void setOcctWorkspace(RobotOcctWorkspace* workspace);
     RobotOcctWorkspace* occtWorkspace() const { return occtWorkspace_; }
     void setDeviceRegistry(RobotDeviceRegistry* registry);
@@ -165,16 +128,8 @@ signals:
     /// 末端执行器拖动 IK 后关节已更新，供设备参数面板刷新。
     void armJointsEdited(const std::shared_ptr<RobotArmDevice>& arm);
     void sceneModelsChanged();
-    void modelOperationStatus(const QString& message);
-    void modelOperationBusyChanged(bool busy);
-    void solidModelingStatus(const QString& message);
-    void solidModelingFacePlanePicked(double px, double py, double pz, double nx, double ny, double nz);
-    void solidModelingThreePointPlanePicked(
-        double p1x, double p1y, double p1z,
-        double p2x, double p2y, double p2z,
-        double p3x, double p3y, double p3z);
-    void solidModelingEdgeIndexPicked(int edgeIndex);
-    void solidModelingViewportSketchChanged();
+    void cadFeatureEdgePicked(const QString& modelId, int edgeIndex);
+    void cadFeatureFacePicked(const QString& modelId, int faceIndex);
 
 protected:
     void initializeGL() override;
@@ -215,22 +170,20 @@ private:
     void handleLeftPress(int x, int y);
     void handleLeftDrag(int x, int y);
     void handleLeftRelease(int x, int y);
-    void handleOperationHover(int x, int y);
-    void handleOperationPress(int x, int y);
-    void handleSolidModelingPress(int x, int y);
-    void handleOperationMove(int x, int y);
-    void handleOperationRelease();
     osg::MatrixTransform* findModelTransform(RobotOsgSceneModelData* modelData) const;
     void syncSelectedModelToBackend();
     void syncPoseWaypointTransformIfNeeded(const RobotOsgModelInfo& info);
+    void updatePoseWaypointAxisScales();
     bool tryWaypointPoseInArmBase(
         const QString& waypointId,
         const QString& armId,
         Pose6d& outPoseMeters) const;
     void syncEndEffectorGizmoForSelection(const RobotOsgModelInfo& info);
+    osg::Matrixd computePoseWaypointSceneMatrix(const Pose6d& poseMeters, const QString& armId) const;
     osg::MatrixTransform* findArmWrapperTransform(const QString& armId) const;
     void ensureEeTrajectoryDrawable();
     void appendEeTrajectorySample(const std::shared_ptr<RobotArmDevice>& arm);
+    void updateCadFeaturePickTargetMatrix(const QString& modelId);
 
     osg::ref_ptr<osgViewer::Viewer> viewer_;
     osg::ref_ptr<osg::Group> root_;
@@ -238,6 +191,7 @@ private:
     osg::ref_ptr<osg::Group> floorRoot_;
     osg::ref_ptr<osg::Group> contentRoot_;
     osg::ref_ptr<osg::Group> compassOverlayRoot_;
+    osg::ref_ptr<osg::Group> cadPickOverlayRoot_;
     osg::ref_ptr<osg::Group> eeTrajectoryRoot_;
     osg::ref_ptr<osg::Geode> eeTrajectoryGeode_;
     osg::ref_ptr<osg::Geometry> eeTrajectoryGeometry_;
@@ -261,15 +215,14 @@ private:
     class ROBOTMODELVIEWER_API RobotDataManager* dataManager_ = nullptr;
     RobotOcctWorkspace* occtWorkspace_ = nullptr;
     RobotDeviceRegistry* deviceRegistry_ = nullptr;
-    bool modelOperationModeActive_ = false;
-    bool solidModelingModeActive_ = false;
-    RobotOsgSolidModelingController* solidModelingController_ = nullptr;
-    osg::ref_ptr<osg::Group> sketchOverlayRoot_;
-    RobotOsgVisualHoleManager visualHoleManager_;
-    RobotOsgModelEditController* modelEditController_ = nullptr;
+    bool cadFeaturePickActive_ = false;
+    bool cadFeaturePickContinuous_ = false;
+    QString cadFeaturePickModelId_;
+    RobotOsgCadFeaturePickController* cadFeaturePickController_ = nullptr;
     QHash<QString, RobotOsgArticulatedArmHandles> articulatedArms_;
     QHash<QString, QString> waypointArmIds_;
     RobotOsgEeDragController eeDragController_;
+    RobotOsgEeDragController::ActiveToolFrameLookup activeToolFrameLookup_;
 };
 
 #endif // _ROBOTVIEW_OSG_GL_CANVAS_H_

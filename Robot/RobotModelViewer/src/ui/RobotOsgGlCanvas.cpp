@@ -2,20 +2,19 @@
 #include "app/RobotAppSettings.h"
 #include "data/RobotDataManager.h"
 #include "device/RobotArmDevice.h"
+#include "simulation/RobotArmFrameKinematics.h"
 #include "device/RobotDeviceRegistry.h"
 #include "io/RobotAppLogger.h"
 #include "ui/osg/RobotOsgEeDragController.h"
 #include "ui/RobotAppTheme.h"
+#include "ui/RobotArmMeshImportHelper.h"
 #include "ui/RobotOsgMeshBuilder.h"
 #include "ui/osg/RobotOsgBodyFrameCompassFactory.h"
 #include "ui/osg/RobotOsgWorldFloorGridFactory.h"
 #include "ui/osg/RobotOsgSceneModelFactory.h"
 #include "io/RobotPlyPointCloudLoader.h"
 
-#include "part/RobotOcctPartDocumentStore.h"
-#include "io/RobotOcctModelExporter.h"
 #include "io/RobotOcctModelImporter.h"
-#include "part/RobotOcctFeatures.h"
 #include "solid/RobotOcctSolidStore.h"
 #include "workspace/RobotOcctWorkspace.h"
 #include "ui/osg/RobotOsgModelRenderManager.h"
@@ -26,13 +25,12 @@
 #include <osg/ComputeBoundsVisitor>
 #include <osg/MatrixTransform>
 #include <osg/Node>
+#include <osg/NodeVisitor>
 #include "ui/osg/RobotOsgSceneUnits.h"
 #include "ui/osg/RobotOsgTrackballManipulator.h"
 #include "ui/osg/RobotOsgWorldAxesFactory.h"
-#include "ui/osg/RobotOsgModelEditController.h"
-#include "ui/osg/RobotOsgSolidModelingController.h"
+#include "ui/osg/RobotOsgCadFeaturePickController.h"
 #include "ui/osg/RobotOsgModelSurfacePicker.h"
-#include "ui/osg/RobotOsgVisualHoleManager.h"
 
 #include <QFileInfo>
 #include <QHideEvent>
@@ -65,10 +63,6 @@
 #include <osg/ComputeBoundsVisitor>
 #include <osgDB/ReadFile>
 
-#include <gp_Ax3.hxx>
-#include <gp_Dir.hxx>
-#include <gp_Pnt.hxx>
-#include <gp_Vec.hxx>
 #include <osgGA/GUIEventAdapter>
 #include <osgViewer/GraphicsWindow>
 #include <osgViewer/Viewer>
@@ -144,6 +138,8 @@ RobotOsgGlCanvas::RobotOsgGlCanvas(QWidget* parent)
     contentRoot_ = new osg::Group;
     compassOverlayRoot_ = new osg::Group;
     compassOverlayRoot_->setName("RobotCompassOverlayRoot");
+    cadPickOverlayRoot_ = new osg::Group;
+    cadPickOverlayRoot_->setName("RobotCadPickOverlayRoot");
     eeTrajectoryRoot_ = new osg::Group;
     eeTrajectoryRoot_->setName("RobotEeTrajectoryRoot");
     root_->addChild(floorRoot_);
@@ -154,6 +150,7 @@ RobotOsgGlCanvas::RobotOsgGlCanvas(QWidget* parent)
     polishingPathRoot_->setName("RobotPolishingPathRoot");
     root_->addChild(polishingPathRoot_);
     root_->addChild(compassOverlayRoot_);
+    root_->addChild(cadPickOverlayRoot_);
     setupSceneLighting();
     applySceneLightingState();
 
@@ -199,6 +196,10 @@ RobotOsgGlCanvas::RobotOsgGlCanvas(QWidget* parent)
         [this](const QString& armId) {
             return deviceRegistry_ ? deviceRegistry_->armDevice(armId) : nullptr;
         });
+    eeDragController_.setActiveToolFrameLookup(
+        [this](const QString& armId) {
+            return activeToolFrameLookup_ ? activeToolFrameLookup_(armId) : RobotArmFrameEntry{};
+        });
     eeDragController_.setJointsAppliedHandler(
         [this](const std::shared_ptr<RobotArmDevice>& arm, bool commitUi) {
             updateArticulatedArm(arm);
@@ -209,64 +210,24 @@ RobotOsgGlCanvas::RobotOsgGlCanvas(QWidget* parent)
         });
     modelRenderManager_.setContentRoot(contentRoot_.get());
 
-    modelEditController_ = new RobotOsgModelEditController(this);
-    modelEditController_->setViewer(viewer_.get(), contentRoot_.get(), compassOverlayRoot_.get());
-    modelEditController_->setCutCompleteHandler(
-        [this](const QString& modelId, const RobotOcctMeshData& mesh) {
-            replaceModelMesh(modelId, mesh);
-        });
-    modelEditController_->setVisualHoleHandler(
-        [this](const QString& modelId, const RobotOsgModelSurfaceHit& hit, double radius, double depth) {
-            if (!hit.wrapper)
+    cadFeaturePickController_ = new RobotOsgCadFeaturePickController(this);
+    cadFeaturePickController_->setViewer(viewer_.get(), contentRoot_.get(), cadPickOverlayRoot_.get());
+    connect(cadFeaturePickController_, &RobotOsgCadFeaturePickController::cadEdgeFeaturePicked, this,
+        [this](const QString& modelId, int edgeIndex) {
+            Q_EMIT cadFeatureEdgePicked(modelId, edgeIndex);
+            if (!cadFeaturePickContinuous_)
             {
-                return false;
+                setCadFeaturePickMode(0, QString());
             }
-
-            RobotOsgVisualHoleRecord record;
-            record.localPoint = hit.shapePoint;
-            record.localAxis = hit.shapeNormal;
-            const double axisLength = record.localAxis.length();
-            if (axisLength > 1.0e-12)
+        });
+    connect(cadFeaturePickController_, &RobotOsgCadFeaturePickController::cadFaceFeaturePicked, this,
+        [this](const QString& modelId, int faceIndex) {
+            Q_EMIT cadFeatureFacePicked(modelId, faceIndex);
+            if (!cadFeaturePickContinuous_)
             {
-                record.localAxis /= axisLength;
+                setCadFeaturePickMode(0, QString());
             }
-            record.radius = radius;
-            record.depth = depth;
-            const bool added = visualHoleManager_.addHole(modelId, hit.wrapper, record);
-            if (added)
-            {
-                update();
-            }
-            return added;
         });
-    sketchOverlayRoot_ = new osg::Group;
-    sketchOverlayRoot_->setName("RobotSketchOverlayRoot");
-    root_->addChild(sketchOverlayRoot_.get());
-
-    solidModelingController_ = new RobotOsgSolidModelingController(this);
-    solidModelingController_->setViewer(viewer_.get(), contentRoot_.get(), sketchOverlayRoot_.get());
-    connect(solidModelingController_, &RobotOsgSolidModelingController::statusMessage, this, &RobotOsgGlCanvas::solidModelingStatus);
-    connect(solidModelingController_, &RobotOsgSolidModelingController::facePlanePicked, this,
-        [this](const gp_Pnt& point, const gp_Vec& normal) {
-            Q_EMIT solidModelingFacePlanePicked(
-                point.X(), point.Y(), point.Z(),
-                normal.X(), normal.Y(), normal.Z());
-        });
-    connect(solidModelingController_, &RobotOsgSolidModelingController::threePointPlanePicked, this,
-        [this](const gp_Pnt& p1, const gp_Pnt& p2, const gp_Pnt& p3) {
-            Q_EMIT solidModelingThreePointPlanePicked(
-                p1.X(), p1.Y(), p1.Z(),
-                p2.X(), p2.Y(), p2.Z(),
-                p3.X(), p3.Y(), p3.Z());
-        });
-    connect(solidModelingController_, &RobotOsgSolidModelingController::edgeIndexPicked, this, &RobotOsgGlCanvas::solidModelingEdgeIndexPicked);
-    connect(solidModelingController_, &RobotOsgSolidModelingController::viewportSketchEntityAdded, this, [this]() {
-        Q_EMIT solidModelingViewportSketchChanged();
-        update();
-    });
-
-    connect(modelEditController_, &RobotOsgModelEditController::statusMessage, this, &RobotOsgGlCanvas::modelOperationStatus);
-    connect(modelEditController_, &RobotOsgModelEditController::cutBusyChanged, this, &RobotOsgGlCanvas::modelOperationBusyChanged);
 }
 
 RobotOsgGlCanvas::~RobotOsgGlCanvas() = default;
@@ -297,13 +258,9 @@ void RobotOsgGlCanvas::setOcctWorkspace(RobotOcctWorkspace* workspace)
 {
     occtWorkspace_ = workspace;
     RobotOcctSolidStore* solidStore = workspace ? &workspace->solidStore() : nullptr;
-    if (modelEditController_)
+    if (cadFeaturePickController_)
     {
-        modelEditController_->setSolidStore(solidStore);
-    }
-    if (solidModelingController_)
-    {
-        solidModelingController_->setSolidStore(solidStore);
+        cadFeaturePickController_->setSolidStore(solidStore);
     }
 }
 
@@ -313,6 +270,20 @@ void RobotOsgGlCanvas::setDeviceRegistry(RobotDeviceRegistry* registry)
     eeDragController_.setArmDeviceLookup(
         [this](const QString& armId) {
             return deviceRegistry_ ? deviceRegistry_->armDevice(armId) : nullptr;
+        });
+    eeDragController_.setActiveToolFrameLookup(
+        [this](const QString& armId) {
+            return activeToolFrameLookup_ ? activeToolFrameLookup_(armId) : RobotArmFrameEntry{};
+        });
+}
+
+void RobotOsgGlCanvas::setActiveToolFrameLookup(
+    RobotOsgEeDragController::ActiveToolFrameLookup lookup)
+{
+    activeToolFrameLookup_ = std::move(lookup);
+    eeDragController_.setActiveToolFrameLookup(
+        [this](const QString& armId) {
+            return activeToolFrameLookup_ ? activeToolFrameLookup_(armId) : RobotArmFrameEntry{};
         });
 }
 
@@ -465,6 +436,73 @@ void RobotOsgGlCanvas::syncPoseWaypointTransformIfNeeded(const RobotOsgModelInfo
     Q_EMIT poseWaypointTransformed(info.id, poseMeters, armId);
 }
 
+void RobotOsgGlCanvas::updatePoseWaypointAxisScales()
+{
+    if (!viewerReady_ || !viewer_ || !contentRoot_)
+    {
+        return;
+    }
+
+    osg::Camera* camera = viewer_->getCamera();
+    if (!camera)
+    {
+        return;
+    }
+
+    const osg::Vec3d eye = osg::Matrix::inverse(camera->getViewMatrix()).getTrans();
+
+    for (unsigned int index = 0; index < contentRoot_->getNumChildren(); ++index)
+    {
+        auto* wrapper = dynamic_cast<osg::MatrixTransform*>(contentRoot_->getChild(index));
+        if (!wrapper)
+        {
+            continue;
+        }
+
+        RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::fromNode(wrapper);
+        if (!modelData || modelData->toModelInfo().kind != RobotOsgModelKind::PoseWaypoint)
+        {
+            continue;
+        }
+
+        osg::MatrixTransform* scaleNode = nullptr;
+        struct ScaleNodeFinder : public osg::NodeVisitor
+        {
+            explicit ScaleNodeFinder(const char* nodeName)
+                : osg::NodeVisitor(osg::NodeVisitor::TRAVERSE_ALL_CHILDREN)
+                , nodeName_(nodeName)
+            {
+            }
+
+            void apply(osg::Node& node) override
+            {
+                if (!scaleNode_ && node.getName() == nodeName_)
+                {
+                    scaleNode_ = dynamic_cast<osg::MatrixTransform*>(&node);
+                    return;
+                }
+                traverse(node);
+            }
+
+            const char* nodeName_ = nullptr;
+            osg::MatrixTransform* scaleNode_ = nullptr;
+        } finder(kRobotWaypointAxesScaleNodeName);
+        wrapper->accept(finder);
+        scaleNode = finder.scaleNode_;
+        if (!scaleNode)
+        {
+            continue;
+        }
+
+        const osg::MatrixList worldMats = wrapper->getWorldMatrices();
+        const osg::Vec3d worldPos =
+            !worldMats.empty() ? worldMats.front().getTrans() : wrapper->getMatrix().getTrans();
+        const double cameraDistanceMm = (eye - worldPos).length();
+        const float axisLengthMm = computeWaypointAxisLengthFromCameraDistance(cameraDistanceMm);
+        setWorldAxesUniformScale(scaleNode, axisLengthMm);
+    }
+}
+
 void RobotOsgGlCanvas::setActive(bool active)
 {
     active_ = active;
@@ -576,6 +614,11 @@ void RobotOsgGlCanvas::applySceneLightingState()
                     stateSet->setMode(
                         GL_LIGHTING,
                         lightingEnabled_ ? osg::StateAttribute::ON : osg::StateAttribute::OFF);
+                    if (lightingEnabled_)
+                    {
+                        stateSet->setMode(GL_LIGHT_MODEL_TWO_SIDE, osg::StateAttribute::ON);
+                        stateSet->setMode(GL_NORMALIZE, osg::StateAttribute::ON);
+                    }
                     continue;
                 }
 
@@ -585,6 +628,11 @@ void RobotOsgGlCanvas::applySceneLightingState()
                     stateSet->setMode(
                         GL_LIGHTING,
                         lightingEnabled_ ? osg::StateAttribute::ON : osg::StateAttribute::OFF);
+                    if (lightingEnabled_)
+                    {
+                        stateSet->setMode(GL_LIGHT_MODEL_TWO_SIDE, osg::StateAttribute::ON);
+                        stateSet->setMode(GL_NORMALIZE, osg::StateAttribute::ON);
+                    }
                 }
             }
         }
@@ -678,6 +726,7 @@ void RobotOsgGlCanvas::paintGL()
         return;
     }
 
+    updatePoseWaypointAxisScales();
     viewer_->frame();
 }
 
@@ -1024,6 +1073,8 @@ bool RobotOsgGlCanvas::displayArticulatedArm(const std::shared_ptr<RobotArmDevic
         RV_LOG_INFO(QStringLiteral("[ArmDiag] 首次显示, 完整构建场景"));
     }
 
+    prepareArmMeshesForDisplay(*arm);
+
     const RobotOsgArticulatedArmHandles handles =
         RobotOsgArticulatedArmBuilder::build(*arm);
     if (!handles.displayRoot)
@@ -1137,41 +1188,28 @@ void RobotOsgGlCanvas::setPolishingPathPreview(const std::vector<Pose6d>& posesM
         return;
     }
     polishingPathRoot_->removeChildren(0, polishingPathRoot_->getNumChildren());
-    if (posesMeters.size() < 2)
+    if (posesMeters.empty())
     {
         update();
         return;
     }
 
-    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
-    vertices->reserve(static_cast<unsigned int>(posesMeters.size()));
+    constexpr float kPreviewAxisLengthMm = 40.0f;
     for (const Pose6d& pose : posesMeters)
     {
-        vertices->push_back(osg::Vec3(
-            static_cast<float>(RobotOsgSceneUnits::metersToScene(pose.x)),
-            static_cast<float>(RobotOsgSceneUnits::metersToScene(pose.y)),
-            static_cast<float>(RobotOsgSceneUnits::metersToScene(pose.z))));
+        osg::ref_ptr<osg::Group> axes = createWorldAxes(kPreviewAxisLengthMm);
+        if (!axes)
+        {
+            continue;
+        }
+
+        const osg::Matrixd poseInSceneMm =
+            RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(RobotTransform3d::fromPose(pose));
+        osg::ref_ptr<osg::MatrixTransform> transform = new osg::MatrixTransform;
+        transform->setMatrix(poseInSceneMm);
+        transform->addChild(axes.get());
+        polishingPathRoot_->addChild(transform.get());
     }
-
-    osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
-    geometry->setVertexArray(vertices.get());
-    osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
-    colors->push_back(osg::Vec4(1.0f, 0.35f, 0.1f, 1.0f));
-    geometry->setColorArray(colors.get(), osg::Array::BIND_OVERALL);
-    geometry->addPrimitiveSet(new osg::DrawArrays(
-        GL_LINE_STRIP,
-        0,
-        static_cast<GLsizei>(vertices->size())));
-
-    osg::StateSet* stateSet = geometry->getOrCreateStateSet();
-    stateSet->setMode(GL_LIGHTING, osg::StateAttribute::OFF);
-    stateSet->setAttributeAndModes(new osg::LineWidth(3.0f), osg::StateAttribute::ON);
-    stateSet->setMode(GL_DEPTH_TEST, osg::StateAttribute::OFF);
-    stateSet->setRenderBinDetails(95, "RenderBin");
-
-    osg::ref_ptr<osg::Geode> geode = new osg::Geode;
-    geode->addDrawable(geometry.get());
-    polishingPathRoot_->addChild(geode);
     update();
 }
 
@@ -1235,13 +1273,28 @@ void RobotOsgGlCanvas::appendEeTrajectorySample(const std::shared_ptr<RobotArmDe
 
     const QString armId = arm->id();
     const RobotOsgArticulatedArmHandles& handles = articulatedArms_.value(armId);
+    const RobotArmFrameEntry toolFrame =
+        activeToolFrameLookup_ ? activeToolFrameLookup_(armId) : RobotArmFrameEntry{};
+    const bool hasTool =
+        !toolFrame.id.isEmpty() && toolFrame.kind == RobotArmFrameKind::Tool;
     osg::Matrixd eeInSceneMm;
     if (!handles.linkTransforms.empty() && handles.linkTransforms.back())
     {
         const osg::MatrixList worldMats = handles.linkTransforms.back()->getWorldMatrices();
-        eeInSceneMm = !worldMats.empty()
+        const osg::Matrixd flangeScene = !worldMats.empty()
             ? worldMats.front()
             : handles.linkTransforms.back()->getMatrix();
+        if (hasTool)
+        {
+            const osg::Matrixd toolInFlangeMm =
+                RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(
+                    RobotTransform3d::fromPose(toolFrame.poseInFlange));
+            eeInSceneMm = toolInFlangeMm * flangeScene;
+        }
+        else
+        {
+            eeInSceneMm = flangeScene;
+        }
     }
     else
     {
@@ -1250,10 +1303,12 @@ void RobotOsgGlCanvas::appendEeTrajectorySample(const std::shared_ptr<RobotArmDe
         const osg::Matrixd displayRootMm = handles.displayRoot
             ? handles.displayRoot->getMatrix()
             : osg::Matrixd();
+        const Pose6d tcpInBase = hasTool
+            ? RobotArmFrameKinematics::toolTcpPoseInBase(arm->endEffectorPose(), toolFrame)
+            : arm->endEffectorPose();
         const osg::Matrixd eeInBaseMm =
             RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(
-                RobotTransform3d::fromPose(arm->endEffectorPose()));
-        // OSG：world = eeLocal * display * wrapper
+                RobotTransform3d::fromPose(tcpInBase));
         eeInSceneMm = eeInBaseMm * displayRootMm * armWrapperMm;
     }
     const osg::Vec3d point = eeInSceneMm.getTrans();
@@ -1315,49 +1370,13 @@ bool RobotOsgGlCanvas::displayPoseWaypoint(
 
     removeModelById(id);
 
-    constexpr float kWaypointAxisLengthMm = 40.0f;
-    osg::ref_ptr<osg::Group> axes = createWorldAxes(kWaypointAxisLengthMm);
+    osg::ref_ptr<osg::MatrixTransform> axes = createScalableWorldAxes(kRobotWaypointAxisReferenceLengthMm);
     if (!axes)
     {
         return false;
     }
 
-    // 基座系末端位姿 → 场景 mm；若绑定机械臂则叠上臂的场景根与 baseTransform。
-    const osg::Matrixd eeInBaseMm =
-        RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(RobotTransform3d::fromPose(poseMeters));
-    osg::Matrixd waypointInSceneMm = eeInBaseMm;
-    if (!armId.isEmpty() && articulatedArms_.contains(armId))
-    {
-        osg::Matrixd armWrapperMm;
-        for (unsigned int index = 0; index < contentRoot_->getNumChildren(); ++index)
-        {
-            auto* wrapper = dynamic_cast<osg::MatrixTransform*>(contentRoot_->getChild(index));
-            if (!wrapper)
-            {
-                continue;
-            }
-            RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::fromNode(wrapper);
-            if (modelData && modelData->toModelInfo().id == armId)
-            {
-                armWrapperMm = wrapper->getMatrix();
-                break;
-            }
-        }
-        const RobotOsgArticulatedArmHandles& handles = articulatedArms_.value(armId);
-        osg::Matrixd armBaseMm;
-        if (handles.displayRoot)
-        {
-            const osg::MatrixList worldMats = handles.displayRoot->getWorldMatrices();
-            armBaseMm = !worldMats.empty() ? worldMats.front() : handles.displayRoot->getMatrix();
-        }
-        else
-        {
-            armBaseMm = armWrapperMm;
-        }
-        // OSG：scene = eeLocal * armBase
-        waypointInSceneMm = eeInBaseMm * armBaseMm;
-    }
-
+    const osg::Matrixd waypointInSceneMm = computePoseWaypointSceneMatrix(poseMeters, armId);
     const osg::Vec3d translation = waypointInSceneMm.getTrans();
     osg::Matrixd rotationMatrix;
     waypointInSceneMm.getRotate().get(rotationMatrix);
@@ -1416,6 +1435,80 @@ bool RobotOsgGlCanvas::displayPoseWaypoint(
     }
     waypointArmIds_.insert(id, armId);
     return true;
+}
+
+bool RobotOsgGlCanvas::updatePoseWaypointPose(
+    const QString& id,
+    const Pose6d& poseMeters,
+    const QString& armId)
+{
+    if (id.isEmpty() || !contentRoot_)
+    {
+        return false;
+    }
+
+    for (unsigned int index = 0; index < contentRoot_->getNumChildren(); ++index)
+    {
+        auto* wrapper = dynamic_cast<osg::MatrixTransform*>(contentRoot_->getChild(index));
+        if (!wrapper)
+        {
+            continue;
+        }
+        RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::fromNode(wrapper);
+        if (!modelData || modelData->toModelInfo().id != id)
+        {
+            continue;
+        }
+        const QString boundArmId = armId.isEmpty() ? waypointArmIds_.value(id) : armId;
+        modelData->setTransformMatrix(computePoseWaypointSceneMatrix(poseMeters, boundArmId));
+        if (!armId.isEmpty())
+        {
+            waypointArmIds_.insert(id, armId);
+        }
+        update();
+        return true;
+    }
+    return false;
+}
+
+osg::Matrixd RobotOsgGlCanvas::computePoseWaypointSceneMatrix(
+    const Pose6d& poseMeters,
+    const QString& armId) const
+{
+    const osg::Matrixd eeInBaseMm =
+        RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(RobotTransform3d::fromPose(poseMeters));
+    if (armId.isEmpty() || !articulatedArms_.contains(armId))
+    {
+        return eeInBaseMm;
+    }
+
+    osg::Matrixd armWrapperMm;
+    for (unsigned int index = 0; index < contentRoot_->getNumChildren(); ++index)
+    {
+        auto* wrapper = dynamic_cast<osg::MatrixTransform*>(contentRoot_->getChild(index));
+        if (!wrapper)
+        {
+            continue;
+        }
+        RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::fromNode(wrapper);
+        if (modelData && modelData->toModelInfo().id == armId)
+        {
+            armWrapperMm = wrapper->getMatrix();
+            break;
+        }
+    }
+    const RobotOsgArticulatedArmHandles& handles = articulatedArms_.value(armId);
+    osg::Matrixd armBaseMm;
+    if (handles.displayRoot)
+    {
+        const osg::MatrixList worldMats = handles.displayRoot->getWorldMatrices();
+        armBaseMm = !worldMats.empty() ? worldMats.front() : handles.displayRoot->getMatrix();
+    }
+    else
+    {
+        armBaseMm = armWrapperMm;
+    }
+    return eeInBaseMm * armBaseMm;
 }
 
 bool RobotOsgGlCanvas::displayNode(osg::Node* node, const QString& sourcePath)
@@ -1720,7 +1813,6 @@ bool RobotOsgGlCanvas::removeModelById(const QString& modelId)
         {
             occtWorkspace_->solidStore().removeSolid(modelId.toStdString());
         }
-        visualHoleManager_.removeModel(modelId);
         articulatedArms_.remove(modelId);
         waypointArmIds_.remove(modelId);
         contentRoot_->removeChild(index);
@@ -1749,7 +1841,6 @@ void RobotOsgGlCanvas::clearScene()
     {
         occtWorkspace_->clear();
     }
-    visualHoleManager_.clearAll();
     articulatedArms_.clear();
     waypointArmIds_.clear();
     contentRoot_->removeChildren(0, contentRoot_->getNumChildren());
@@ -1812,8 +1903,6 @@ bool RobotOsgGlCanvas::replaceModelMesh(const QString& modelId, const RobotOcctM
             return false;
         }
 
-        visualHoleManager_.rebuildModelOverlay(wrapper);
-
         Q_EMIT sceneModelsChanged();
         update();
         return true;
@@ -1822,497 +1911,51 @@ bool RobotOsgGlCanvas::replaceModelMesh(const QString& modelId, const RobotOcctM
     return false;
 }
 
-void RobotOsgGlCanvas::setModelOperationModeActive(bool active)
+void RobotOsgGlCanvas::updateCadFeaturePickTargetMatrix(const QString& modelId)
 {
-    if (modelOperationModeActive_ == active)
+    if (!cadFeaturePickController_ || modelId.isEmpty() || !contentRoot_)
     {
         return;
     }
 
-    modelOperationModeActive_ = active;
-    if (modelEditController_)
+    if (osg::MatrixTransform* wrapper = RobotOsgModelSurfacePicker::findModelWrapper(contentRoot_.get(), modelId))
     {
-        modelEditController_->setActive(active);
+        cadFeaturePickController_->setModelShapeToWorldMatrix(
+            RobotOsgModelSurfacePicker::computeModelShapeToWorldMatrix(wrapper));
     }
-    if (active)
-    {
-        clearSelection();
-    }
-    selectionManager_.setInteractionEnabled(!modelOperationModeActive_ && !solidModelingModeActive_);
-    update();
 }
 
-void RobotOsgGlCanvas::setModelOperationConfig(
-    const QString& modelId,
-    double primarySize,
-    double depth,
-    RobotOsgModelEditTool toolType,
-    RobotOsgFillDirectionMode fillDirectionMode,
-    RobotOsgCutInteractionMode interactionMode)
+void RobotOsgGlCanvas::setCadFeaturePickMode(int pickKind, const QString& modelId, bool continuous)
 {
-    if (!modelEditController_)
+    cadFeaturePickActive_ = pickKind != 0;
+    cadFeaturePickContinuous_ = continuous;
+    cadFeaturePickModelId_ = modelId;
+
+    if (!cadFeaturePickController_)
     {
         return;
     }
 
-    modelEditController_->setTargetModelId(modelId);
-    modelEditController_->setToolParameters(primarySize, depth);
-    modelEditController_->setToolType(toolType);
-    modelEditController_->setFillDirectionMode(fillDirectionMode);
-    modelEditController_->setInteractionMode(interactionMode);
-}
-
-void RobotOsgGlCanvas::clearVisualHoles(const QString& modelId)
-{
-    if (modelId.isEmpty() || !contentRoot_)
+    if (pickKind == 0)
     {
+        cadFeaturePickController_->setPickMode(RobotOsgCadFeaturePickController::PickMode::Idle);
+        selectionManager_.setInteractionEnabled(true);
+        update();
         return;
     }
 
-    osg::MatrixTransform* wrapper = RobotOsgModelSurfacePicker::findModelWrapper(contentRoot_.get(), modelId);
-    visualHoleManager_.clearHoles(modelId, wrapper);
-    update();
-}
-
-void RobotOsgGlCanvas::setSolidModelingModeActive(bool active)
-{
-    solidModelingModeActive_ = active;
-    if (active)
-    {
-        clearSelection();
-    }
-    if (!active && solidModelingController_)
-    {
-        solidModelingController_->setInteractionMode(RobotOsgSolidModelingController::InteractionMode::Idle);
-    }
-    selectionManager_.setInteractionEnabled(!solidModelingModeActive_ && !modelOperationModeActive_);
-    update();
-}
-
-void RobotOsgGlCanvas::setSolidModelingTargetModelId(const QString& modelId)
-{
-    if (!solidModelingController_)
-    {
-        return;
-    }
-
-    solidModelingController_->setTargetModelId(modelId);
-
-    osg::Matrixd shapeToWorld = osg::Matrixd::identity();
-    if (contentRoot_ && !modelId.isEmpty())
-    {
-        for (unsigned int index = 0; index < contentRoot_->getNumChildren(); ++index)
-        {
-            auto* wrapper = dynamic_cast<osg::MatrixTransform*>(contentRoot_->getChild(index));
-            if (!wrapper)
-            {
-                continue;
-            }
-
-            if (RobotOsgSceneModelData* modelData = RobotOsgSceneModelData::fromNode(wrapper))
-            {
-                if (QString::fromUtf8(modelData->id().c_str()) == modelId)
-                {
-                    osg::NodePath path;
-                    path.push_back(contentRoot_.get());
-                    path.push_back(wrapper);
-                    if (wrapper->getNumChildren() > 0)
-                    {
-                        if (auto* contentOffset =
-                                dynamic_cast<osg::MatrixTransform*>(wrapper->getChild(0)))
-                        {
-                            path.push_back(contentOffset);
-                        }
-                    }
-                    shapeToWorld = osg::computeLocalToWorld(path);
-                    break;
-                }
-            }
-        }
-    }
-
-    solidModelingController_->setModelShapeToWorldMatrix(shapeToWorld);
-}
-
-void RobotOsgGlCanvas::setSolidModelingInteractionMode(int mode)
-{
-    if (!solidModelingController_)
-    {
-        return;
-    }
-    solidModelingController_->setInteractionMode(
-        static_cast<RobotOsgSolidModelingController::InteractionMode>(mode));
-    update();
-}
-
-void RobotOsgGlCanvas::setSolidModelingSketchTool(int tool)
-{
-    if (!solidModelingController_)
-    {
-        return;
-    }
-    solidModelingController_->setSketchTool(
-        static_cast<RobotOsgSolidModelingController::SketchTool>(tool));
-    update();
-}
-
-void RobotOsgGlCanvas::getSolidModelingViewportSketch(
-    QList<QPair<QPointF, QPointF>>& lines,
-    QList<QPair<QPointF, QPointF>>& rectangles,
-    QList<QPair<QPointF, double>>& circles) const
-{
-    if (!solidModelingController_)
-    {
-        lines.clear();
-        rectangles.clear();
-        circles.clear();
-        return;
-    }
-    lines = solidModelingController_->overlayLines();
-    lines += RobotOsgSolidModelingController::tessellateArcsToLines(
-        solidModelingController_->overlayArcs());
-    rectangles = solidModelingController_->overlayRectangles();
-    circles = solidModelingController_->overlayCircles();
-}
-
-void RobotOsgGlCanvas::syncSolidModelingSketchOverlay(
-    const QList<QPair<QPointF, QPointF>>& lines,
-    const QList<QPair<QPointF, QPointF>>& rectangles,
-    const QList<QPair<QPointF, double>>& circles)
-{
-    if (!solidModelingController_)
-    {
-        return;
-    }
-    solidModelingController_->syncSketchOverlay(lines, rectangles, circles);
-    update();
-}
-
-void RobotOsgGlCanvas::updateSolidModelingSketchPlaneFromSelection(
-    const QString& partId,
-    const QString& featureId)
-{
-    if (!solidModelingController_ || !occtWorkspace_ || partId.isEmpty() || featureId.isEmpty())
-    {
-        return;
-    }
-    RobotOcctPartDocument* document =
-        occtWorkspace_->partStore().findDocument(partId.toStdString());
-    if (!document)
-    {
-        return;
-    }
-    const auto* sketchFeature = dynamic_cast<const RobotOcctSketchFeature*>(
-        document->findFeature(featureId.toStdString()));
-    if (!sketchFeature)
-    {
-        return;
-    }
-    solidModelingController_->setSketchPlane(sketchFeature->sketch().plane().resolvePlacement());
-}
-
-void RobotOsgGlCanvas::frameStandardSketchPlane(int planeKindIndex)
-{
-    switch (planeKindIndex)
-    {
-    case 1:
-        setStandardView(StandardView::Top);
-        break;
-    case 2:
-        setStandardView(StandardView::Right);
-        break;
-    case 0:
-    default:
-        setStandardView(StandardView::Front);
-        break;
-    }
-}
-
-void RobotOsgGlCanvas::frameCustomSketchPlane(
-    double ox,
-    double oy,
-    double oz,
-    double nx,
-    double ny,
-    double nz,
-    double xx,
-    double xy,
-    double xz)
-{
-    if (!viewer_ || !viewer_->getCamera())
-    {
-        return;
-    }
-
-    const gp_Ax3 plane(
-        gp_Pnt(ox, oy, oz),
-        gp_Dir(nx, ny, nz),
-        gp_Dir(xx, xy, xz));
-    if (solidModelingController_)
-    {
-        solidModelingController_->setSketchPlane(plane);
-    }
-
-    const osg::Matrixd shapeToWorld =
-        solidModelingController_ ? solidModelingController_->modelShapeToWorldMatrix() : osg::Matrixd::identity();
-    osg::Matrixd shapeRotation = shapeToWorld;
-    shapeRotation.setTrans(0.0, 0.0, 0.0);
-
-    const osg::Vec3d worldOrigin(osg::Vec3d(ox, oy, oz) * shapeToWorld);
-    const osg::Vec3d worldNormal = osg::Matrixd::transform3x3(shapeRotation, osg::Vec3d(nx, ny, nz));
-    const osg::Vec3d worldUp = osg::Matrixd::transform3x3(shapeRotation, osg::Vec3d(xx, xy, xz));
-    const osg::Vec3d eye = worldOrigin + worldNormal * 200.0;
-    viewer_->getCamera()->setViewMatrixAsLookAt(eye, worldOrigin, worldUp);
-    update();
-}
-
-bool RobotOsgGlCanvas::createBlankPartModel(
-    const QString& partId,
-    QString& outModelId,
-    QString& errorMessage)
-{
-    errorMessage.clear();
-    if (!occtWorkspace_)
-    {
-        errorMessage = tr("当前工作区未初始化 CAD 环境");
-        return false;
-    }
-    outModelId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-
-    RobotOcctMeshData mesh;
-    mesh.vertices = {
-        0.0f, 0.0f, 0.0f,
-        1.0f, 0.0f, 0.0f,
-        0.0f, 1.0f, 0.0f};
-    mesh.normals = {
-        0.0f, 0.0f, 1.0f,
-        0.0f, 0.0f, 1.0f,
-        0.0f, 0.0f, 1.0f};
-    mesh.indices = {0, 1, 2};
-
-    osg::ref_ptr<osg::Node> sceneNode = buildOsgNodeFromOcctMesh(mesh);
-    if (!sceneNode)
-    {
-        errorMessage = tr("无法创建空白零件网格");
-        return false;
-    }
-
-    RobotOsgModelLoadOptions options;
-    options.modelId = outModelId;
-    options.displayName = tr("新建零件 %1").arg(partId.left(8));
-    options.sourcePath = tr("空白零件");
-    options.kind = RobotOsgModelKind::CadMesh;
-    options.vertexCount = 3;
-    options.triangleCount = 1;
-    options.hasEditableSolid = true;
-
-    if (!displayModel(sceneNode, options))
-    {
-        errorMessage = tr("无法显示空白零件");
-        return false;
-    }
-
-    if (!occtWorkspace_->solidStore().registerPlaceholderSolid(
-            outModelId.toStdString(),
-            options.displayName.toStdString()))
-    {
-        errorMessage = tr("无法注册空白 CAD 实体");
-        return false;
-    }
-
-    RobotOcctPartDocument* document =
-        occtWorkspace_->partStore().findDocument(partId.toStdString());
-    if (document)
-    {
-        document->setLinkedModelId(outModelId.toStdString());
-    }
-
-    if (solidModelingController_)
-    {
-        solidModelingController_->setTargetModelId(outModelId);
-    }
-    return true;
-}
-
-bool RobotOsgGlCanvas::rebuildSolidModelingPart(
-    const QString& modelId,
-    const QString& partId,
-    QString& errorMessage)
-{
-    errorMessage.clear();
-    if (!occtWorkspace_)
-    {
-        errorMessage = tr("当前工作区未初始化 CAD 环境");
-        return false;
-    }
-    RobotOcctPartDocument* document = nullptr;
+    cadFeaturePickController_->setTargetModelId(modelId);
     if (!modelId.isEmpty())
     {
-        document = occtWorkspace_->partStore().documentForModel(modelId.toStdString());
-    }
-    if (!document && !partId.isEmpty())
-    {
-        document = occtWorkspace_->partStore().findDocument(partId.toStdString());
-    }
-    if (!document)
-    {
-        errorMessage = tr("未找到零件文档");
-        return false;
+        updateCadFeaturePickTargetMatrix(modelId);
     }
 
-    std::string rebuildError;
-    if (!document->rebuild(rebuildError))
-    {
-        errorMessage = QString::fromUtf8(rebuildError.c_str());
-        return false;
-    }
-
-    const std::string targetModelId = document->linkedModelId().empty()
-        ? modelId.toStdString()
-        : document->linkedModelId();
-    if (targetModelId.empty())
-    {
-        errorMessage = tr("零件尚未关联场景模型，请先关联导入体");
-        return false;
-    }
-
-    RobotOcctEditableSolid* solid = occtWorkspace_->solidStore().findSolid(targetModelId);
-    if (!solid)
-    {
-        errorMessage = tr("未找到可更新的 CAD 实体");
-        return false;
-    }
-
-    solid->setShape(document->body());
-    if (document->body().IsNull())
-    {
-        return true;
-    }
-
-    RobotOcctMeshData mesh;
-    if (!solid->tessellate(mesh, rebuildError))
-    {
-        errorMessage = QString::fromUtf8(rebuildError.c_str());
-        return false;
-    }
-
-    if (!replaceModelMesh(QString::fromUtf8(targetModelId.c_str()), mesh))
-    {
-        errorMessage = tr("刷新场景网格失败");
-        return false;
-    }
-
-    setSolidModelingTargetModelId(QString::fromUtf8(targetModelId.c_str()));
-    return true;
-}
-
-bool RobotOsgGlCanvas::exportModelStep(
-    const QString& modelId,
-    const QString& filePath,
-    QString& errorMessage)
-{
-    const RobotOcctEditableSolid* solid =
-        occtWorkspace_ ? occtWorkspace_->solidStore().findSolid(modelId.toStdString()) : nullptr;
-    if (!solid || !solid->isValid())
-    {
-        errorMessage = tr("未找到可编辑 CAD 实体");
-        return false;
-    }
-
-    std::string error;
-    if (!RobotOcctModelExporter::exportStep(solid->shape(), filePath.toStdString(), error))
-    {
-        errorMessage = QString::fromUtf8(error.c_str());
-        return false;
-    }
-
-    return true;
-}
-
-bool RobotOsgGlCanvas::exportModelStl(
-    const QString& modelId,
-    const QString& filePath,
-    QString& errorMessage)
-{
-    const RobotOcctEditableSolid* solid =
-        occtWorkspace_ ? occtWorkspace_->solidStore().findSolid(modelId.toStdString()) : nullptr;
-    if (!solid || !solid->isValid())
-    {
-        errorMessage = tr("未找到可编辑 CAD 实体");
-        return false;
-    }
-
-    std::string error;
-    if (!RobotOcctModelExporter::exportStl(solid->shape(), filePath.toStdString(), error))
-    {
-        errorMessage = QString::fromUtf8(error.c_str());
-        return false;
-    }
-
-    return true;
-}
-
-void RobotOsgGlCanvas::restoreModelImportState(const QString& modelId)
-{
-    clearVisualHoles(modelId);
-    if (modelEditController_)
-    {
-        modelEditController_->restoreImportStateAsync(modelId);
-    }
-}
-
-void RobotOsgGlCanvas::handleOperationHover(int x, int y)
-{
-    if (!modelEditController_ || !modelOperationModeActive_)
-    {
-        return;
-    }
-
-    modelEditController_->updateHover(x, y, width(), height());
+    const auto pickMode = pickKind == 1
+        ? RobotOsgCadFeaturePickController::PickMode::Edge
+        : RobotOsgCadFeaturePickController::PickMode::Face;
+    cadFeaturePickController_->setPickMode(pickMode);
+    selectionManager_.setInteractionEnabled(false);
     update();
-}
-
-void RobotOsgGlCanvas::handleOperationPress(int x, int y)
-{
-    if (!modelEditController_ || !modelOperationModeActive_)
-    {
-        return;
-    }
-
-    modelEditController_->handleOperationPress(x, y, width(), height());
-}
-
-void RobotOsgGlCanvas::handleOperationMove(int x, int y)
-{
-    if (!modelEditController_ || !modelOperationModeActive_)
-    {
-        return;
-    }
-
-    modelEditController_->handleOperationMove(x, y, width(), height());
-    update();
-}
-
-void RobotOsgGlCanvas::handleOperationRelease()
-{
-    if (!modelEditController_ || !modelOperationModeActive_)
-    {
-        return;
-    }
-
-    modelEditController_->handleOperationRelease();
-}
-
-void RobotOsgGlCanvas::handleSolidModelingPress(int x, int y)
-{
-    if (!solidModelingController_)
-    {
-        return;
-    }
-    if (solidModelingController_->handleMousePress(x, y, width(), height()))
-    {
-        update();
-    }
 }
 
 void RobotOsgGlCanvas::handleLeftPress(int x, int y)
@@ -2322,16 +1965,10 @@ void RobotOsgGlCanvas::handleLeftPress(int x, int y)
         return;
     }
 
-    if (solidModelingModeActive_ && solidModelingController_ &&
-        solidModelingController_->interactionMode() != RobotOsgSolidModelingController::InteractionMode::Idle)
+    if (cadFeaturePickActive_ && cadFeaturePickController_)
     {
-        handleSolidModelingPress(x, y);
-        return;
-    }
-
-    if (modelOperationModeActive_)
-    {
-        handleOperationPress(x, y);
+        cadFeaturePickController_->handleMousePress(x, y, width(), height());
+        update();
         return;
     }
 
@@ -2372,22 +2009,6 @@ void RobotOsgGlCanvas::handleLeftPress(int x, int y)
 
 void RobotOsgGlCanvas::handleLeftDrag(int x, int y)
 {
-    if (solidModelingModeActive_ && leftButtonDown_ && solidModelingController_ &&
-        solidModelingController_->interactionMode() == RobotOsgSolidModelingController::InteractionMode::ViewportSketch)
-    {
-        if (solidModelingController_->handleMouseMove(x, y, width(), height()))
-        {
-            update();
-        }
-        return;
-    }
-
-    if (modelOperationModeActive_ && leftButtonDown_)
-    {
-        handleOperationMove(x, y);
-        return;
-    }
-
     if (!leftButtonDown_)
     {
         return;
@@ -2424,20 +2045,6 @@ void RobotOsgGlCanvas::handleLeftDrag(int x, int y)
 
 void RobotOsgGlCanvas::handleLeftRelease(int x, int y)
 {
-    if (solidModelingModeActive_ && leftButtonDown_ && solidModelingController_ &&
-        solidModelingController_->interactionMode() == RobotOsgSolidModelingController::InteractionMode::ViewportSketch)
-    {
-        if (solidModelingController_->handleMouseRelease(x, y, width(), height()))
-        {
-            update();
-        }
-    }
-
-    if (modelOperationModeActive_ && leftButtonDown_)
-    {
-        handleOperationRelease();
-    }
-
     if (eeDragController_.isCaptureActive())
     {
         eeDragController_.handleMouseRelease(x, y, width(), height());
@@ -2514,24 +2121,9 @@ void RobotOsgGlCanvas::mouseMoveEvent(QMouseEvent* event)
         return;
     }
 
-    if (modelOperationModeActive_)
+    if (cadFeaturePickActive_ && cadFeaturePickController_)
     {
-        if (event->buttons() & Qt::LeftButton)
-        {
-            handleOperationMove(event->x(), event->y());
-        }
-        else
-        {
-            handleOperationHover(event->x(), event->y());
-        }
-        event->accept();
-        return;
-    }
-
-    if (solidModelingModeActive_ && solidModelingController_ &&
-        solidModelingController_->isArcDrawingActive())
-    {
-        if (solidModelingController_->handleMouseMove(event->x(), event->y(), width(), height()))
+        if (cadFeaturePickController_->handleMouseMove(event->x(), event->y(), width(), height()))
         {
             update();
         }

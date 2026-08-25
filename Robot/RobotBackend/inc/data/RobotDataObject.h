@@ -58,6 +58,9 @@ namespace RobotDataMetadataKey
 {
 inline QString order() { return QStringLiteral("order"); }
 inline QString allowsClearChildren() { return QStringLiteral("allowsClearChildren"); }
+inline QString dockVisible() { return QStringLiteral("dockVisible"); }
+inline QString dockPinned() { return QStringLiteral("dockPinned"); }
+inline QString dockWidgetObjectName() { return QStringLiteral("dockWidgetObjectName"); }
 }
 
 #endif // _ROBOTBACKEND_DATA_OBJECT_H_

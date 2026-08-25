@@ -17,6 +17,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 
 RobotYoloSegPanelWidget::RobotYoloSegPanelWidget(QWidget* parent)
@@ -35,42 +36,93 @@ void RobotYoloSegPanelWidget::setupUi()
     hint->setWordWrap(true);
     rootLayout->addWidget(hint);
 
-    auto* imageRow = new QHBoxLayout;
+    auto* pageSwitchLayout = new QHBoxLayout;
+    pageSwitchLayout->setSpacing(8);
+    singleModePageButton_ = new QPushButton(tr("界面一：单张识别"));
+    multiModePageButton_ = new QPushButton(tr("界面二：多张照片"));
+    singleModePageButton_->setCheckable(true);
+    multiModePageButton_->setCheckable(true);
+    singleModePageButton_->setChecked(true);
+    pageSwitchLayout->addWidget(singleModePageButton_);
+    pageSwitchLayout->addWidget(multiModePageButton_);
+    pageSwitchLayout->addStretch(1);
+    rootLayout->addLayout(pageSwitchLayout);
+
+    panelStack_ = new QStackedWidget;
+
+    auto* singlePage = new QWidget;
+    auto* singleLayout = new QVBoxLayout(singlePage);
+    singleLayout->setContentsMargins(0, 0, 0, 0);
+    singleLayout->setSpacing(6);
+
+    auto* singleImageRow = new QHBoxLayout;
     selectImageButton_ = new QPushButton(tr("选择图片"));
     selectDepthButton_ = new QPushButton(tr("选择深度图"));
+    singleImageRow->addWidget(selectImageButton_);
+    singleImageRow->addWidget(selectDepthButton_);
+    singleImageRow->addStretch(1);
+    singleLayout->addLayout(singleImageRow);
+
+    imagePathLabel_ = new QLabel(tr("未选择图片"));
+    imagePathLabel_->setWordWrap(true);
+    singleLayout->addWidget(imagePathLabel_);
+
+    imageFormatLabel_ = new QLabel;
+    imageFormatLabel_->setWordWrap(true);
+    imageFormatLabel_->setStyleSheet(QStringLiteral("color: #555;"));
+    singleLayout->addWidget(imageFormatLabel_);
+
+    depthPathLabel_ = new QLabel(tr("未选择深度图（推理后将仅显示 2D 分割）"));
+    depthPathLabel_->setWordWrap(true);
+    singleLayout->addWidget(depthPathLabel_);
+
+    depthFormatLabel_ = new QLabel;
+    depthFormatLabel_->setWordWrap(true);
+    depthFormatLabel_->setStyleSheet(QStringLiteral("color: #555;"));
+    singleLayout->addWidget(depthFormatLabel_);
+
+    imageResolutionLabel_ = new QLabel(tr("图片分辨率: -"));
+    imageResolutionLabel_->setWordWrap(true);
+    singleLayout->addWidget(imageResolutionLabel_);
+    singleLayout->addStretch(1);
+
+    auto* multiPage = new QWidget;
+    auto* multiLayout = new QVBoxLayout(multiPage);
+    multiLayout->setContentsMargins(0, 0, 0, 0);
+    multiLayout->setSpacing(6);
+
+    auto* multiHint = new QLabel(tr(
+        "选择一个文件夹，其中包含成对的 RGB 图与深度图。"
+        "命名约定：rgb_*.png 对应 depth_*.png（其余后缀相同）。"));
+    multiHint->setWordWrap(true);
+    multiLayout->addWidget(multiHint);
+
+    selectFolderButton_ = new QPushButton(tr("选择文件夹"));
+    multiLayout->addWidget(selectFolderButton_);
+
+    folderPathLabel_ = new QLabel(tr("未选择文件夹"));
+    folderPathLabel_->setWordWrap(true);
+    multiLayout->addWidget(folderPathLabel_);
+
+    folderPairCountLabel_ = new QLabel(tr("RGB/深度配对: -"));
+    folderPairCountLabel_->setWordWrap(true);
+    multiLayout->addWidget(folderPairCountLabel_);
+    multiLayout->addStretch(1);
+
+    panelStack_->addWidget(singlePage);
+    panelStack_->addWidget(multiPage);
+    rootLayout->addWidget(panelStack_, 1);
+
+    auto* actionRow = new QHBoxLayout;
     loadModelButton_ = new QPushButton(tr("选择模型并加载"));
     inferButton_ = new QPushButton(tr("推理"));
     inferButton_->setEnabled(false);
     viewResultsButton_ = new QPushButton(tr("查看检测结果"));
     viewResultsButton_->setEnabled(false);
-    imageRow->addWidget(selectImageButton_);
-    imageRow->addWidget(selectDepthButton_);
-    imageRow->addWidget(loadModelButton_);
-    imageRow->addWidget(inferButton_);
-    imageRow->addWidget(viewResultsButton_);
-    rootLayout->addLayout(imageRow);
-
-    imagePathLabel_ = new QLabel(tr("未选择图片"));
-    imagePathLabel_->setWordWrap(true);
-    rootLayout->addWidget(imagePathLabel_);
-
-    imageFormatLabel_ = new QLabel;
-    imageFormatLabel_->setWordWrap(true);
-    imageFormatLabel_->setStyleSheet(QStringLiteral("color: #555;"));
-    rootLayout->addWidget(imageFormatLabel_);
-
-    depthPathLabel_ = new QLabel(tr("未选择深度图（推理后将仅显示 2D 分割）"));
-    depthPathLabel_->setWordWrap(true);
-    rootLayout->addWidget(depthPathLabel_);
-
-    depthFormatLabel_ = new QLabel;
-    depthFormatLabel_->setWordWrap(true);
-    depthFormatLabel_->setStyleSheet(QStringLiteral("color: #555;"));
-    rootLayout->addWidget(depthFormatLabel_);
-
-    imageResolutionLabel_ = new QLabel(tr("图片分辨率: -"));
-    imageResolutionLabel_->setWordWrap(true);
-    rootLayout->addWidget(imageResolutionLabel_);
+    actionRow->addWidget(loadModelButton_);
+    actionRow->addWidget(inferButton_);
+    actionRow->addWidget(viewResultsButton_);
+    rootLayout->addLayout(actionRow);
 
     auto* modelGroup = new QGroupBox(tr("模型信息"));
     auto* modelForm = new QFormLayout(modelGroup);
@@ -126,8 +178,15 @@ void RobotYoloSegPanelWidget::setupUi()
     statusLabel_->setWordWrap(true);
     rootLayout->addWidget(statusLabel_);
 
+    connect(singleModePageButton_, &QPushButton::clicked, this, [this]() {
+        showPanelPage(0);
+    });
+    connect(multiModePageButton_, &QPushButton::clicked, this, [this]() {
+        showPanelPage(1);
+    });
     connect(selectImageButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectImage);
     connect(selectDepthButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectDepth);
+    connect(selectFolderButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectFolder);
     connect(loadModelButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onLoadModel);
     connect(inferButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onInfer);
     connect(viewResultsButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onViewDetectionResults);
@@ -146,6 +205,132 @@ void RobotYoloSegPanelWidget::setupUi()
     }
 
     RobotInputEditHelper::installForWidgetTree(this);
+    showPanelPage(0);
+}
+
+void RobotYoloSegPanelWidget::showPanelPage(int pageIndex)
+{
+    if (!panelStack_)
+    {
+        return;
+    }
+
+    pageIndex = qBound(0, pageIndex, panelStack_->count() - 1);
+    panelStack_->setCurrentIndex(pageIndex);
+
+    const InputMode newMode = pageIndex == 0 ? InputMode::Single : InputMode::MultiFolder;
+    if (inputMode_ != newMode)
+    {
+        if (newMode == InputMode::Single)
+        {
+            clearMultiInputState();
+        }
+        else
+        {
+            clearSingleInputState();
+        }
+        inputMode_ = newMode;
+        clearDetectionResults();
+        Q_EMIT inputModeChanged(inputMode_);
+    }
+
+    if (singleModePageButton_)
+    {
+        singleModePageButton_->setChecked(pageIndex == 0);
+    }
+    if (multiModePageButton_)
+    {
+        multiModePageButton_->setChecked(pageIndex == 1);
+    }
+
+    updateInferButtonState();
+    if (pageIndex == 0)
+    {
+        if (selectedImagePath_.isEmpty())
+        {
+            setStatusText(tr("请选择 RGB 图片与可选的深度图"));
+        }
+    }
+    else if (selectedFolderPath_.isEmpty())
+    {
+        setStatusText(tr("请选择包含 RGB/深度图的文件夹"));
+    }
+}
+
+void RobotYoloSegPanelWidget::clearSingleInputState()
+{
+    selectedImagePath_.clear();
+    selectedDepthPath_.clear();
+    if (imagePathLabel_)
+    {
+        imagePathLabel_->setText(tr("未选择图片"));
+        imagePathLabel_->setToolTip(QString());
+    }
+    if (imageFormatLabel_)
+    {
+        imageFormatLabel_->clear();
+    }
+    if (depthPathLabel_)
+    {
+        depthPathLabel_->setText(tr("未选择深度图（推理后将仅显示 2D 分割）"));
+        depthPathLabel_->setToolTip(QString());
+    }
+    clearDepthFormatDisplay();
+    if (imageResolutionLabel_)
+    {
+        imageResolutionLabel_->setText(tr("图片分辨率: -"));
+    }
+}
+
+void RobotYoloSegPanelWidget::clearMultiInputState()
+{
+    selectedFolderPath_.clear();
+    folderRgbCount_ = 0;
+    folderPairedCount_ = 0;
+    if (folderPathLabel_)
+    {
+        folderPathLabel_->setText(tr("未选择文件夹"));
+        folderPathLabel_->setToolTip(QString());
+    }
+    if (folderPairCountLabel_)
+    {
+        folderPairCountLabel_->setText(tr("RGB/深度配对: -"));
+    }
+}
+
+void RobotYoloSegPanelWidget::setFolderScanResult(const QString& folderPath, int rgbCount, int pairedCount)
+{
+    selectedFolderPath_ = folderPath;
+    folderRgbCount_ = rgbCount;
+    folderPairedCount_ = pairedCount;
+
+    if (folderPathLabel_)
+    {
+        folderPathLabel_->setText(tr("文件夹: %1").arg(QDir(folderPath).dirName()));
+        folderPathLabel_->setToolTip(folderPath);
+    }
+    if (folderPairCountLabel_)
+    {
+        folderPairCountLabel_->setText(
+            tr("RGB 图 %1 张，成功配对深度 %2 张").arg(rgbCount).arg(pairedCount));
+    }
+    updateInferButtonState();
+}
+
+bool RobotYoloSegPanelWidget::setSelectedDepthPath(const QString& filePath)
+{
+    if (filePath.isEmpty())
+    {
+        selectedDepthPath_.clear();
+        if (depthPathLabel_)
+        {
+            depthPathLabel_->setText(tr("未选择深度图（推理后将仅显示 2D 分割）"));
+            depthPathLabel_->setToolTip(QString());
+        }
+        clearDepthFormatDisplay();
+        return true;
+    }
+    return applySelectedDepth(filePath);
 }
 
 QLineEdit* RobotYoloSegPanelWidget::createIntrinsicsEdit()
@@ -236,10 +421,25 @@ void RobotYoloSegPanelWidget::onProjectionSettingsEdited()
 void RobotYoloSegPanelWidget::setBusy(bool busy)
 {
     busy_ = busy;
-    selectImageButton_->setEnabled(!busy);
+    if (singleModePageButton_)
+    {
+        singleModePageButton_->setEnabled(!busy);
+    }
+    if (multiModePageButton_)
+    {
+        multiModePageButton_->setEnabled(!busy);
+    }
+    if (selectImageButton_)
+    {
+        selectImageButton_->setEnabled(!busy);
+    }
     if (selectDepthButton_)
     {
         selectDepthButton_->setEnabled(!busy);
+    }
+    if (selectFolderButton_)
+    {
+        selectFolderButton_->setEnabled(!busy);
     }
     loadModelButton_->setEnabled(!busy);
     confSpin_->setEnabled(!busy);
@@ -324,10 +524,21 @@ void RobotYoloSegPanelWidget::syncModelPreparedState(bool prepared)
 
 void RobotYoloSegPanelWidget::updateInferButtonState()
 {
-    if (inferButton_)
+    if (!inferButton_)
     {
-        inferButton_->setEnabled(!busy_ && !selectedImagePath_.isEmpty() && modelLoaded_);
+        return;
     }
+
+    bool ready = false;
+    if (inputMode_ == InputMode::Single)
+    {
+        ready = !selectedImagePath_.isEmpty();
+    }
+    else
+    {
+        ready = folderPairedCount_ > 0;
+    }
+    inferButton_->setEnabled(!busy_ && ready && modelLoaded_);
 }
 
 void RobotYoloSegPanelWidget::setInferenceResult(
@@ -335,7 +546,11 @@ void RobotYoloSegPanelWidget::setInferenceResult(
     const QString& imagePath)
 {
     selectedImagePath_ = imagePath;
-    imagePathLabel_->setText(QFileInfo(imagePath).fileName());
+    if (inputMode_ == InputMode::Single && imagePathLabel_)
+    {
+        imagePathLabel_->setText(tr("图片: %1").arg(QFileInfo(imagePath).fileName()));
+        imagePathLabel_->setToolTip(imagePath);
+    }
     inferenceCompleted_ = true;
     updateDetectionSummary(
         static_cast<int>(result.detections.size()),
@@ -410,6 +625,25 @@ void RobotYoloSegPanelWidget::onSelectImage()
     applySelectedImage(filePath);
 }
 
+void RobotYoloSegPanelWidget::onSelectFolder()
+{
+    const QString folderPath = QFileDialog::getExistingDirectory(
+        this,
+        tr("选择 RGB/深度图文件夹"),
+        folderBrowseStartPath());
+    if (folderPath.isEmpty())
+    {
+        return;
+    }
+
+    selectedFolderPath_ = folderPath;
+    folderRgbCount_ = 0;
+    folderPairedCount_ = 0;
+    clearDetectionResults();
+    updateInferButtonState();
+    Q_EMIT folderSelected(folderPath);
+}
+
 QString RobotYoloSegPanelWidget::imageBrowseStartPath() const
 {
     if (!selectedImagePath_.isEmpty() && QFileInfo::exists(selectedImagePath_))
@@ -439,6 +673,20 @@ QString RobotYoloSegPanelWidget::depthBrowseStartPath() const
     if (QFileInfo::exists(defaultDepth))
     {
         return defaultDepth;
+    }
+    const QString testDir = RobotAppPaths::yoloTestResourceDir();
+    if (QDir(testDir).exists())
+    {
+        return testDir;
+    }
+    return QString();
+}
+
+QString RobotYoloSegPanelWidget::folderBrowseStartPath() const
+{
+    if (!selectedFolderPath_.isEmpty() && QDir(selectedFolderPath_).exists())
+    {
+        return selectedFolderPath_;
     }
     const QString testDir = RobotAppPaths::yoloTestResourceDir();
     if (QDir(testDir).exists())
@@ -639,7 +887,15 @@ void RobotYoloSegPanelWidget::onLoadModel()
 
 void RobotYoloSegPanelWidget::onInfer()
 {
-    if (selectedImagePath_.isEmpty() || !modelLoaded_)
+    if (!modelLoaded_)
+    {
+        return;
+    }
+    if (inputMode_ == InputMode::Single && selectedImagePath_.isEmpty())
+    {
+        return;
+    }
+    if (inputMode_ == InputMode::MultiFolder && folderPairedCount_ <= 0)
     {
         return;
     }

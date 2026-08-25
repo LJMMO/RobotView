@@ -110,6 +110,27 @@
     <ClInclude Include="inc\workspace\RobotOcctWorkspace.h">
       <Filter>Header Files\workspace</Filter>
     </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceDiscretizer.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotOcctMeshCache.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFacePicker.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceHighlightMesh.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceChainBuilder.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctEdgeDiscretizer.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctEdgeChainBuilder.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\core\RobotOcctContext.cpp">
@@ -168,6 +189,30 @@
     </ClCompile>
     <ClCompile Include="src\workspace\RobotOcctWorkspace.cpp">
       <Filter>Source Files\workspace</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\io\RobotOcctMeshCache.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFacePicker.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceHighlightMesh.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceDiscretizer.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceChainBuilder.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctEdgeDiscretizer.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctEdgeChainBuilder.cpp">
+      <Filter>Source Files\part</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

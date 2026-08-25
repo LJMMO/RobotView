@@ -69,7 +69,6 @@
    <addaction name="menuFunction"/>
    <addaction name="menuSettings"/>
   </widget>
-  <widget class="QToolBar" name="mainToolBar" />
   <widget class="QStatusBar" name="statusBar" />
   <action name="actionImportPly">
    <property name="text">

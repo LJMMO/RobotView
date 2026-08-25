@@ -1,5 +1,8 @@
 #include "ui/osg/RobotOsgWorldAxesFactory.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <osg/Geode>
 #include <osg/GL>
 #include <osg/Material>
@@ -120,4 +123,45 @@ osg::ref_ptr<osg::Group> createWorldAxes(float axisLength)
         hints.get()));
 
     return axesGroup;
+}
+
+const char kRobotWaypointAxesScaleNodeName[] = "RobotWaypointAxesScale";
+
+namespace
+{
+    constexpr double kWaypointAxisReferenceDistanceMm = 2000.0;
+}
+
+osg::ref_ptr<osg::MatrixTransform> createScalableWorldAxes(float referenceAxisLengthMm)
+{
+    osg::ref_ptr<osg::MatrixTransform> scaleTransform = new osg::MatrixTransform;
+    scaleTransform->setName(kRobotWaypointAxesScaleNodeName);
+    scaleTransform->addChild(createWorldAxes(referenceAxisLengthMm).get());
+    return scaleTransform;
+}
+
+float computeWaypointAxisLengthFromCameraDistance(double cameraDistanceMm)
+{
+    if (!std::isfinite(cameraDistanceMm) || cameraDistanceMm <= 0.0)
+    {
+        return kRobotWaypointAxisReferenceLengthMm;
+    }
+
+    const float scaled = static_cast<float>(
+        cameraDistanceMm * (kRobotWaypointAxisReferenceLengthMm / kWaypointAxisReferenceDistanceMm));
+    return std::clamp(scaled, kRobotWaypointAxisLengthMinMm, kRobotWaypointAxisLengthMaxMm);
+}
+
+void setWorldAxesUniformScale(
+    osg::MatrixTransform* scaleNode,
+    float axisLengthMm,
+    float referenceAxisLengthMm)
+{
+    if (!scaleNode || referenceAxisLengthMm <= 0.0f)
+    {
+        return;
+    }
+
+    const float uniformScale = axisLengthMm / referenceAxisLengthMm;
+    scaleNode->setMatrix(osg::Matrix::scale(uniformScale, uniformScale, uniformScale));
 }

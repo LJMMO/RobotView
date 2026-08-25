@@ -26,6 +26,14 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotDeviceLibrary", "Robot
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotRobWork", "RobotRobWork\RobotRobWork.vcxproj", "{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotTpStrategy", "RobotTpStrategy\RobotTpStrategy.vcxproj", "{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotTpStrategyModule", "RobotTpStrategyModule\RobotTpStrategyModule.vcxproj", "{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotProgramExport", "RobotProgramExport\RobotProgramExport.vcxproj", "{C1D2E3F4-A5B6-7890-CDEF-123456789ABC}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotProgramExportModule", "RobotProgramExportModule\RobotProgramExportModule.vcxproj", "{D2E3F4A5-B6C7-8901-DEF0-23456789ABCD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -80,6 +88,22 @@ Global
 		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Debug|x64.Build.0 = Debug|x64
 		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Release|x64.ActiveCfg = Release|x64
 		{A7B8C9D0-E1F2-3456-A789-0BCDEF123456}.Release|x64.Build.0 = Release|x64
+		{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}.Debug|x64.ActiveCfg = Debug|x64
+		{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}.Debug|x64.Build.0 = Debug|x64
+		{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}.Release|x64.ActiveCfg = Release|x64
+		{A1A2A3A4-B1B2-C3D4-E5F6-7890ABCDEF01}.Release|x64.Build.0 = Release|x64
+		{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}.Debug|x64.ActiveCfg = Debug|x64
+		{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}.Debug|x64.Build.0 = Debug|x64
+		{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}.Release|x64.ActiveCfg = Release|x64
+		{B2B3B4B5-C2C3-D4E5-F6A7-890ABCDEF012}.Release|x64.Build.0 = Release|x64
+		{C1D2E3F4-A5B6-7890-CDEF-123456789ABC}.Debug|x64.ActiveCfg = Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-123456789ABC}.Debug|x64.Build.0 = Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-123456789ABC}.Release|x64.ActiveCfg = Release|x64
+		{C1D2E3F4-A5B6-7890-CDEF-123456789ABC}.Release|x64.Build.0 = Release|x64
+		{D2E3F4A5-B6C7-8901-DEF0-23456789ABCD}.Debug|x64.ActiveCfg = Debug|x64
+		{D2E3F4A5-B6C7-8901-DEF0-23456789ABCD}.Debug|x64.Build.0 = Debug|x64
+		{D2E3F4A5-B6C7-8901-DEF0-23456789ABCD}.Release|x64.ActiveCfg = Release|x64
+		{D2E3F4A5-B6C7-8901-DEF0-23456789ABCD}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

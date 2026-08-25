@@ -83,8 +83,53 @@ QString robotsResourceDir()
     return appDir.filePath(QStringLiteral("../resource/robots"));
 }
 
+QString cadModelImportDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/model")));
+}
+
 QString defaultDemoSixAxisUrdfPath()
 {
     return QDir(robotsResourceDir()).filePath(QStringLiteral("demo_6dof.urdf"));
+}
+
+QString programExportResourceDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/program_export")));
+}
+
+QString postProcessorsResourceDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/program_export/postprocessors")));
+}
+
+QString programExportRunnerScriptPath()
+{
+    return QDir(programExportResourceDir()).filePath(QStringLiteral("run_export.py"));
+}
+
+QString programExportTempDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/tempfile")));
+}
+
+QString programExportManifestPath()
+{
+    return QDir(programExportTempDir()).filePath(QStringLiteral("export_manifest.json"));
+}
+
+QString bundledPythonDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/pythonexe")));
+}
+
+QString bundledPythonExecutablePath()
+{
+    return QDir(bundledPythonDir()).filePath(QStringLiteral("python.exe"));
 }
 }

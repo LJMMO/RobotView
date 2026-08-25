@@ -210,6 +210,15 @@ QWidget* RobotHandEyeModule::imagePreviewWidget() const
     return imagePage_;
 }
 
+bool RobotHandEyeModule::isImagePreviewAvailable() const
+{
+    if (previewMode_ == PreviewMode::YoloSeg)
+    {
+        return !yoloSourceImage_.isNull() || !yoloAnnotatedImage_.isNull() || !yoloDepthSegImage_.isNull();
+    }
+    return !currentDisplayImage_.isNull();
+}
+
 QList<RobotWorkspaceModule::DockSpec> RobotHandEyeModule::docks() const
 {
     DockSpec calibration;
@@ -654,6 +663,8 @@ void RobotHandEyeModule::setupYoloSegPanel()
 {
     yoloSegPanel_ = new RobotYoloSegPanelWidget;
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::imageSelected, this, &RobotHandEyeModule::onYoloImageSelected);
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::folderSelected, this, &RobotHandEyeModule::onYoloFolderSelected);
+    connect(yoloSegPanel_, &RobotYoloSegPanelWidget::inputModeChanged, this, &RobotHandEyeModule::onYoloInputModeChanged);
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::loadModelRequested, this, &RobotHandEyeModule::onYoloLoadModelRequested);
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::inferRequested, this, &RobotHandEyeModule::onYoloInferRequested);
     connect(yoloSegPanel_, &RobotYoloSegPanelWidget::viewDetectionResultsRequested, this, &RobotHandEyeModule::onYoloViewDetectionResults);
@@ -736,6 +747,482 @@ void RobotHandEyeModule::onYoloImageSelected(const QString& imagePath)
         .arg(QFileInfo(imagePath).fileName())
         .arg(imageWidth)
         .arg(imageHeight));
+}
+
+QString RobotHandEyeModule::resolvePairedDepthPath(const QString& rgbPath) const
+{
+    const QFileInfo rgbInfo(rgbPath);
+    if (!rgbInfo.exists())
+    {
+        return QString();
+    }
+
+    const QString baseName = rgbInfo.completeBaseName();
+    const QString suffix = rgbInfo.suffix();
+    QString depthBaseName;
+
+    if (baseName.startsWith(QStringLiteral("rgb_"), Qt::CaseInsensitive))
+    {
+        depthBaseName = QStringLiteral("depth_") + baseName.mid(4);
+    }
+    else if (baseName.startsWith(QStringLiteral("rgb"), Qt::CaseInsensitive))
+    {
+        depthBaseName = QStringLiteral("depth") + baseName.mid(3);
+    }
+    else
+    {
+        depthBaseName = QStringLiteral("depth_") + baseName;
+    }
+
+    const QDir directory = rgbInfo.dir();
+    const QString preferredPath = directory.filePath(depthBaseName + QStringLiteral(".") + suffix);
+    if (QFileInfo::exists(preferredPath))
+    {
+        return preferredPath;
+    }
+
+    static const QStringList depthExtensions = {
+        QStringLiteral("png"),
+        QStringLiteral("jpg"),
+        QStringLiteral("jpeg"),
+        QStringLiteral("tif"),
+        QStringLiteral("tiff"),
+        QStringLiteral("bmp"),
+        QStringLiteral("exr")
+    };
+    for (const QString& extension : depthExtensions)
+    {
+        const QString candidate = directory.filePath(depthBaseName + QStringLiteral(".") + extension);
+        if (QFileInfo::exists(candidate))
+        {
+            return candidate;
+        }
+    }
+
+    return QString();
+}
+
+QStringList RobotHandEyeModule::collectYoloRgbImagesFromFolder(
+    const QString& folderPath,
+    QMap<QString, QString>& depthByRgb,
+    QString& errorMessage) const
+{
+    errorMessage.clear();
+    depthByRgb.clear();
+
+    QDir directory(folderPath);
+    if (!directory.exists())
+    {
+        errorMessage = tr("文件夹不存在: %1").arg(folderPath);
+        return {};
+    }
+
+    const QStringList nameFilters = {
+        QStringLiteral("*.png"),
+        QStringLiteral("*.jpg"),
+        QStringLiteral("*.jpeg"),
+        QStringLiteral("*.bmp"),
+        QStringLiteral("*.tif"),
+        QStringLiteral("*.tiff")
+    };
+
+    QStringList fileNames = directory.entryList(nameFilters, QDir::Files, QDir::Name);
+    fileNames.removeDuplicates();
+    std::sort(fileNames.begin(), fileNames.end(), [](const QString& left, const QString& right) {
+        return left.localeAwareCompare(right) < 0;
+    });
+
+    QStringList rgbPaths;
+    for (const QString& fileName : fileNames)
+    {
+        const QString lowerName = fileName.toLower();
+        if (lowerName.startsWith(QStringLiteral("depth_")) || lowerName.startsWith(QStringLiteral("depth.")))
+        {
+            continue;
+        }
+
+        const QString rgbPath = directory.filePath(fileName);
+        const QString depthPath = resolvePairedDepthPath(rgbPath);
+        if (depthPath.isEmpty())
+        {
+            continue;
+        }
+
+        rgbPaths.push_back(rgbPath);
+        depthByRgb.insert(rgbPath, depthPath);
+    }
+
+    if (rgbPaths.isEmpty())
+    {
+        errorMessage = tr("文件夹中未找到成对的 RGB/深度图（命名需为 rgb_* 与 depth_*）:\n%1").arg(folderPath);
+    }
+
+    return rgbPaths;
+}
+
+void RobotHandEyeModule::onYoloFolderSelected(const QString& folderPath)
+{
+    loadYoloFolder(folderPath);
+}
+
+void RobotHandEyeModule::loadYoloFolder(const QString& folderPath)
+{
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    QMap<QString, QString> depthByRgb;
+    QString errorMessage;
+    const QStringList rgbPaths = collectYoloRgbImagesFromFolder(folderPath, depthByRgb, errorMessage);
+    if (rgbPaths.isEmpty())
+    {
+        yoloSegPanel_->setFolderScanResult(folderPath, 0, 0);
+        yoloSegPanel_->setStatusText(errorMessage);
+        QMessageBox::warning(this, tr("加载失败"), errorMessage);
+        return;
+    }
+
+    clearYoloMultiFolderState();
+    yoloFolderPath_ = folderPath;
+    yoloRgbPaths_ = rgbPaths;
+    yoloDepthByRgb_ = depthByRgb;
+    yoloResultCache_.clear();
+    yoloAllDetectionsByRgb_.clear();
+    yoloDetectionFlagsByRgb_.clear();
+
+    yoloSegPanel_->setFolderScanResult(folderPath, rgbPaths.size(), depthByRgb.size());
+    yoloSegPanel_->setStatusText(
+        tr("已加载 %1 对 RGB/深度图，模型就绪后可批量推理").arg(rgbPaths.size()));
+
+    loadYoloImageAtIndex(0);
+    updateImageNavigationControls();
+}
+
+void RobotHandEyeModule::onYoloInputModeChanged(RobotYoloSegPanelWidget::InputMode mode)
+{
+    previewMode_ = PreviewMode::YoloSeg;
+    Q_EMIT yoloPointCloudClearRequested();
+
+    if (mode == RobotYoloSegPanelWidget::InputMode::MultiFolder)
+    {
+        yoloImagePath_.clear();
+        yoloSourceImage_ = QImage();
+        yoloAnnotatedImage_ = QImage();
+        yoloDepthSegImage_ = QImage();
+        yoloSourceBgr_ = cv::Mat();
+        yoloCurrentResult_ = RobotYoloSegResult{};
+        yoloAllDetections_.clear();
+        yoloDetectionRemovedFlags_.clear();
+        clearYoloMultiFolderState();
+    }
+    else
+    {
+        clearYoloMultiFolderState();
+    }
+
+    updateImagePreview();
+    updateImageNavigationControls();
+    updateYoloPreviewViewControls();
+}
+
+void RobotHandEyeModule::clearYoloMultiFolderState()
+{
+    yoloRgbPaths_.clear();
+    yoloCurrentRgbIndex_ = -1;
+    yoloFolderPath_.clear();
+    yoloDepthByRgb_.clear();
+    yoloResultCache_.clear();
+    yoloAllDetectionsByRgb_.clear();
+    yoloDetectionFlagsByRgb_.clear();
+}
+
+bool RobotHandEyeModule::loadYoloImageAtIndex(int index)
+{
+    if (index < 0 || index >= yoloRgbPaths_.size() || !yoloSegPanel_)
+    {
+        return false;
+    }
+
+    const QString rgbPath = yoloRgbPaths_.at(index);
+    cv::Mat bgrImage;
+    QString loadError;
+    RobotColorImageInfo imageInfo;
+    if (!RobotColorImageLoader::loadBgrImage(rgbPath, bgrImage, loadError, &imageInfo))
+    {
+        QMessageBox::warning(
+            this,
+            tr("加载失败"),
+            loadError.isEmpty() ? tr("无法读取图像:\n%1").arg(rgbPath) : loadError);
+        return false;
+    }
+
+    yoloCurrentRgbIndex_ = index;
+    previewMode_ = PreviewMode::YoloSeg;
+    yoloImagePath_ = rgbPath;
+    yoloSourceBgr_ = bgrImage;
+    yoloSourceImage_ = RobotColorImageLoader::toQImage(bgrImage);
+    yoloAnnotatedImage_ = QImage();
+    yoloDepthSegImage_ = QImage();
+    yoloImageView_ = YoloImageView::RgbSegmentation;
+    yoloCurrentResult_ = RobotYoloSegResult{};
+    yoloAllDetections_.clear();
+    yoloDetectionRemovedFlags_.clear();
+
+    const QString depthPath = yoloDepthByRgb_.value(rgbPath);
+    yoloSegPanel_->setSelectedDepthPath(depthPath);
+
+    if (yoloResultCache_.contains(rgbPath))
+    {
+        restoreYoloCachedResultForCurrentImage();
+    }
+    else if (yoloSegPanel_)
+    {
+        yoloSegPanel_->clearDetectionResults();
+    }
+
+    resetImageZoom();
+    updateImagePreview();
+    updateYoloPreviewViewControls();
+    updateImageNavigationControls();
+
+    const QString formatNote = tr("格式：%1 | %2")
+        .arg(imageInfo.formatHint)
+        .arg(imageInfo.loadNote);
+    yoloSegPanel_->setImageResolutionInfo(imageInfo.width, imageInfo.height, formatNote);
+    yoloSegPanel_->setStatusText(
+        tr("当前 %1 / %2：%3")
+            .arg(index + 1)
+            .arg(yoloRgbPaths_.size())
+            .arg(QFileInfo(rgbPath).fileName()));
+
+    updateStatus(tr("YOLO 多图: %1 / %2 - %3")
+        .arg(index + 1)
+        .arg(yoloRgbPaths_.size())
+        .arg(QFileInfo(rgbPath).fileName()));
+    return true;
+}
+
+void RobotHandEyeModule::applyYoloInferenceResult(const QString& rgbPath, const RobotYoloSegResult& result)
+{
+    yoloCurrentResult_ = result;
+    yoloAllDetections_ = result.detections;
+    yoloDetectionRemovedFlags_.assign(yoloAllDetections_.size(), false);
+    yoloAnnotatedImage_ = RobotYoloSegEngine::toQImage(result.annotatedBgr);
+
+    yoloResultCache_.insert(rgbPath, result);
+    yoloAllDetectionsByRgb_.insert(rgbPath, yoloAllDetections_);
+    yoloDetectionFlagsByRgb_.insert(rgbPath, yoloDetectionRemovedFlags_);
+
+    if (rgbPath == yoloImagePath_ && yoloSegPanel_)
+    {
+        yoloSegPanel_->setInferenceResult(result, rgbPath);
+        buildYoloDepthSegPreview(result);
+        if (rgbPath == yoloRgbPaths_.value(yoloCurrentRgbIndex_))
+        {
+            buildAndEmitYoloPointCloud(result);
+        }
+    }
+}
+
+void RobotHandEyeModule::restoreYoloCachedResultForCurrentImage()
+{
+    const QString rgbPath = yoloImagePath_;
+    if (rgbPath.isEmpty() || !yoloResultCache_.contains(rgbPath))
+    {
+        return;
+    }
+
+    const RobotYoloSegResult result = yoloResultCache_.value(rgbPath);
+    yoloCurrentResult_ = result;
+    yoloAllDetections_ = yoloAllDetectionsByRgb_.value(rgbPath, result.detections);
+    yoloDetectionRemovedFlags_ = yoloDetectionFlagsByRgb_.value(rgbPath);
+    if (yoloDetectionRemovedFlags_.size() != yoloAllDetections_.size())
+    {
+        yoloDetectionRemovedFlags_.assign(yoloAllDetections_.size(), false);
+    }
+
+    yoloAnnotatedImage_ = RobotYoloSegEngine::toQImage(result.annotatedBgr);
+    if (yoloSegPanel_)
+    {
+        int activeCount = 0;
+        for (bool removed : yoloDetectionRemovedFlags_)
+        {
+            if (!removed)
+            {
+                ++activeCount;
+            }
+        }
+        yoloSegPanel_->setInferenceResult(result, rgbPath);
+        yoloSegPanel_->updateDetectionSummary(activeCount, static_cast<int>(yoloAllDetections_.size()));
+    }
+
+    buildYoloDepthSegPreview(result);
+    if (yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
+    {
+        Q_EMIT yoloPointCloudClearRequested();
+        buildAndEmitYoloPointCloud(result);
+    }
+}
+
+void RobotHandEyeModule::runYoloBatchInference()
+{
+    if (!yoloSegPanel_ || yoloRgbPaths_.isEmpty())
+    {
+        return;
+    }
+
+    if (!yoloSegPanel_->isModelLoaded())
+    {
+        yoloSegPanel_->setStatusText(tr("请先「选择模型并加载」"));
+        return;
+    }
+
+    const int modelWidth = yoloSegPanel_->modelInputWidth();
+    const int modelHeight = yoloSegPanel_->modelInputHeight();
+    if (!yoloEngine_.isPreparedFor(modelWidth, modelHeight))
+    {
+        yoloSegPanel_->setStatusText(tr("模型未就绪，请先「选择模型并加载」"));
+        return;
+    }
+
+    yoloSegPanel_->setBusy(true);
+    yoloSegPanel_->setStatusText(tr("批量推理中… (0 / %1)").arg(yoloRgbPaths_.size()));
+    yoloDepthSegImage_ = QImage();
+    updateYoloPreviewViewControls();
+    Q_EMIT yoloPointCloudClearRequested();
+
+    const RobotYoloSegParams params = yoloSegPanel_->currentParams();
+    const QStringList rgbPaths = yoloRgbPaths_;
+    QPointer<RobotYoloSegPanelWidget> panel = yoloSegPanel_;
+
+    struct BatchOutcome
+    {
+        QMap<QString, RobotYoloSegResult> results;
+        int successCount = 0;
+        int failCount = 0;
+        QString lastError;
+    };
+
+    auto* watcher = new QFutureWatcher<BatchOutcome>(this);
+    connect(watcher, &QFutureWatcher<BatchOutcome>::finished, this, [this, watcher]() {
+        BatchOutcome outcome;
+        try
+        {
+            outcome = watcher->result();
+        }
+        catch (...)
+        {
+            outcome.lastError = tr("批量推理发生未知异常");
+        }
+        watcher->deleteLater();
+
+        if (!yoloSegPanel_)
+        {
+            return;
+        }
+
+        yoloSegPanel_->setBusy(false);
+        yoloResultCache_ = outcome.results;
+
+        for (auto it = outcome.results.constBegin(); it != outcome.results.constEnd(); ++it)
+        {
+            if (it.value().success)
+            {
+                yoloAllDetectionsByRgb_.insert(it.key(), it.value().detections);
+                yoloDetectionFlagsByRgb_.insert(
+                    it.key(),
+                    std::vector<bool>(it.value().detections.size(), false));
+            }
+        }
+
+        if (outcome.successCount <= 0)
+        {
+            const QString message = outcome.lastError.isEmpty()
+                ? tr("批量推理失败")
+                : outcome.lastError;
+            yoloSegPanel_->setStatusText(message);
+            updateStatus(message);
+            return;
+        }
+
+        previewMode_ = PreviewMode::YoloSeg;
+        if (yoloCurrentRgbIndex_ < 0 && !yoloRgbPaths_.isEmpty())
+        {
+            loadYoloImageAtIndex(0);
+        }
+        else
+        {
+            restoreYoloCachedResultForCurrentImage();
+            resetImageZoom();
+            updateImagePreview();
+            updateYoloPreviewViewControls();
+        }
+
+        const QString message = tr("批量推理完成：成功 %1 / %2")
+            .arg(outcome.successCount)
+            .arg(yoloRgbPaths_.size());
+        yoloSegPanel_->setStatusText(message);
+        updateStatus(message);
+        RV_LOG_INFO(message);
+    });
+
+    watcher->setFuture(QtConcurrent::run([this, rgbPaths, params, panel]() {
+        BatchOutcome outcome;
+        int processed = 0;
+        for (const QString& rgbPath : rgbPaths)
+        {
+            RobotYoloSegResult result;
+            QString errorMessage;
+            try
+            {
+                if (!yoloEngine_.inferFromFile(rgbPath, params, result, errorMessage))
+                {
+                    result.success = false;
+                    result.errorMessage = errorMessage;
+                }
+            }
+            catch (const std::exception& exception)
+            {
+                result.success = false;
+                result.errorMessage = QString::fromUtf8(exception.what());
+            }
+            catch (...)
+            {
+                result.success = false;
+                result.errorMessage = QStringLiteral("推理发生未知异常");
+            }
+
+            ++processed;
+            if (result.success)
+            {
+                outcome.results.insert(rgbPath, result);
+                ++outcome.successCount;
+            }
+            else
+            {
+                ++outcome.failCount;
+                outcome.lastError = result.errorMessage;
+            }
+
+            if (panel)
+            {
+                const int currentProcessed = processed;
+                const int total = rgbPaths.size();
+                QMetaObject::invokeMethod(
+                    panel,
+                    [panel, currentProcessed, total]() {
+                        if (panel)
+                        {
+                            panel->setStatusText(
+                                QObject::tr("批量推理中… (%1 / %2)").arg(currentProcessed).arg(total));
+                        }
+                    },
+                    Qt::QueuedConnection);
+            }
+        }
+        return outcome;
+    }));
 }
 
 void RobotHandEyeModule::onYoloLoadModelRequested()
@@ -854,7 +1341,18 @@ void RobotHandEyeModule::onYoloLoadModelRequested()
 
 void RobotHandEyeModule::onYoloInferRequested()
 {
-    if (!yoloSegPanel_ || yoloImagePath_.isEmpty())
+    if (!yoloSegPanel_)
+    {
+        return;
+    }
+
+    if (yoloSegPanel_->isMultiFolderMode())
+    {
+        runYoloBatchInference();
+        return;
+    }
+
+    if (yoloImagePath_.isEmpty())
     {
         return;
     }
@@ -1248,6 +1746,20 @@ void RobotHandEyeModule::syncYoloDetectionState()
 
     updateStatus(tr("YOLO 特征已更新: 显示 %1 / %2").arg(activeCount).arg(totalCount));
     RV_LOG_INFO(tr("YOLO 特征已更新: 显示 %1 / %2").arg(activeCount).arg(totalCount));
+
+    if (!yoloImagePath_.isEmpty() && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
+    {
+        yoloAllDetectionsByRgb_.insert(yoloImagePath_, yoloAllDetections_);
+        yoloDetectionFlagsByRgb_.insert(yoloImagePath_, yoloDetectionRemovedFlags_);
+        if (yoloResultCache_.contains(yoloImagePath_))
+        {
+            RobotYoloSegResult cached = yoloResultCache_.value(yoloImagePath_);
+            cached.detections = yoloCurrentResult_.detections;
+            cached.annotatedBgr = yoloCurrentResult_.annotatedBgr;
+            yoloResultCache_.insert(yoloImagePath_, cached);
+        }
+    }
+
     notifyDirty();
 }
 
@@ -1333,21 +1845,37 @@ void RobotHandEyeModule::setupImageCentralPage()
     auto* previousShortcut = new QShortcut(QKeySequence(Qt::Key_A), imagePage_);
     previousShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(previousShortcut, &QShortcut::activated, this, [this]() {
-        if (!calibrationDockActive_ || isTextInputFocused())
+        if (isTextInputFocused())
         {
             return;
         }
-        showPreviousImage();
+        if (calibrationDockActive_)
+        {
+            showPreviousImage();
+            return;
+        }
+        if (yoloDockActive_ && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
+        {
+            showPreviousImage();
+        }
     });
 
     auto* nextShortcut = new QShortcut(QKeySequence(Qt::Key_D), imagePage_);
     nextShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(nextShortcut, &QShortcut::activated, this, [this]() {
-        if (!calibrationDockActive_ || isTextInputFocused())
+        if (isTextInputFocused())
         {
             return;
         }
-        showNextImage();
+        if (calibrationDockActive_)
+        {
+            showNextImage();
+            return;
+        }
+        if (yoloDockActive_ && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
+        {
+            showNextImage();
+        }
     });
 
     updateImageNavigationControls();
@@ -1681,16 +2209,7 @@ void RobotHandEyeModule::updateYoloPreviewViewControls()
 
 void RobotHandEyeModule::notifyImagePreviewAvailabilityChanged()
 {
-    bool available = false;
-    if (previewMode_ == PreviewMode::YoloSeg)
-    {
-        available = !yoloSourceImage_.isNull() || !yoloAnnotatedImage_.isNull() || !yoloDepthSegImage_.isNull();
-    }
-    else
-    {
-        available = !currentDisplayImage_.isNull();
-    }
-
+    const bool available = isImagePreviewAvailable();
     if (imagePreviewAvailable_ == available)
     {
         return;
@@ -2018,33 +2537,64 @@ bool RobotHandEyeModule::loadImageAtIndex(int index)
 
 void RobotHandEyeModule::showPreviousImage()
 {
-    if (imagePaths_.size() <= 1 || currentImageIndex_ <= 0)
+    if (calibrationDockActive_)
     {
+        if (imagePaths_.size() <= 1 || currentImageIndex_ <= 0)
+        {
+            return;
+        }
+
+        if (loadImageAtIndex(currentImageIndex_ - 1))
+        {
+            updateStatus(tr("当前图像: %1 / %2 - %3")
+                             .arg(currentImageIndex_ + 1)
+                             .arg(imagePaths_.size())
+                             .arg(QFileInfo(currentImagePath_).fileName()));
+        }
         return;
     }
 
-    if (loadImageAtIndex(currentImageIndex_ - 1))
+    if (yoloDockActive_ && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
     {
-        updateStatus(tr("当前图像: %1 / %2 - %3")
-                         .arg(currentImageIndex_ + 1)
-                         .arg(imagePaths_.size())
-                         .arg(QFileInfo(currentImagePath_).fileName()));
+        if (yoloRgbPaths_.size() <= 1 || yoloCurrentRgbIndex_ <= 0)
+        {
+            return;
+        }
+
+        Q_EMIT yoloPointCloudClearRequested();
+        loadYoloImageAtIndex(yoloCurrentRgbIndex_ - 1);
     }
 }
 
 void RobotHandEyeModule::showNextImage()
 {
-    if (imagePaths_.size() <= 1 || currentImageIndex_ < 0 || currentImageIndex_ >= imagePaths_.size() - 1)
+    if (calibrationDockActive_)
     {
+        if (imagePaths_.size() <= 1 || currentImageIndex_ < 0 || currentImageIndex_ >= imagePaths_.size() - 1)
+        {
+            return;
+        }
+
+        if (loadImageAtIndex(currentImageIndex_ + 1))
+        {
+            updateStatus(tr("当前图像: %1 / %2 - %3")
+                             .arg(currentImageIndex_ + 1)
+                             .arg(imagePaths_.size())
+                             .arg(QFileInfo(currentImagePath_).fileName()));
+        }
         return;
     }
 
-    if (loadImageAtIndex(currentImageIndex_ + 1))
+    if (yoloDockActive_ && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
     {
-        updateStatus(tr("当前图像: %1 / %2 - %3")
-                         .arg(currentImageIndex_ + 1)
-                         .arg(imagePaths_.size())
-                         .arg(QFileInfo(currentImagePath_).fileName()));
+        if (yoloRgbPaths_.size() <= 1 || yoloCurrentRgbIndex_ < 0
+            || yoloCurrentRgbIndex_ >= yoloRgbPaths_.size() - 1)
+        {
+            return;
+        }
+
+        Q_EMIT yoloPointCloudClearRequested();
+        loadYoloImageAtIndex(yoloCurrentRgbIndex_ + 1);
     }
 }
 
@@ -2056,14 +2606,52 @@ void RobotHandEyeModule::setCalibrationDockActive(bool active)
     }
 
     calibrationDockActive_ = active;
+    if (active)
+    {
+        yoloDockActive_ = false;
+    }
+    updateImageNavigationControls();
+}
+
+void RobotHandEyeModule::setYoloDockActive(bool active)
+{
+    if (yoloDockActive_ == active)
+    {
+        return;
+    }
+
+    yoloDockActive_ = active;
+    if (active)
+    {
+        calibrationDockActive_ = false;
+    }
     updateImageNavigationControls();
 }
 
 void RobotHandEyeModule::updateImageNavigationControls()
 {
-    const int total = imagePaths_.size();
-    const int current = currentImageIndex_ >= 0 ? currentImageIndex_ + 1 : 0;
-    const bool showFolderNav = calibrationDockActive_;
+    int total = 0;
+    int current = 0;
+    bool showFolderNav = false;
+    bool canGoPrev = false;
+    bool canGoNext = false;
+
+    if (calibrationDockActive_)
+    {
+        total = imagePaths_.size();
+        current = currentImageIndex_ >= 0 ? currentImageIndex_ + 1 : 0;
+        showFolderNav = true;
+        canGoPrev = total > 1 && currentImageIndex_ > 0;
+        canGoNext = total > 1 && currentImageIndex_ >= 0 && currentImageIndex_ < total - 1;
+    }
+    else if (yoloDockActive_ && yoloSegPanel_ && yoloSegPanel_->isMultiFolderMode())
+    {
+        total = yoloRgbPaths_.size();
+        current = yoloCurrentRgbIndex_ >= 0 ? yoloCurrentRgbIndex_ + 1 : 0;
+        showFolderNav = total > 0;
+        canGoPrev = total > 1 && yoloCurrentRgbIndex_ > 0;
+        canGoNext = total > 1 && yoloCurrentRgbIndex_ >= 0 && yoloCurrentRgbIndex_ < total - 1;
+    }
 
     if (imageIndexLabel_)
     {
@@ -2073,13 +2661,12 @@ void RobotHandEyeModule::updateImageNavigationControls()
     if (prevImageButton_)
     {
         prevImageButton_->setVisible(showFolderNav);
-        prevImageButton_->setEnabled(showFolderNav && total > 1 && currentImageIndex_ > 0);
+        prevImageButton_->setEnabled(showFolderNav && canGoPrev);
     }
     if (nextImageButton_)
     {
         nextImageButton_->setVisible(showFolderNav);
-        nextImageButton_->setEnabled(
-            showFolderNav && total > 1 && currentImageIndex_ >= 0 && currentImageIndex_ < total - 1);
+        nextImageButton_->setEnabled(showFolderNav && canGoNext);
     }
 }
 
@@ -2498,6 +3085,7 @@ void RobotHandEyeModule::resetProjectData()
     yoloCurrentResult_ = RobotYoloSegResult{};
     yoloAllDetections_.clear();
     yoloDetectionRemovedFlags_.clear();
+    clearYoloMultiFolderState();
 
     syncUiFromSession();
     updateImagePreview();

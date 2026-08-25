@@ -4,22 +4,39 @@
 #include "core/RobotTypes.h"
 #include "device/RobotArmDevice.h"
 #include "io/RobotAppLogger.h"
+#include "simulation/RobotArmFrameKinematics.h"
+#include "simulation/RobotProgramFrameContext.h"
 #include "simulation/RobotProgramSimulator.h"
 
 #include <QComboBox>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
 #include <QLabel>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QGroupBox>
+#include <QListWidget>
+#include <QStackedWidget>
 #include <QMenu>
+#include <QAction>
+#include <QDrag>
+#include <QDropEvent>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPushButton>
 #include <QSlider>
 #include <QSignalBlocker>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -28,36 +45,92 @@
 #include <QVariant>
 #include <QVBoxLayout>
 
-#include <algorithm>
+#include <functional>
 #include <cmath>
 
 namespace
 {
     constexpr int kSliderScale = 1000;
+    constexpr int kFrameControlButtonSize = 22;
     constexpr double kMetersToMillimeters = 1000.0;
-    constexpr int kInstructionIconSize = 48;
+    constexpr int kInstructionIconDrawSize = 48;
+    constexpr int kInstructionIconSize = 32;
+    constexpr int kInstructionPaletteColumns = 3;
+    constexpr int kInstructionButtonWidth = 68;
+    constexpr int kInstructionButtonHeight = 56;
     constexpr double kArcViaOffsetMeters = 0.12;
     constexpr int kRoleInstructionIndex = Qt::UserRole;
     constexpr int kRolePointRole = Qt::UserRole + 1;
     constexpr int kRoleSceneObjectId = Qt::UserRole + 2;
+    constexpr int kRoleNodePath = Qt::UserRole + 3;
+    constexpr int kRoleIsGroup = Qt::UserRole + 4;
+    constexpr int kDragThreshold = 8;
+    constexpr const char* kNodePathMime = "application/x-robot-program-node-path";
     const char* kPointRoleTarget = "target";
     const char* kPointRoleVia = "via";
     const char* kPointRoleLogic = "logic";
+    const char* kPointRoleCall = "call";
 
     double metersToMillimeters(double meters)
     {
         return meters * kMetersToMillimeters;
     }
 
+    QToolButton* makeCompactFrameToolButton(QWidget* parent, const QString& text, const QString& tooltip)
+    {
+        auto* button = new QToolButton(parent);
+        button->setText(text);
+        button->setToolTip(tooltip);
+        button->setAutoRaise(true);
+        button->setFixedSize(kFrameControlButtonSize, kFrameControlButtonSize);
+        return button;
+    }
+
+    QWidget* buildFrameSelectorRow(
+        QWidget* parent,
+        QComboBox* combo,
+        QToolButton** outVisibleButton,
+        QToolButton* addButton,
+        QToolButton* removeButton)
+    {
+        auto* row = new QWidget(parent);
+        auto* rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        rowLayout->setSpacing(4);
+
+        combo->setMinimumWidth(120);
+        combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        rowLayout->addWidget(combo, 1);
+
+        auto* controls = new QWidget(row);
+        auto* controlsLayout = new QVBoxLayout(controls);
+        controlsLayout->setContentsMargins(0, 0, 0, 0);
+        controlsLayout->setSpacing(2);
+
+        *outVisibleButton = makeCompactFrameToolButton(controls, QStringLiteral("👁"), QString());
+        (*outVisibleButton)->setCheckable(true);
+        (*outVisibleButton)->setChecked(true);
+        controlsLayout->addWidget(*outVisibleButton);
+        controlsLayout->addWidget(addButton);
+        controlsLayout->addWidget(removeButton);
+        rowLayout->addWidget(controls, 0, Qt::AlignTop);
+
+        return row;
+    }
+
     QPixmap makeInstructionIcon(RobotMotionInstructionType type)
     {
-        QPixmap pixmap(kInstructionIconSize, kInstructionIconSize);
+        QPixmap pixmap(kInstructionIconDrawSize, kInstructionIconDrawSize);
         pixmap.fill(Qt::transparent);
 
         QPainter painter(&pixmap);
         painter.setRenderHint(QPainter::Antialiasing, true);
 
-        const QRectF bounds(4.0, 4.0, kInstructionIconSize - 8.0, kInstructionIconSize - 8.0);
+        const QRectF bounds(
+            4.0,
+            4.0,
+            kInstructionIconDrawSize - 8.0,
+            kInstructionIconDrawSize - 8.0);
         painter.setBrush(QColor(236, 240, 245));
         painter.setPen(QPen(QColor(170, 178, 188), 1.2));
         painter.drawRoundedRect(bounds, 8.0, 8.0);
@@ -125,12 +198,38 @@ namespace
             painter.drawLine(QPointF(30.0, 18.0), QPointF(18.0, 30.0));
             break;
         }
-        case RobotMotionInstructionType::AttachFrame:
+        case RobotMotionInstructionType::Call:
         {
-            painter.drawRect(QRectF(12.0, 12.0, 12.0, 12.0));
-            painter.drawRect(QRectF(24.0, 24.0, 12.0, 12.0));
-            painter.drawLine(QPointF(24.0, 18.0), QPointF(24.0, 24.0));
-            painter.drawLine(QPointF(18.0, 24.0), QPointF(24.0, 24.0));
+            QPainterPath arrow;
+            arrow.moveTo(14.0, 24.0);
+            arrow.lineTo(28.0, 24.0);
+            arrow.lineTo(24.0, 18.0);
+            arrow.moveTo(28.0, 24.0);
+            arrow.lineTo(24.0, 30.0);
+            painter.drawPath(arrow);
+            painter.drawRect(QRectF(14.0, 12.0, 16.0, 8.0));
+            break;
+        }
+        case RobotMotionInstructionType::Group:
+        {
+            painter.setBrush(QColor(245, 210, 120));
+            painter.drawRoundedRect(QRectF(12.0, 16.0, 24.0, 18.0), 3.0, 3.0);
+            painter.setBrush(QColor(245, 210, 120));
+            painter.drawRoundedRect(QRectF(10.0, 12.0, 28.0, 8.0), 2.0, 2.0);
+            break;
+        }
+        case RobotMotionInstructionType::SetUserFrame:
+        {
+            painter.drawRect(QRectF(12.0, 12.0, 24.0, 24.0));
+            painter.drawLine(QPointF(24.0, 12.0), QPointF(24.0, 36.0));
+            painter.drawLine(QPointF(12.0, 24.0), QPointF(36.0, 24.0));
+            break;
+        }
+        case RobotMotionInstructionType::SetToolFrame:
+        {
+            painter.drawEllipse(QRectF(14.0, 14.0, 20.0, 20.0));
+            painter.drawLine(QPointF(24.0, 14.0), QPointF(24.0, 34.0));
+            painter.drawLine(QPointF(14.0, 24.0), QPointF(34.0, 24.0));
             break;
         }
         }
@@ -154,8 +253,14 @@ namespace
             return QStringLiteral("RobWork 信号打开");
         case RobotMotionInstructionType::Off:
             return QStringLiteral("RobWork 信号关闭");
-        case RobotMotionInstructionType::AttachFrame:
-            return QStringLiteral("RobWork 挂接坐标系");
+        case RobotMotionInstructionType::Call:
+            return QStringLiteral("调用其它程序");
+        case RobotMotionInstructionType::Group:
+            return QStringLiteral("可嵌套指令分组");
+        case RobotMotionInstructionType::SetUserFrame:
+            return QStringLiteral("切换用户坐标系");
+        case RobotMotionInstructionType::SetToolFrame:
+            return QStringLiteral("切换工具坐标系");
         }
         return robotMotionInstructionTypeLabel(type);
     }
@@ -166,70 +271,175 @@ RobotArmParamsPanel::RobotArmParamsPanel(QWidget* parent)
     , programSimulator_(new RobotProgramSimulator(this))
 {
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(8, 8, 8, 8);
-    layout->setSpacing(8);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
-    titleLabel_ = new QLabel(tr("未选择设备"));
-    titleLabel_->setWordWrap(true);
-    layout->addWidget(titleLabel_);
+    contentStack_ = new QStackedWidget(this);
 
-    endEffectorLabel_ = new QLabel;
-    endEffectorLabel_->setWordWrap(true);
-    layout->addWidget(endEffectorLabel_);
+    emptyPage_ = new QWidget(contentStack_);
+    auto* emptyLayout = new QVBoxLayout(emptyPage_);
+    emptyLayout->setContentsMargins(16, 24, 16, 16);
+    auto* emptyLabel = new QLabel(tr("请先导入并选择机械臂"), emptyPage_);
+    emptyLabel->setWordWrap(true);
+    emptyLabel->setAlignment(Qt::AlignCenter);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyLabel);
+    emptyLayout->addStretch(2);
 
-    tabWidget_ = new QTabWidget;
-    jointsPage_ = new QWidget;
-    jointsLayout_ = new QVBoxLayout(jointsPage_);
-    jointsLayout_->setContentsMargins(4, 4, 4, 4);
-    tabWidget_->addTab(jointsPage_, tr("关节"));
+    contentPage_ = new QWidget(contentStack_);
+    auto* contentLayout = new QVBoxLayout(contentPage_);
+    contentLayout->setContentsMargins(8, 8, 8, 8);
+    contentLayout->setSpacing(8);
 
-    instructionPage_ = new QWidget;
-    auto* instructionLayout = new QVBoxLayout(instructionPage_);
+    auto* frameGroup = new QGroupBox(tr("坐标系"), contentPage_);
+    auto* frameForm = new QFormLayout(frameGroup);
+    frameForm->setContentsMargins(8, 12, 8, 8);
+    frameForm->setSpacing(8);
+    frameForm->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
 
-    instructionCategoryCombo_ = new QComboBox;
+    userFrameCombo_ = new QComboBox(frameGroup);
+    auto* addUserFrameButton = makeCompactFrameToolButton(frameGroup, tr("＋"), tr("新建用户坐标系"));
+    auto* removeUserFrameButton = makeCompactFrameToolButton(frameGroup, tr("－"), tr("删除当前用户坐标系"));
+    auto* userFrameRow = buildFrameSelectorRow(
+        frameGroup,
+        userFrameCombo_,
+        &userFrameVisibleButton_,
+        addUserFrameButton,
+        removeUserFrameButton);
+    userFrameVisibleButton_->setToolTip(tr("显示/隐藏视口用户坐标系轴"));
+    frameForm->addRow(tr("用户坐标系"), userFrameRow);
+
+    toolFrameCombo_ = new QComboBox(frameGroup);
+    auto* addToolFrameButton = makeCompactFrameToolButton(frameGroup, tr("＋"), tr("新建工具坐标系"));
+    auto* removeToolFrameButton = makeCompactFrameToolButton(frameGroup, tr("－"), tr("删除当前工具坐标系"));
+    auto* toolFrameRow = buildFrameSelectorRow(
+        frameGroup,
+        toolFrameCombo_,
+        &toolFrameVisibleButton_,
+        addToolFrameButton,
+        removeToolFrameButton);
+    toolFrameVisibleButton_->setToolTip(tr("显示/隐藏视口工具坐标系轴"));
+    frameForm->addRow(tr("工具坐标系"), toolFrameRow);
+    contentLayout->addWidget(frameGroup);
+
+    auto* middleGroup = new QGroupBox(tr("指令"), contentPage_);
+    auto* instructionLayout = new QVBoxLayout(middleGroup);
+    instructionLayout->setContentsMargins(8, 12, 8, 8);
+    instructionLayout->setSpacing(8);
+
+    instructionCategoryCombo_ = new QComboBox(middleGroup);
     instructionCategoryCombo_->addItem(
         robotInstructionCategoryLabel(RobotInstructionCategory::Motion),
         static_cast<int>(RobotInstructionCategory::Motion));
     instructionCategoryCombo_->addItem(
         robotInstructionCategoryLabel(RobotInstructionCategory::Logic),
         static_cast<int>(RobotInstructionCategory::Logic));
+    instructionCategoryCombo_->addItem(
+        robotInstructionCategoryLabel(RobotInstructionCategory::General),
+        static_cast<int>(RobotInstructionCategory::General));
     auto* categoryForm = new QFormLayout;
     categoryForm->addRow(tr("指令类型"), instructionCategoryCombo_);
     instructionLayout->addLayout(categoryForm);
 
-    auto* paletteCaption = new QLabel(tr("指令"));
-    paletteCaption->setStyleSheet(QStringLiteral("font-weight: bold;"));
-    instructionLayout->addWidget(paletteCaption);
-
-    instructionPaletteFrame_ = new QFrame;
+    instructionPaletteFrame_ = new QFrame(middleGroup);
     instructionPaletteFrame_->setFrameShape(QFrame::StyledPanel);
     instructionPaletteFrame_->setStyleSheet(
         QStringLiteral("QFrame { background: #f6f7f9; border: 1px solid #d7dbe2; border-radius: 6px; }"));
-    instructionPaletteLayout_ = new QHBoxLayout(instructionPaletteFrame_);
-    instructionPaletteLayout_->setContentsMargins(8, 8, 8, 8);
-    instructionPaletteLayout_->setSpacing(10);
+    instructionPaletteLayout_ = new QGridLayout(instructionPaletteFrame_);
+    instructionPaletteLayout_->setContentsMargins(6, 6, 6, 6);
+    instructionPaletteLayout_->setHorizontalSpacing(6);
+    instructionPaletteLayout_->setVerticalSpacing(6);
     instructionLayout->addWidget(instructionPaletteFrame_);
 
-    auto* programCaption = new QLabel(tr("程序"));
-    programCaption->setStyleSheet(QStringLiteral("font-weight: bold;"));
-    instructionLayout->addWidget(programCaption);
+    contentLayout->addWidget(middleGroup);
 
-    programTree_ = new QTreeWidget;
+    bottomTabWidget_ = new QTabWidget(contentPage_);
+
+    jointsPage_ = new QWidget;
+    jointsLayout_ = new QVBoxLayout(jointsPage_);
+    jointsLayout_->setContentsMargins(4, 4, 4, 4);
+    bottomTabWidget_->addTab(jointsPage_, tr("关节"));
+
+    programPage_ = new QWidget;
+    auto* programLayout = new QVBoxLayout(programPage_);
+    programLayout->setContentsMargins(4, 4, 4, 4);
+    programLayout->setSpacing(8);
+
+    auto* programHeaderRow = new QHBoxLayout;
+    auto* exportProgramButton = new QPushButton(tr("导出程序…"), programPage_);
+    exportProgramButton->setToolTip(tr("将当前机械臂程序导出为控制器程序"));
+    programHeaderRow->addStretch(1);
+    programHeaderRow->addWidget(exportProgramButton);
+    programLayout->addLayout(programHeaderRow);
+    connect(exportProgramButton, &QPushButton::clicked, this, &RobotArmParamsPanel::onExportProgramClicked);
+
+    programTabs_ = new QTabWidget(programPage_);
+    programTabs_->setTabsClosable(true);
+    programTabs_->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+    programTabs_->tabBar()->setTabButton(0, QTabBar::RightSide, nullptr);
+    programLayout->addWidget(programTabs_);
+
+    auto* addProgramButton = new QToolButton;
+    addProgramButton->setText(QStringLiteral("+"));
+    addProgramButton->setToolTip(tr("添加子程序"));
+    addProgramButton->setAutoRaise(true);
+    programTabs_->setCornerWidget(addProgramButton, Qt::TopRightCorner);
+    connect(addProgramButton, &QToolButton::clicked, this, &RobotArmParamsPanel::onAddSubProgram);
+    connect(programTabs_, &QTabWidget::currentChanged, this, &RobotArmParamsPanel::onProgramTabChanged);
+    connect(programTabs_, &QTabWidget::tabCloseRequested, this, &RobotArmParamsPanel::onProgramTabCloseRequested);
+    connect(
+        programTabs_->tabBar(),
+        &QTabBar::customContextMenuRequested,
+        this,
+        &RobotArmParamsPanel::onProgramTabContextMenu);
+
+    programTree_ = new QTreeWidget(programPage_);
     programTree_->setHeaderHidden(true);
     programTree_->setRootIsDecorated(true);
     programTree_->setUniformRowHeights(true);
     programTree_->setAnimated(true);
     programTree_->setExpandsOnDoubleClick(false);
     programTree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    programTree_->setDragDropMode(QAbstractItemView::NoDragDrop);
+    programTree_->viewport()->setAcceptDrops(true);
     programTree_->header()->setStretchLastSection(true);
-    instructionLayout->addWidget(programTree_, 1);
+    programLayout->addWidget(programTree_, 1);
 
-    programStatusLabel_ = new QLabel(tr("就绪"));
+    programStatusLabel_ = new QLabel(tr("就绪"), programPage_);
     programStatusLabel_->setWordWrap(true);
-    instructionLayout->addWidget(programStatusLabel_);
-    tabWidget_->addTab(instructionPage_, tr("指令"));
+    programLayout->addWidget(programStatusLabel_);
 
-    layout->addWidget(tabWidget_, 1);
+    bottomTabWidget_->addTab(programPage_, tr("程序"));
+    contentLayout->addWidget(bottomTabWidget_, 1);
+
+    contentStack_->addWidget(emptyPage_);
+    contentStack_->addWidget(contentPage_);
+    layout->addWidget(contentStack_, 1);
+
+    connect(addUserFrameButton, &QToolButton::clicked, this, &RobotArmParamsPanel::addUserFrame);
+    connect(removeUserFrameButton, &QToolButton::clicked, this, &RobotArmParamsPanel::removeSelectedUserFrame);
+    connect(addToolFrameButton, &QToolButton::clicked, this, &RobotArmParamsPanel::addToolFrame);
+    connect(removeToolFrameButton, &QToolButton::clicked, this, &RobotArmParamsPanel::removeSelectedToolFrame);
+    connect(
+        userFrameVisibleButton_,
+        &QToolButton::toggled,
+        this,
+        &RobotArmParamsPanel::onUserFrameVisibleToggled);
+    connect(
+        toolFrameVisibleButton_,
+        &QToolButton::toggled,
+        this,
+        &RobotArmParamsPanel::onToolFrameVisibleToggled);
+    connect(
+        userFrameCombo_,
+        QOverload<int>::of(&QComboBox::currentIndexChanged),
+        this,
+        &RobotArmParamsPanel::onUserFrameComboChanged);
+    connect(
+        toolFrameCombo_,
+        QOverload<int>::of(&QComboBox::currentIndexChanged),
+        this,
+        &RobotArmParamsPanel::onToolFrameComboChanged);
 
     connect(
         instructionCategoryCombo_,
@@ -238,6 +448,7 @@ RobotArmParamsPanel::RobotArmParamsPanel(QWidget* parent)
         &RobotArmParamsPanel::onInstructionCategoryChanged);
     connect(programTree_, &QTreeWidget::customContextMenuRequested, this, &RobotArmParamsPanel::onProgramListContextMenu);
     connect(programTree_, &QTreeWidget::itemClicked, this, &RobotArmParamsPanel::onProgramTreeItemClicked);
+    programTree_->viewport()->installEventFilter(this);
     connect(programSimulator_, &RobotProgramSimulator::armUpdated, this, &RobotArmParamsPanel::onProgramSimulatorUpdated);
     connect(programSimulator_, &RobotProgramSimulator::statusMessage, this, [this](const QString& message) {
         programStatusLabel_->setText(message);
@@ -251,8 +462,17 @@ RobotArmParamsPanel::RobotArmParamsPanel(QWidget* parent)
         &RobotProgramSimulator::instructionIndexChanged,
         this,
         &RobotArmParamsPanel::onProgramInstructionIndexChanged);
+    connect(
+        programSimulator_,
+        &RobotProgramSimulator::simulationProgramFocusChanged,
+        this,
+        &RobotArmParamsPanel::onSimulationProgramFocusChanged);
     connect(programSimulator_, &RobotProgramSimulator::playbackFinished, this, [this]() {
         emit simulationStateChanged(false);
+        if (arm_)
+        {
+            emit simulationViewportUpdate(arm_);
+        }
         refreshFromArm();
         onProgramInstructionIndexChanged(-1);
     });
@@ -267,6 +487,28 @@ RobotArmParamsPanel::RobotArmParamsPanel(QWidget* parent)
     });
 
     rebuildInstructionPalette();
+    programSet_ = RobotArmProgramSet::createDefault();
+    frameSet_ = RobotArmFrameSet::createDefault();
+    rebuildProgramTabs();
+    refreshFrameCombos();
+    updateArmContentVisibility();
+}
+
+RobotArmParamsPanel::~RobotArmParamsPanel() = default;
+
+RobotRobotProgram& RobotArmParamsPanel::currentProgram()
+{
+    return programSet_.activeProgram();
+}
+
+const RobotRobotProgram& RobotArmParamsPanel::currentProgram() const
+{
+    return programSet_.activeProgram();
+}
+
+const RobotRobotProgram& RobotArmParamsPanel::program() const
+{
+    return currentProgram();
 }
 
 void RobotArmParamsPanel::bindArm(const std::shared_ptr<RobotArmDevice>& arm)
@@ -274,14 +516,24 @@ void RobotArmParamsPanel::bindArm(const std::shared_ptr<RobotArmDevice>& arm)
     if (arm_ == arm)
     {
         refreshFromArm();
+        updateArmContentVisibility();
         return;
     }
 
-    onClearInstructions();
+    for (const RobotArmProgramEntry& entry : programSet_.programs())
+    {
+        removeWaypointsForProgram(entry.program);
+    }
+    programSet_ = RobotArmProgramSet::createDefault();
+    frameSet_ = RobotArmFrameSet::createDefault();
+    rebuildProgramTabs();
+    refreshFrameCombos();
+
     arm_ = arm;
     programSimulator_->bindArm(arm_);
     rebuildJointControls();
     refreshFromArm();
+    updateArmContentVisibility();
 
     if (!arm_)
     {
@@ -304,7 +556,25 @@ void RobotArmParamsPanel::bindArm(const std::shared_ptr<RobotArmDevice>& arm)
 void RobotArmParamsPanel::restoreProgram(const RobotRobotProgram& program)
 {
     selectedInstructionIndex_ = -1;
-    program_ = program;
+    selectedNodePath_.clear();
+    currentProgram().clear();
+    for (const RobotProgramNode& node : program.roots())
+    {
+        currentProgram().addRootNode(node);
+    }
+    syncProgramToSimulator();
+    refreshInstructionLists();
+}
+
+void RobotArmParamsPanel::restoreProgramSet(const RobotArmProgramSet& programSet)
+{
+    selectedInstructionIndex_ = -1;
+    programSet_ = programSet;
+    if (!programSet_.findEntry(programSet_.activeProgramId()))
+    {
+        programSet_.setActiveProgramId(RobotArmProgramSet::mainProgramId());
+    }
+    rebuildProgramTabs();
     syncProgramToSimulator();
     refreshInstructionLists();
 }
@@ -324,19 +594,22 @@ void RobotArmParamsPanel::applyPoseWaypointTransform(
     }
 
     bool changed = false;
-    for (RobotMotionInstruction& instruction : program_.instructions())
-    {
+    currentProgram().forEachInstructionNode([&](RobotMotionInstruction& instruction, const QVector<int>&) {
         if (instruction.sceneObjectId == id)
         {
-            instruction.target = poseMeters;
+            instruction.target = instruction.targetInUserFrame
+                ? waypointStoredPoseFromDisplay(poseMeters)
+                : poseMeters;
             changed = true;
         }
         if (instruction.viaSceneObjectId == id)
         {
-            instruction.via = poseMeters;
+            instruction.via = instruction.targetInUserFrame
+                ? waypointStoredPoseFromDisplay(poseMeters)
+                : poseMeters;
             changed = true;
         }
-    }
+    });
 
     if (!changed)
     {
@@ -353,9 +626,8 @@ void RobotArmParamsPanel::clearArm()
     onClearInstructions();
     arm_.reset();
     programSimulator_->bindArm(nullptr);
-    titleLabel_->setText(tr("未选择设备"));
-    endEffectorLabel_->clear();
     clearJointControlsLayout();
+    updateArmContentVisibility();
 }
 
 void RobotArmParamsPanel::clearJointControlsLayout()
@@ -383,9 +655,6 @@ void RobotArmParamsPanel::refreshFromArm()
     {
         return;
     }
-
-    titleLabel_->setText(tr("当前设备：%1").arg(arm_->name()));
-    updateEndEffectorLabels();
 
     const auto& values = arm_->jointValues();
     for (size_t index = 0; index < jointSliders_.size() && index < values.size(); ++index)
@@ -444,23 +713,6 @@ void RobotArmParamsPanel::rebuildJointControls()
     jointsLayout_->addStretch();
 }
 
-void RobotArmParamsPanel::updateEndEffectorLabels()
-{
-    if (!arm_)
-    {
-        return;
-    }
-    const Pose6d pose = arm_->endEffectorPose();
-    endEffectorLabel_->setText(
-        tr("末端 (FK): X=%1 Y=%2 Z=%3 mm; Rx=%4 Ry=%5 Rz=%6°")
-            .arg(metersToMillimeters(pose.x), 0, 'f', 2)
-            .arg(metersToMillimeters(pose.y), 0, 'f', 2)
-            .arg(metersToMillimeters(pose.z), 0, 'f', 2)
-            .arg(pose.rx, 0, 'f', 2)
-            .arg(pose.ry, 0, 'f', 2)
-            .arg(pose.rz, 0, 'f', 2));
-}
-
 double RobotArmParamsPanel::sliderToJointRadians(int sliderValue, int jointIndex) const
 {
     Q_UNUSED(jointIndex);
@@ -496,7 +748,6 @@ void RobotArmParamsPanel::onJointSliderChanged(int value)
 
     const double radians = sliderToJointRadians(value, jointIndex);
     arm_->setJointValue(jointIndex, radians);
-    updateEndEffectorLabels();
     if (static_cast<size_t>(jointIndex) < jointValueLabels_.size())
     {
         const QString jointName = arm_->jointNameAt(static_cast<size_t>(jointIndex));
@@ -547,7 +798,12 @@ void RobotArmParamsPanel::rebuildInstructionPalette()
             RobotMotionInstructionType::Wait,
             RobotMotionInstructionType::On,
             RobotMotionInstructionType::Off,
-            RobotMotionInstructionType::AttachFrame};
+            RobotMotionInstructionType::SetUserFrame,
+            RobotMotionInstructionType::SetToolFrame};
+    }
+    else if (category == RobotInstructionCategory::General)
+    {
+        types = {RobotMotionInstructionType::Group, RobotMotionInstructionType::Call};
     }
     else
     {
@@ -557,21 +813,25 @@ void RobotArmParamsPanel::rebuildInstructionPalette()
             RobotMotionInstructionType::Circular};
     }
 
-    for (RobotMotionInstructionType type : types)
+    for (int index = 0; index < static_cast<int>(types.size()); ++index)
     {
+        const RobotMotionInstructionType type = types[index];
         auto* button = new QToolButton(instructionPaletteFrame_);
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setIcon(QIcon(makeInstructionIcon(type)));
         button->setIconSize(QSize(kInstructionIconSize, kInstructionIconSize));
         button->setText(robotMotionInstructionTypeLabel(type));
-        button->setFixedSize(88, 78);
+        button->setFixedSize(kInstructionButtonWidth, kInstructionButtonHeight);
         button->setAutoRaise(true);
         button->setProperty("instructionType", static_cast<int>(type));
         button->setToolTip(tr("添加 %1 指令").arg(robotMotionInstructionTypeLabel(type)));
+        button->setStyleSheet(QStringLiteral("QToolButton { font-size: 11px; padding: 2px; }"));
         connect(button, &QToolButton::clicked, this, &RobotArmParamsPanel::onInstructionToolClicked);
-        instructionPaletteLayout_->addWidget(button);
+        instructionPaletteLayout_->addWidget(
+            button,
+            index / kInstructionPaletteColumns,
+            index % kInstructionPaletteColumns);
     }
-    instructionPaletteLayout_->addStretch();
 }
 
 void RobotArmParamsPanel::onInstructionToolClicked()
@@ -598,7 +858,7 @@ void RobotArmParamsPanel::attachInstructionPoseWaypoints(RobotMotionInstruction&
     emit poseWaypointAdded(
         instruction.sceneObjectId,
         instruction.name,
-        instruction.target,
+        waypointDisplayPose(instruction, instruction.target),
         arm_->id());
 
     if (instruction.type == RobotMotionInstructionType::Circular)
@@ -607,7 +867,7 @@ void RobotArmParamsPanel::attachInstructionPoseWaypoints(RobotMotionInstruction&
         emit poseWaypointAdded(
             instruction.viaSceneObjectId,
             instruction.name + QStringLiteral("_via"),
-            instruction.via,
+            waypointDisplayPose(instruction, instruction.via),
             arm_->id());
     }
 }
@@ -619,30 +879,103 @@ int RobotArmParamsPanel::appendLinearPoses(const std::vector<Pose6d>& posesMeter
         return 0;
     }
 
-    const int startCount = program_.instructionCount();
+    const int startCount = currentProgram().instructionCount();
+    const RobotArmFrameEntry* userFrame = frameSet_.findEntry(frameSet_.activeUserFrameId());
     for (const Pose6d& pose : posesMeters)
     {
-        RobotMotionInstruction instruction;
-        instruction.type = RobotMotionInstructionType::Linear;
-        instruction.name = QStringLiteral("%1_%2")
-            .arg(robotMotionInstructionTypeLabel(RobotMotionInstructionType::Linear))
-            .arg(program_.instructionCount() + 1);
-        instruction.target = pose;
+        const Pose6d tcpInUserFrame = userFrame
+            ? RobotArmFrameKinematics::tcpInBaseToTcpInUserFrame(pose, *userFrame)
+            : pose;
+        RobotMotionInstruction instruction = makeLinearInstruction(tcpInUserFrame);
         attachInstructionPoseWaypoints(instruction);
-        program_.addInstruction(instruction);
+        currentProgram().addInstruction(instruction);
     }
 
     syncProgramToSimulator();
     refreshInstructionLists();
     notifyProgramChanged();
 
-    const int newIndex = program_.instructionCount() - 1;
-    if (programTree_ && newIndex >= 0 && newIndex < programTree_->topLevelItemCount())
+    const int newIndex = currentProgram().instructionCount() - 1;
+    if (QTreeWidgetItem* item = findItemByFlatIndex(newIndex))
     {
-        programTree_->setCurrentItem(programTree_->topLevelItem(newIndex));
+        programTree_->setCurrentItem(item);
     }
     activateInstructionProperties(newIndex);
-    return program_.instructionCount() - startCount;
+    return currentProgram().instructionCount() - startCount;
+}
+
+RobotMotionInstruction RobotArmParamsPanel::makeLinearInstruction(const Pose6d& poseMeters) const
+{
+    RobotMotionInstruction instruction;
+    instruction.type = RobotMotionInstructionType::Linear;
+    instruction.name = QStringLiteral("%1_%2")
+        .arg(robotMotionInstructionTypeLabel(RobotMotionInstructionType::Linear))
+        .arg(currentProgram().instructionCount() + 1);
+    instruction.target = poseMeters;
+    stampMotionInstructionFrameContext(instruction);
+    return instruction;
+}
+
+int RobotArmParamsPanel::appendPolishingTrajectory(
+    const std::vector<Pose6d>& approachMeters,
+    const std::vector<Pose6d>& machiningMeters,
+    const std::vector<Pose6d>& retractMeters)
+{
+    if (!arm_)
+    {
+        return 0;
+    }
+
+    const int startCount = currentProgram().instructionCount();
+    auto appendLinesToGroup = [&](RobotProgramNode& group, const std::vector<Pose6d>& poses) {
+        for (const Pose6d& pose : poses)
+        {
+            RobotMotionInstruction instruction = makeLinearInstruction(pose);
+            attachInstructionPoseWaypoints(instruction);
+            group.children.append(RobotProgramNode::makeInstruction(instruction));
+        }
+    };
+
+    RobotProgramNode rootGroup = RobotProgramNode::makeGroup(tr("打磨轨迹"));
+    RobotProgramNode approachGroup = RobotProgramNode::makeGroup(tr("进刀指令组"));
+    RobotProgramNode machiningGroup = RobotProgramNode::makeGroup(tr("加工指令组"));
+    RobotProgramNode retractGroup = RobotProgramNode::makeGroup(tr("退刀指令组"));
+    appendLinesToGroup(approachGroup, approachMeters);
+    appendLinesToGroup(machiningGroup, machiningMeters);
+    appendLinesToGroup(retractGroup, retractMeters);
+    if (!approachGroup.children.isEmpty())
+    {
+        rootGroup.children.append(approachGroup);
+    }
+    if (!machiningGroup.children.isEmpty())
+    {
+        rootGroup.children.append(machiningGroup);
+    }
+    if (!retractGroup.children.isEmpty())
+    {
+        rootGroup.children.append(retractGroup);
+    }
+    if (!rootGroup.children.isEmpty())
+    {
+        currentProgram().addRootNode(rootGroup);
+    }
+
+    if (currentProgram().instructionCount() == startCount)
+    {
+        return 0;
+    }
+
+    syncProgramToSimulator();
+    refreshInstructionLists();
+    notifyProgramChanged();
+
+    const int newIndex = currentProgram().instructionCount() - 1;
+    if (QTreeWidgetItem* item = findItemByFlatIndex(newIndex))
+    {
+        programTree_->setCurrentItem(item);
+    }
+    activateInstructionProperties(newIndex);
+    return currentProgram().instructionCount() - startCount;
 }
 
 void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
@@ -652,23 +985,37 @@ void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
         return;
     }
 
+    if (type == RobotMotionInstructionType::Group)
+    {
+        currentProgram().addGroup(tr("分组_%1").arg(currentProgram().roots().size() + 1));
+        syncProgramToSimulator();
+        refreshInstructionLists();
+        notifyProgramChanged();
+        if (programTree_ && programTree_->topLevelItemCount() > 0)
+        {
+            programTree_->setCurrentItem(programTree_->topLevelItem(programTree_->topLevelItemCount() - 1));
+        }
+        return;
+    }
+
     RobotMotionInstruction instruction;
     instruction.type = type;
     instruction.name = QStringLiteral("%1_%2")
         .arg(robotMotionInstructionTypeLabel(type))
-        .arg(program_.instructionCount() + 1);
+        .arg(currentProgram().instructionCount() + 1);
 
     if (robotInstructionIsMotion(type))
     {
-        instruction.target = currentEndEffectorPose();
+        instruction.target = currentTcpTargetInUserFrame();
+        stampMotionInstructionFrameContext(instruction);
         if (type == RobotMotionInstructionType::Circular)
         {
             // Circular 只存：via（中间点）+ target（终点）。
             // 仿真起点取上一条运动终点，无则当前末端。
-            Pose6d startPose = currentEndEffectorPose();
-            for (int index = program_.instructionCount() - 1; index >= 0; --index)
+            Pose6d startPose = instruction.target;
+            for (int index = currentProgram().instructionCount() - 1; index >= 0; --index)
             {
-                const RobotMotionInstruction& previous = program_.instructions()[index];
+                const RobotMotionInstruction& previous = currentProgram().instructions()[index];
                 if (robotInstructionIsMotion(previous.type))
                 {
                     startPose = previous.target;
@@ -693,9 +1040,21 @@ void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
         }
         attachInstructionPoseWaypoints(instruction);
     }
-    else
+    else if (type == RobotMotionInstructionType::Call)
     {
-        // 逻辑指令：无三维点位，但分配稳定 id，挂到数据管理器「轨迹点」。
+        instruction.sceneObjectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        instruction.durationMs = 0;
+        for (const RobotArmProgramEntry& entry : programSet_.programs())
+        {
+            if (entry.id != programSet_.activeProgramId())
+            {
+                instruction.calledProgramId = entry.id;
+                break;
+            }
+        }
+    }
+    else if (robotInstructionIsLogic(type))
+    {
         instruction.sceneObjectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         switch (type)
         {
@@ -710,25 +1069,28 @@ void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
             instruction.durationMs = 200;
             instruction.actionSignal = QStringLiteral("DO1");
             break;
-        case RobotMotionInstructionType::AttachFrame:
+        case RobotMotionInstructionType::SetUserFrame:
             instruction.durationMs = 200;
-            instruction.attachFrameId = QStringLiteral("tool");
-            instruction.attachParentId = QStringLiteral("flange");
+            instruction.frameEntryId = frameSet_.activeUserFrameId();
+            break;
+        case RobotMotionInstructionType::SetToolFrame:
+            instruction.durationMs = 200;
+            instruction.frameEntryId = frameSet_.activeToolFrameId();
             break;
         default:
             break;
         }
     }
 
-    program_.addInstruction(instruction);
+    currentProgram().addInstruction(instruction);
     syncProgramToSimulator();
     refreshInstructionLists();
     notifyProgramChanged();
 
-    const int newIndex = program_.instructionCount() - 1;
-    if (programTree_ && newIndex >= 0 && newIndex < programTree_->topLevelItemCount())
+    const int newIndex = currentProgram().instructionCount() - 1;
+    if (QTreeWidgetItem* item = findItemByFlatIndex(newIndex))
     {
-        programTree_->setCurrentItem(programTree_->topLevelItem(newIndex));
+        programTree_->setCurrentItem(item);
     }
     activateInstructionProperties(newIndex);
 }
@@ -745,27 +1107,35 @@ void RobotArmParamsPanel::removeWaypointForInstruction(const RobotMotionInstruct
     }
 }
 
-void RobotArmParamsPanel::removeInstructionAt(int index)
+void RobotArmParamsPanel::removeNodeAtPath(const QVector<int>& path)
 {
-    if (index < 0 || index >= program_.instructionCount())
+    const RobotProgramNode* node = currentProgram().nodeAt(path);
+    if (!node)
     {
         return;
     }
 
-    if (selectedInstructionIndex_ == index)
+    removeWaypointsForNode(*node);
+    const int flatIndex = currentProgram().pathToFlatIndex(path);
+    if (selectedInstructionIndex_ == flatIndex)
     {
         selectedInstructionIndex_ = -1;
+        selectedNodePath_.clear();
     }
-    else if (selectedInstructionIndex_ > index)
+    else if (flatIndex >= 0 && selectedInstructionIndex_ > flatIndex)
     {
         --selectedInstructionIndex_;
     }
 
-    removeWaypointForInstruction(program_.instructions()[index]);
-    program_.removeInstruction(index);
+    currentProgram().removeAtPath(path);
     syncProgramToSimulator();
     refreshInstructionLists();
     notifyProgramChanged();
+}
+
+void RobotArmParamsPanel::removeInstructionAt(int index)
+{
+    removeNodeAtPath(currentProgram().flatIndexToPath(index));
 }
 
 void RobotArmParamsPanel::onProgramListContextMenu(const QPoint& position)
@@ -776,16 +1146,32 @@ void RobotArmParamsPanel::onProgramListContextMenu(const QPoint& position)
     }
 
     QTreeWidgetItem* item = programTree_->itemAt(position);
+    const bool isGroupItem = item && item->data(0, kRoleIsGroup).toBool();
     QMenu menu(this);
-    QAction* deleteAction = menu.addAction(tr("删除指令"));
+    if (isGroupItem)
+    {
+        QAction* renameAction = menu.addAction(tr("重命名分组"));
+        connect(renameAction, &QAction::triggered, this, &RobotArmParamsPanel::onRenameGroupRequested);
+        menu.addSeparator();
+    }
+    QAction* deleteAction = menu.addAction(isGroupItem ? tr("删除分组") : tr("删除指令"));
     deleteAction->setEnabled(item != nullptr);
     QAction* clearAction = menu.addAction(tr("清空程序"));
-    clearAction->setEnabled(program_.instructionCount() > 0);
+    clearAction->setEnabled(!currentProgram().roots().isEmpty());
 
+    renameGroupPath_ = isGroupItem ? nodePathFromItem(item) : QVector<int>{};
     QAction* chosen = menu.exec(programTree_->viewport()->mapToGlobal(position));
     if (chosen == deleteAction && item != nullptr)
     {
-        removeInstructionAt(instructionIndexFromItem(item));
+        const QVector<int> path = nodePathFromItem(item);
+        if (!path.isEmpty())
+        {
+            removeNodeAtPath(path);
+        }
+        else
+        {
+            removeInstructionAt(instructionIndexFromItem(item));
+        }
     }
     else if (chosen == clearAction)
     {
@@ -816,8 +1202,8 @@ void RobotArmParamsPanel::onProgramTreeItemClicked(QTreeWidgetItem* item, int co
     const QString sceneObjectId = item->data(0, kRoleSceneObjectId).toString();
     if (!sceneObjectId.isEmpty() &&
         instructionIndex >= 0 &&
-        instructionIndex < program_.instructionCount() &&
-        robotInstructionIsMotion(program_.instructions()[instructionIndex].type))
+        instructionIndex < currentProgram().instructionCount() &&
+        robotInstructionIsMotion(currentProgram().instructions()[instructionIndex].type))
     {
         emit poseWaypointActivateRequested(sceneObjectId);
     }
@@ -828,26 +1214,38 @@ void RobotArmParamsPanel::onProgramTreeItemClicked(QTreeWidgetItem* item, int co
     }
 
     const QString pointRole = item->data(0, kRolePointRole).toString();
-    if (pointRole == QLatin1String(kPointRoleLogic))
+    if (pointRole == QLatin1String(kPointRoleLogic) || pointRole == QLatin1String(kPointRoleCall))
     {
         return;
     }
 
-    if (instructionIndex < 0 || instructionIndex >= program_.instructionCount())
+    if (instructionIndex < 0 || instructionIndex >= currentProgram().instructionCount())
     {
         return;
     }
 
-    const RobotMotionInstruction& instruction = program_.instructions()[instructionIndex];
-    if (!robotInstructionIsMotion(instruction.type))
+    const RobotMotionInstruction& sourceInstruction = currentProgram().instructions()[instructionIndex];
+    if (!robotInstructionIsMotion(sourceInstruction.type))
     {
         return;
     }
 
+    RobotMotionInstruction instruction = sourceInstruction;
+    backfillMotionInstructionFramesForPlay(instruction);
+
+    const RobotProgramFrameContext frameContext = RobotProgramFrameContext::fromProgramPrefix(
+        currentProgram(),
+        instructionIndex,
+        frameSet_);
     const Pose6d& targetPose =
         (pointRole == QLatin1String(kPointRoleVia)) ? instruction.via : instruction.target;
+    const Pose6d flangeGoal = RobotArmFrameKinematics::motionInstructionToFlangeInBase(
+        instruction,
+        targetPose,
+        frameSet_,
+        frameContext);
     QString ikError;
-    if (!arm_->computeInverseKinematics(RobotTransform3d::fromPose(targetPose), &ikError))
+    if (!arm_->computeInverseKinematics(RobotTransform3d::fromPose(flangeGoal), &ikError))
     {
         if (programStatusLabel_)
         {
@@ -865,14 +1263,35 @@ void RobotArmParamsPanel::onProgramTreeItemClicked(QTreeWidgetItem* item, int co
     }
 }
 
+void RobotArmParamsPanel::clearInstructionSelection()
+{
+    const bool treeHasSelection = programTree_ && programTree_->currentItem();
+    if (selectedInstructionIndex_ < 0 && !treeHasSelection)
+    {
+        return;
+    }
+
+    if (!programTree_)
+    {
+        selectedInstructionIndex_ = -1;
+        selectedNodePath_.clear();
+        emit instructionSelectionCleared();
+        return;
+    }
+
+    const QSignalBlocker blocker(programTree_);
+    programTree_->clearSelection();
+    programTree_->setCurrentItem(nullptr);
+    selectedNodePath_.clear();
+    activateInstructionProperties(-1);
+}
+
 void RobotArmParamsPanel::onClearInstructions()
 {
-    for (int index = 0; index < program_.instructionCount(); ++index)
-    {
-        removeWaypointForInstruction(program_.instructions()[index]);
-    }
-    program_.clear();
+    removeWaypointsForProgram(currentProgram());
+    currentProgram().clear();
     selectedInstructionIndex_ = -1;
+    selectedNodePath_.clear();
     syncProgramToSimulator();
     refreshInstructionLists();
     notifyProgramChanged();
@@ -880,17 +1299,56 @@ void RobotArmParamsPanel::onClearInstructions()
 
 void RobotArmParamsPanel::activateInstructionProperties(int instructionIndex)
 {
-    if (instructionIndex < 0 || instructionIndex >= program_.instructionCount())
+    if (instructionIndex < 0 || instructionIndex >= currentProgram().instructionCount())
     {
         selectedInstructionIndex_ = -1;
+        selectedNodePath_.clear();
+        emit instructionSelectionCleared();
         return;
     }
 
     selectedInstructionIndex_ = instructionIndex;
-    const RobotMotionInstruction& instruction = program_.instructions()[instructionIndex];
-    if (robotInstructionIsLogic(instruction.type))
+    const RobotMotionInstruction& instruction = currentProgram().instructions()[instructionIndex];
+    if (instruction.type == RobotMotionInstructionType::Call)
+    {
+        QStringList programIds;
+        QStringList programNames;
+        buildCallableProgramLists(&programIds, &programNames);
+        emit callInstructionActivateRequested(instructionIndex, instruction, programIds, programNames);
+    }
+    else if (instruction.type == RobotMotionInstructionType::Wait ||
+             instruction.type == RobotMotionInstructionType::On ||
+             instruction.type == RobotMotionInstructionType::Off)
     {
         emit logicInstructionActivateRequested(instructionIndex, instruction);
+    }
+    else if (instruction.type == RobotMotionInstructionType::SetUserFrame ||
+             instruction.type == RobotMotionInstructionType::SetToolFrame)
+    {
+        emit frameInstructionActivateRequested(instructionIndex, instruction, frameSet_);
+    }
+}
+
+void RobotArmParamsPanel::buildCallableProgramLists(
+    QStringList* programIds,
+    QStringList* programNames) const
+{
+    if (!programIds || !programNames)
+    {
+        return;
+    }
+
+    programIds->clear();
+    programNames->clear();
+    const QString activeId = programSet_.activeProgramId();
+    for (const RobotArmProgramEntry& entry : programSet_.programs())
+    {
+        if (entry.id == activeId)
+        {
+            continue;
+        }
+        programIds->append(entry.id);
+        programNames->append(entry.name);
     }
 }
 
@@ -898,22 +1356,24 @@ void RobotArmParamsPanel::applyLogicInstructionEdit(
     int index,
     const RobotMotionInstruction& edited)
 {
-    if (index < 0 || index >= program_.instructionCount())
+    if (!currentProgram().mutateInstructionAtFlatIndex(index, [&](RobotMotionInstruction& instruction) {
+            if (instruction.type != RobotMotionInstructionType::Wait &&
+                instruction.type != RobotMotionInstructionType::On &&
+                instruction.type != RobotMotionInstructionType::Off)
+            {
+                return;
+            }
+            if (instruction.type != edited.type)
+            {
+                return;
+            }
+            instruction.name = edited.name;
+            instruction.durationMs = std::max(100, edited.durationMs);
+            instruction.actionSignal = edited.actionSignal;
+        }))
     {
         return;
     }
-
-    RobotMotionInstruction& instruction = program_.instructions()[index];
-    if (!robotInstructionIsLogic(instruction.type) || instruction.type != edited.type)
-    {
-        return;
-    }
-
-    instruction.name = edited.name;
-    instruction.durationMs = std::max(100, edited.durationMs);
-    instruction.actionSignal = edited.actionSignal;
-    instruction.attachFrameId = edited.attachFrameId;
-    instruction.attachParentId = edited.attachParentId;
 
     selectedInstructionIndex_ = index;
     syncProgramToSimulator();
@@ -922,16 +1382,47 @@ void RobotArmParamsPanel::applyLogicInstructionEdit(
     if (programStatusLabel_)
     {
         programStatusLabel_->setText(
-            tr("已更新 %1 属性").arg(robotMotionInstructionTypeLabel(instruction.type)));
+            tr("已更新 %1 属性").arg(robotMotionInstructionTypeLabel(edited.type)));
+    }
+}
+
+void RobotArmParamsPanel::applyCallInstructionEdit(
+    int index,
+    const RobotMotionInstruction& edited)
+{
+    if (!currentProgram().mutateInstructionAtFlatIndex(index, [&](RobotMotionInstruction& instruction) {
+            if (instruction.type != RobotMotionInstructionType::Call ||
+                edited.type != RobotMotionInstructionType::Call)
+            {
+                return;
+            }
+            instruction.name = edited.name;
+            instruction.calledProgramId = edited.calledProgramId;
+            instruction.durationMs = 0;
+        }))
+    {
+        return;
+    }
+
+    selectedInstructionIndex_ = index;
+    syncProgramToSimulator();
+    refreshInstructionLists();
+    notifyProgramChanged();
+    const RobotMotionInstruction& instruction = currentProgram().instructions()[index];
+    if (programStatusLabel_)
+    {
+        const RobotArmProgramEntry* target = programSet_.findEntry(instruction.calledProgramId);
+        programStatusLabel_->setText(
+            tr("已更新 CALL → %1").arg(target ? target->name : instruction.calledProgramId));
     }
 }
 
 void RobotArmParamsPanel::notifyProgramChanged()
 {
-    emit programChanged(program_);
+    emit programChanged(programSet_);
 }
 
-Pose6d RobotArmParamsPanel::currentEndEffectorPose() const
+Pose6d RobotArmParamsPanel::currentFlangePose() const
 {
     if (!arm_)
     {
@@ -940,11 +1431,79 @@ Pose6d RobotArmParamsPanel::currentEndEffectorPose() const
     return arm_->endEffectorPose();
 }
 
+Pose6d RobotArmParamsPanel::currentTcpPoseInBase() const
+{
+    if (!arm_)
+    {
+        return Pose6d{};
+    }
+    return RobotArmFrameKinematics::activeToolTcpInBase(arm_->endEffectorPose(), frameSet_);
+}
+
+Pose6d RobotArmParamsPanel::currentTcpTargetInUserFrame() const
+{
+    const RobotArmFrameEntry* userFrame = frameSet_.findEntry(frameSet_.activeUserFrameId());
+    const RobotArmFrameEntry* toolFrame = frameSet_.findEntry(frameSet_.activeToolFrameId());
+    if (!arm_ || !userFrame || !toolFrame)
+    {
+        return currentTcpPoseInBase();
+    }
+    return RobotArmFrameKinematics::flangeInBaseToTcpInUserFrame(
+        currentFlangePose(),
+        *userFrame,
+        *toolFrame);
+}
+
+Pose6d RobotArmParamsPanel::waypointDisplayPose(
+    const RobotMotionInstruction& instruction,
+    const Pose6d& storedPose) const
+{
+    RobotProgramFrameContext context = RobotProgramFrameContext::fromFrameSet(frameSet_);
+    return RobotArmFrameKinematics::motionTargetToTcpInBase(
+        storedPose,
+        instruction.targetInUserFrame,
+        frameSet_,
+        context,
+        instruction.userFrameEntryId);
+}
+
+void RobotArmParamsPanel::stampMotionInstructionFrameContext(RobotMotionInstruction& instruction) const
+{
+    if (!robotInstructionIsMotion(instruction.type))
+    {
+        return;
+    }
+    instruction.userFrameEntryId = frameSet_.activeUserFrameId();
+    instruction.toolFrameEntryId = frameSet_.activeToolFrameId();
+    instruction.targetInUserFrame = true;
+}
+
+Pose6d RobotArmParamsPanel::waypointStoredPoseFromDisplay(const Pose6d& displayPose) const
+{
+    const RobotArmFrameEntry* userFrame = frameSet_.findEntry(frameSet_.activeUserFrameId());
+    if (!userFrame)
+    {
+        return displayPose;
+    }
+    return RobotArmFrameKinematics::tcpInBaseToTcpInUserFrame(displayPose, *userFrame);
+}
+
 QString RobotArmParamsPanel::formatInstructionSummary(
     const RobotMotionInstruction& instruction,
-    int index) const
+    int displayNumber) const
 {
     const QString typeLabel = robotMotionInstructionTypeLabel(instruction.type);
+    if (instruction.type == RobotMotionInstructionType::SetUserFrame ||
+        instruction.type == RobotMotionInstructionType::SetToolFrame)
+    {
+        const RobotArmFrameEntry* entry = frameSet_.findEntry(instruction.frameEntryId);
+        const QString frameName = entry ? entry->name : QStringLiteral("(未指定)");
+        const QString prefix = instruction.type == RobotMotionInstructionType::SetUserFrame
+            ? QStringLiteral("SetUF")
+            : QStringLiteral("SetTool");
+        return QStringLiteral("%1. [%2] %3").arg(displayNumber).arg(prefix).arg(frameName);
+    }
+
     if (robotInstructionIsLogic(instruction.type))
     {
         QString detail;
@@ -960,59 +1519,80 @@ QString RobotArmParamsPanel::formatInstructionSummary(
                 ? QStringLiteral("(未指定信号)")
                 : instruction.actionSignal;
             break;
-        case RobotMotionInstructionType::AttachFrame:
-            detail = QStringLiteral("%1 -> %2")
-                .arg(instruction.attachFrameId.isEmpty()
-                    ? QStringLiteral("frame")
-                    : instruction.attachFrameId)
-                .arg(instruction.attachParentId.isEmpty()
-                    ? QStringLiteral("parent")
-                    : instruction.attachParentId);
-            break;
         default:
             detail = instructionDescription(instruction.type);
             break;
         }
-        QString summary = QStringLiteral("%1. [%2] %3")
-            .arg(index + 1)
+        return QStringLiteral("%1. [%2] %3")
+            .arg(displayNumber)
             .arg(typeLabel)
             .arg(detail);
-        if (!instruction.name.isEmpty())
-        {
-            summary += QStringLiteral("  (%1)").arg(instruction.name);
-        }
-        return summary;
+    }
+
+    if (instruction.type == RobotMotionInstructionType::Call)
+    {
+        const RobotArmProgramEntry* target = programSet_.findEntry(instruction.calledProgramId);
+        const QString programName = target
+            ? target->name
+            : (instruction.calledProgramId.isEmpty()
+                ? QStringLiteral("(未指定程序)")
+                : instruction.calledProgramId);
+        return QStringLiteral("%1. [CALL] %2").arg(displayNumber).arg(programName);
     }
 
     const auto formatMm = [](double meters) {
         return QString::number(metersToMillimeters(meters), 'f', 1);
     };
-    if (instruction.type == RobotMotionInstructionType::Circular)
+    const auto formatDeg = [](double degrees) {
+        return QString::number(degrees, 'f', 1);
+    };
+    const auto formatPoseSummary = [&](const Pose6d& pose) {
+        return QStringLiteral("X=%1 Y=%2 Z=%3 Rx=%4 Ry=%5 Rz=%6")
+            .arg(formatMm(pose.x))
+            .arg(formatMm(pose.y))
+            .arg(formatMm(pose.z))
+            .arg(formatDeg(pose.rx))
+            .arg(formatDeg(pose.ry))
+            .arg(formatDeg(pose.rz));
+    };
+
+    QString frameSuffix;
+    if (instruction.targetInUserFrame)
     {
-        QString summary = QStringLiteral("%1. [%2] 终点  X=%3 Y=%4 Z=%5 mm")
-            .arg(index + 1)
-            .arg(typeLabel)
-            .arg(formatMm(instruction.target.x))
-            .arg(formatMm(instruction.target.y))
-            .arg(formatMm(instruction.target.z));
-        if (!instruction.name.isEmpty())
-        {
-            summary = instruction.name + QStringLiteral(" — ") + summary;
-        }
-        return summary;
+        const RobotArmFrameEntry* userFrame = frameSet_.findEntry(instruction.userFrameEntryId);
+        const RobotArmFrameEntry* toolFrame =
+            RobotArmFrameKinematics::resolveMotionToolFrameEntry(
+                frameSet_,
+                RobotProgramFrameContext::fromFrameSet(frameSet_),
+                instruction.toolFrameEntryId);
+        const QString ufName = userFrame ? userFrame->name : QStringLiteral("UF");
+        const QString utName = toolFrame ? toolFrame->name : QStringLiteral("UT");
+        frameSuffix = QStringLiteral(" [%1/%2]").arg(ufName, utName);
     }
 
-    QString summary = QStringLiteral("%1. [%2] 终点  X=%3 Y=%4 Z=%5 mm")
-        .arg(index + 1)
-        .arg(typeLabel)
-        .arg(formatMm(instruction.target.x))
-        .arg(formatMm(instruction.target.y))
-        .arg(formatMm(instruction.target.z));
-    if (!instruction.name.isEmpty())
+    if (instruction.type == RobotMotionInstructionType::Circular)
     {
-        summary = instruction.name + QStringLiteral(" — ") + summary;
+        return QStringLiteral("%1. [%2] 终点 %3 mm%4")
+            .arg(displayNumber)
+            .arg(typeLabel)
+            .arg(formatPoseSummary(instruction.target))
+            .arg(frameSuffix);
     }
-    return summary;
+
+    return QStringLiteral("%1. [%2] 终点 %3 mm%4")
+        .arg(displayNumber)
+        .arg(typeLabel)
+        .arg(formatPoseSummary(instruction.target))
+        .arg(frameSuffix);
+}
+
+QString RobotArmParamsPanel::formatGroupSummary(const QString& groupName, int displayNumber) const
+{
+    const QString label = groupName.isEmpty() ? tr("(未命名分组)") : groupName;
+    return QStringLiteral("%1. [%2] %3")
+        .arg(displayNumber)
+        .arg(robotMotionInstructionTypeLabel(RobotMotionInstructionType::Group))
+        .arg(label);
 }
 
 QString RobotArmParamsPanel::formatViaSummary(const RobotMotionInstruction& instruction) const
@@ -1020,10 +1600,16 @@ QString RobotArmParamsPanel::formatViaSummary(const RobotMotionInstruction& inst
     const auto formatMm = [](double meters) {
         return QString::number(metersToMillimeters(meters), 'f', 1);
     };
-    return QStringLiteral("Circular 中间点  X=%1 Y=%2 Z=%3 mm")
+    const auto formatDeg = [](double degrees) {
+        return QString::number(degrees, 'f', 1);
+    };
+    return QStringLiteral("Circular 中间点 X=%1 Y=%2 Z=%3 Rx=%4 Ry=%5 Rz=%6 mm")
         .arg(formatMm(instruction.via.x))
         .arg(formatMm(instruction.via.y))
-        .arg(formatMm(instruction.via.z));
+        .arg(formatMm(instruction.via.z))
+        .arg(formatDeg(instruction.via.rx))
+        .arg(formatDeg(instruction.via.ry))
+        .arg(formatDeg(instruction.via.rz));
 }
 
 int RobotArmParamsPanel::instructionIndexFromItem(const QTreeWidgetItem* item) const
@@ -1032,10 +1618,40 @@ int RobotArmParamsPanel::instructionIndexFromItem(const QTreeWidgetItem* item) c
     {
         return -1;
     }
-    const QTreeWidgetItem* root = item->parent() ? item->parent() : item;
     bool ok = false;
-    const int index = root->data(0, kRoleInstructionIndex).toInt(&ok);
+    const int index = item->data(0, kRoleInstructionIndex).toInt(&ok);
     return ok ? index : -1;
+}
+
+QVector<int> RobotArmParamsPanel::nodePathFromItem(const QTreeWidgetItem* item) const
+{
+    if (!item)
+    {
+        return {};
+    }
+    return RobotRobotProgram::pathFromString(item->data(0, kRoleNodePath).toString());
+}
+
+QTreeWidgetItem* RobotArmParamsPanel::findItemBySceneObjectIdRecursive(
+    QTreeWidgetItem* item,
+    const QString& id) const
+{
+    if (!item || id.isEmpty())
+    {
+        return nullptr;
+    }
+    if (item->data(0, kRoleSceneObjectId).toString() == id)
+    {
+        return item;
+    }
+    for (int childIndex = 0; childIndex < item->childCount(); ++childIndex)
+    {
+        if (QTreeWidgetItem* found = findItemBySceneObjectIdRecursive(item->child(childIndex), id))
+        {
+            return found;
+        }
+    }
+    return nullptr;
 }
 
 QTreeWidgetItem* RobotArmParamsPanel::findItemBySceneObjectId(const QString& id) const
@@ -1047,25 +1663,156 @@ QTreeWidgetItem* RobotArmParamsPanel::findItemBySceneObjectId(const QString& id)
 
     for (int index = 0; index < programTree_->topLevelItemCount(); ++index)
     {
-        QTreeWidgetItem* top = programTree_->topLevelItem(index);
-        if (!top)
+        if (QTreeWidgetItem* found = findItemBySceneObjectIdRecursive(programTree_->topLevelItem(index), id))
         {
-            continue;
-        }
-        if (top->data(0, kRoleSceneObjectId).toString() == id)
-        {
-            return top;
-        }
-        for (int childIndex = 0; childIndex < top->childCount(); ++childIndex)
-        {
-            QTreeWidgetItem* child = top->child(childIndex);
-            if (child && child->data(0, kRoleSceneObjectId).toString() == id)
-            {
-                return child;
-            }
+            return found;
         }
     }
     return nullptr;
+}
+
+QTreeWidgetItem* RobotArmParamsPanel::findItemByFlatIndex(int flatIndex) const
+{
+    if (!programTree_ || flatIndex < 0)
+    {
+        return nullptr;
+    }
+
+    const QVector<int> path = currentProgram().flatIndexToPath(flatIndex);
+    return findItemByNodePath(path);
+}
+
+QTreeWidgetItem* RobotArmParamsPanel::findItemByNodePath(const QVector<int>& path) const
+{
+    if (!programTree_ || path.isEmpty())
+    {
+        return nullptr;
+    }
+
+    QTreeWidgetItem* item = nullptr;
+    for (int index : path)
+    {
+        if (!item)
+        {
+            if (index < 0 || index >= programTree_->topLevelItemCount())
+            {
+                return nullptr;
+            }
+            item = programTree_->topLevelItem(index);
+        }
+        else
+        {
+            if (index < 0 || index >= item->childCount())
+            {
+                return nullptr;
+            }
+            item = item->child(index);
+        }
+    }
+    return item;
+}
+
+void RobotArmParamsPanel::buildProgramTreeItems(
+    QTreeWidgetItem* parentItem,
+    const QVector<RobotProgramNode>& nodes,
+    const QVector<int>& parentPathPrefix)
+{
+    for (int index = 0; index < nodes.size(); ++index)
+    {
+        const RobotProgramNode& node = nodes[index];
+        QVector<int> path = parentPathPrefix;
+        path.append(index);
+        const int displayNumber = index + 1;
+        const QString pathText = RobotRobotProgram::pathToString(path);
+
+        if (node.isGroup())
+        {
+            auto* item = parentItem ? new QTreeWidgetItem(parentItem) : new QTreeWidgetItem(programTree_);
+            item->setText(0, formatGroupSummary(node.groupName, displayNumber));
+            item->setData(0, kRoleIsGroup, true);
+            item->setData(0, kRoleNodePath, pathText);
+            item->setExpanded(true);
+            buildProgramTreeItems(item, node.children, path);
+            continue;
+        }
+
+        const int flatIndex = currentProgram().pathToFlatIndex(path);
+        const RobotMotionInstruction& instruction = node.instruction;
+        auto* item = parentItem ? new QTreeWidgetItem(parentItem) : new QTreeWidgetItem(programTree_);
+        item->setText(0, formatInstructionSummary(instruction, displayNumber));
+        item->setData(0, kRoleInstructionIndex, flatIndex);
+        item->setData(0, kRoleNodePath, pathText);
+        item->setData(0, kRoleIsGroup, false);
+
+        QString pointRole = QString::fromLatin1(kPointRoleTarget);
+        if (robotInstructionIsLogic(instruction.type))
+        {
+            pointRole = QString::fromLatin1(kPointRoleLogic);
+        }
+        else if (instruction.type == RobotMotionInstructionType::Call)
+        {
+            pointRole = QString::fromLatin1(kPointRoleCall);
+        }
+        item->setData(0, kRolePointRole, pointRole);
+        item->setData(0, kRoleSceneObjectId, instruction.sceneObjectId);
+
+        if (instruction.type == RobotMotionInstructionType::Circular &&
+            !instruction.viaSceneObjectId.isEmpty())
+        {
+            auto* viaItem = new QTreeWidgetItem(item);
+            viaItem->setText(0, formatViaSummary(instruction));
+            viaItem->setData(0, kRoleInstructionIndex, flatIndex);
+            viaItem->setData(0, kRolePointRole, QString::fromLatin1(kPointRoleVia));
+            viaItem->setData(0, kRoleSceneObjectId, instruction.viaSceneObjectId);
+            viaItem->setData(0, kRoleNodePath, pathText);
+            item->setExpanded(true);
+        }
+    }
+}
+
+void RobotArmParamsPanel::refreshInstructionLists()
+{
+    if (!programTree_)
+    {
+        return;
+    }
+
+    const int previousIndex = selectedInstructionIndex_;
+    const QString previousId = programTree_->currentItem()
+        ? programTree_->currentItem()->data(0, kRoleSceneObjectId).toString()
+        : QString();
+    const QVector<int> previousPath = nodePathFromItem(programTree_->currentItem());
+
+    const QSignalBlocker blocker(programTree_);
+    programTree_->clear();
+    buildProgramTreeItems(nullptr, currentProgram().roots(), {});
+
+    if (!previousId.isEmpty())
+    {
+        if (QTreeWidgetItem* previous = findItemBySceneObjectId(previousId))
+        {
+            programTree_->setCurrentItem(previous);
+        }
+    }
+    else if (!previousPath.isEmpty())
+    {
+        if (QTreeWidgetItem* previous = findItemByNodePath(previousPath))
+        {
+            programTree_->setCurrentItem(previous);
+        }
+    }
+    else if (previousIndex >= 0)
+    {
+        if (QTreeWidgetItem* previous = findItemByFlatIndex(previousIndex))
+        {
+            programTree_->setCurrentItem(previous);
+        }
+    }
+
+    if (previousIndex >= 0 && previousIndex < currentProgram().instructionCount())
+    {
+        selectedInstructionIndex_ = previousIndex;
+    }
 }
 
 void RobotArmParamsPanel::highlightPoseWaypoint(const QString& id)
@@ -1090,60 +1837,312 @@ void RobotArmParamsPanel::highlightPoseWaypoint(const QString& id)
     programTree_->scrollToItem(item);
 }
 
-void RobotArmParamsPanel::refreshInstructionLists()
+void RobotArmParamsPanel::rebuildProgramTabs()
 {
-    if (!programTree_)
+    if (!programTabs_)
     {
         return;
     }
 
-    const int previousIndex = selectedInstructionIndex_;
-    const QString previousId = programTree_->currentItem()
-        ? programTree_->currentItem()->data(0, kRoleSceneObjectId).toString()
-        : QString();
-
-    const QSignalBlocker blocker(programTree_);
-    programTree_->clear();
-    for (int index = 0; index < program_.instructionCount(); ++index)
+    switchingProgramTab_ = true;
+    const QSignalBlocker blocker(programTabs_);
+    const QString previousActiveId = programSet_.activeProgramId();
+    while (programTabs_->count() > 0)
     {
-        const RobotMotionInstruction& instruction = program_.instructions()[index];
-        auto* item = new QTreeWidgetItem(programTree_);
-        item->setText(0, formatInstructionSummary(instruction, index));
-        item->setData(0, kRoleInstructionIndex, index);
-        item->setData(
-            0,
-            kRolePointRole,
-            QString::fromLatin1(
-                robotInstructionIsLogic(instruction.type) ? kPointRoleLogic : kPointRoleTarget));
-        item->setData(0, kRoleSceneObjectId, instruction.sceneObjectId);
+        QWidget* page = programTabs_->widget(0);
+        programTabs_->removeTab(0);
+        delete page;
+    }
 
+    for (const RobotArmProgramEntry& entry : programSet_.programs())
+    {
+        programTabs_->addTab(new QWidget(programTabs_), entry.name);
+    }
+
+    if (programTabs_->count() > 0)
+    {
+        const int tabIndex = programTabIndexForId(previousActiveId);
+        programTabs_->setCurrentIndex(tabIndex >= 0 ? tabIndex : 0);
+        programSet_.setActiveProgramId(programIdForTabIndex(programTabs_->currentIndex()));
+        if (programTabs_->tabBar())
+        {
+            programTabs_->tabBar()->setTabButton(0, QTabBar::RightSide, nullptr);
+        }
+    }
+    switchingProgramTab_ = false;
+}
+
+int RobotArmParamsPanel::programTabIndexForId(const QString& programId) const
+{
+    for (int index = 0; index < programSet_.programCount(); ++index)
+    {
+        if (programSet_.programs()[index].id == programId)
+        {
+            return index;
+        }
+    }
+    return -1;
+}
+
+QString RobotArmParamsPanel::programIdForTabIndex(int tabIndex) const
+{
+    if (tabIndex < 0 || tabIndex >= programSet_.programCount())
+    {
+        return QString();
+    }
+    return programSet_.programs()[tabIndex].id;
+}
+
+void RobotArmParamsPanel::removeWaypointsForNode(const RobotProgramNode& node)
+{
+    if (node.isGroup())
+    {
+        for (const RobotProgramNode& child : node.children)
+        {
+            removeWaypointsForNode(child);
+        }
+        return;
+    }
+
+    removeWaypointForInstruction(node.instruction);
+}
+
+void RobotArmParamsPanel::removeWaypointsForProgram(const RobotRobotProgram& program)
+{
+    for (const RobotProgramNode& node : program.roots())
+    {
+        removeWaypointsForNode(node);
+    }
+}
+
+void RobotArmParamsPanel::emitWaypointsForProgram(const RobotRobotProgram& program)
+{
+    if (!arm_)
+    {
+        return;
+    }
+
+    program.forEachInstructionNode([&](const RobotMotionInstruction& instruction, const QVector<int>&) {
+        if (!robotInstructionIsMotion(instruction.type))
+        {
+            return;
+        }
+        if (!instruction.sceneObjectId.isEmpty())
+        {
+            emit poseWaypointAdded(
+                instruction.sceneObjectId,
+                instruction.name,
+                waypointDisplayPose(instruction, instruction.target),
+                arm_->id());
+        }
         if (instruction.type == RobotMotionInstructionType::Circular &&
             !instruction.viaSceneObjectId.isEmpty())
         {
-            auto* viaItem = new QTreeWidgetItem(item);
-            viaItem->setText(0, formatViaSummary(instruction));
-            viaItem->setData(0, kRoleInstructionIndex, index);
-            viaItem->setData(0, kRolePointRole, QString::fromLatin1(kPointRoleVia));
-            viaItem->setData(0, kRoleSceneObjectId, instruction.viaSceneObjectId);
-            item->setExpanded(true);
+            emit poseWaypointAdded(
+                instruction.viaSceneObjectId,
+                instruction.name + QStringLiteral("_via"),
+                waypointDisplayPose(instruction, instruction.via),
+                arm_->id());
         }
+    });
+}
+
+void RobotArmParamsPanel::refreshActiveProgramWaypoints()
+{
+    if (!arm_)
+    {
+        return;
     }
 
-    if (!previousId.isEmpty())
+    for (const RobotArmProgramEntry& entry : programSet_.programs())
     {
-        if (QTreeWidgetItem* previous = findItemBySceneObjectId(previousId))
+        if (entry.id != programSet_.activeProgramId())
         {
-            programTree_->setCurrentItem(previous);
+            removeWaypointsForProgram(entry.program);
         }
     }
-    else if (previousIndex >= 0 && previousIndex < programTree_->topLevelItemCount())
+
+    const RobotArmProgramEntry* activeEntry = programSet_.activeEntry();
+    if (!activeEntry)
     {
-        programTree_->setCurrentItem(programTree_->topLevelItem(previousIndex));
+        return;
     }
 
-    if (previousIndex >= 0 && previousIndex < program_.instructionCount())
+    removeWaypointsForProgram(activeEntry->program);
+    emitWaypointsForProgram(activeEntry->program);
+}
+
+void RobotArmParamsPanel::switchToProgramTab(const QString& programId, bool refreshWaypoints)
+{
+    if (programId.isEmpty() || !programSet_.findEntry(programId))
     {
-        selectedInstructionIndex_ = previousIndex;
+        return;
+    }
+
+    programSet_.setActiveProgramId(programId);
+    const int tabIndex = programTabIndexForId(programId);
+    if (programTabs_ && tabIndex >= 0 && programTabs_->currentIndex() != tabIndex)
+    {
+        switchingProgramTab_ = true;
+        programTabs_->setCurrentIndex(tabIndex);
+        switchingProgramTab_ = false;
+    }
+
+    selectedInstructionIndex_ = -1;
+    syncProgramToSimulator();
+    refreshInstructionLists();
+    if (refreshWaypoints)
+    {
+        refreshActiveProgramWaypoints();
+    }
+    notifyProgramChanged();
+}
+
+void RobotArmParamsPanel::onProgramTabChanged(int index)
+{
+    if (switchingProgramTab_ || index < 0)
+    {
+        return;
+    }
+
+    const QString programId = programIdForTabIndex(index);
+    if (programId.isEmpty() || programId == programSet_.activeProgramId())
+    {
+        return;
+    }
+
+    switchToProgramTab(programId, true);
+}
+
+void RobotArmParamsPanel::onAddSubProgram()
+{
+    if (!arm_)
+    {
+        return;
+    }
+
+    QString newProgramId;
+    if (!programSet_.addSubProgram(QString(), &newProgramId))
+    {
+        return;
+    }
+
+    RobotArmProgramEntry* entry = programSet_.findEntry(newProgramId);
+    if (entry)
+    {
+        entry->name = tr("子程序 %1").arg(programSet_.programCount() - 1);
+    }
+
+    rebuildProgramTabs();
+    switchToProgramTab(newProgramId, true);
+}
+
+void RobotArmParamsPanel::onProgramTabCloseRequested(int index)
+{
+    if (index <= 0)
+    {
+        return;
+    }
+
+    const QString programId = programIdForTabIndex(index);
+    if (programId.isEmpty() || programId == RobotArmProgramSet::mainProgramId())
+    {
+        return;
+    }
+
+    const RobotArmProgramEntry* closingEntry = programSet_.findEntry(programId);
+    if (closingEntry)
+    {
+        removeWaypointsForProgram(closingEntry->program);
+    }
+
+    QString error;
+    if (!programSet_.removeProgram(programId, &error))
+    {
+        if (programStatusLabel_ && !error.isEmpty())
+        {
+            programStatusLabel_->setText(error);
+        }
+        return;
+    }
+
+    rebuildProgramTabs();
+    switchToProgramTab(programSet_.activeProgramId(), false);
+    notifyProgramChanged();
+}
+
+void RobotArmParamsPanel::onProgramTabContextMenu(const QPoint& position)
+{
+    if (!programTabs_)
+    {
+        return;
+    }
+
+    QTabBar* tabBar = programTabs_->tabBar();
+    const int tabIndex = tabBar->tabAt(position);
+    if (tabIndex < 0)
+    {
+        return;
+    }
+
+    QMenu menu(this);
+    QAction* renameAction = menu.addAction(tr("重命名程序"));
+    if (menu.exec(tabBar->mapToGlobal(position)) != renameAction)
+    {
+        return;
+    }
+
+    renameProgramAtTab(tabIndex);
+}
+
+void RobotArmParamsPanel::renameProgramAtTab(int tabIndex)
+{
+    if (!programTabs_)
+    {
+        return;
+    }
+
+    const QString programId = programIdForTabIndex(tabIndex);
+    RobotArmProgramEntry* entry = programSet_.findEntry(programId);
+    if (!entry)
+    {
+        return;
+    }
+
+    bool accepted = false;
+    const QString newName = QInputDialog::getText(
+        this,
+        tr("重命名程序"),
+        tr("程序名称："),
+        QLineEdit::Normal,
+        entry->name,
+        &accepted);
+    if (!accepted)
+    {
+        return;
+    }
+
+    const QString trimmedName = newName.trimmed();
+    if (trimmedName.isEmpty())
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(tr("程序名称不能为空"));
+        }
+        return;
+    }
+
+    if (trimmedName == entry->name)
+    {
+        return;
+    }
+
+    entry->name = trimmedName;
+    programTabs_->setTabText(tabIndex, trimmedName);
+    notifyProgramChanged();
+    if (programStatusLabel_)
+    {
+        programStatusLabel_->setText(tr("已重命名程序：%1").arg(trimmedName));
     }
 }
 
@@ -1151,22 +2150,71 @@ void RobotArmParamsPanel::syncProgramToSimulator()
 {
     if (programSimulator_)
     {
-        programSimulator_->setProgram(program_);
+        programSimulator_->setProgramSet(programSet_);
+        programSimulator_->setFrameSet(frameSet_);
+        programSimulator_->setProgram(currentProgram());
     }
 }
 
-void RobotArmParamsPanel::playProgram(const RobotRobotProgram& program)
+void RobotArmParamsPanel::backfillMotionInstructionFramesForPlay(RobotMotionInstruction& instruction) const
+{
+    if (!robotInstructionIsMotion(instruction.type) || !instruction.targetInUserFrame)
+    {
+        return;
+    }
+
+    if (instruction.userFrameEntryId.isEmpty())
+    {
+        instruction.userFrameEntryId = frameSet_.activeUserFrameId();
+    }
+
+    if (instruction.toolFrameEntryId.isEmpty())
+    {
+        instruction.toolFrameEntryId = frameSet_.activeToolFrameId();
+    }
+}
+
+void RobotArmParamsPanel::backfillFrameInstructionForPlay(RobotMotionInstruction& instruction) const
+{
+    if (instruction.type == RobotMotionInstructionType::SetUserFrame)
+    {
+        if (instruction.frameEntryId.isEmpty() || !frameSet_.findEntry(instruction.frameEntryId))
+        {
+            instruction.frameEntryId = frameSet_.activeUserFrameId();
+        }
+        return;
+    }
+
+    if (instruction.type == RobotMotionInstructionType::SetToolFrame)
+    {
+        if (instruction.frameEntryId.isEmpty() || !frameSet_.findEntry(instruction.frameEntryId))
+        {
+            instruction.frameEntryId = frameSet_.activeToolFrameId();
+        }
+    }
+}
+
+void RobotArmParamsPanel::playProgram(const RobotArmProgramSet& programSet)
 {
     if (!arm_ || !programSimulator_)
     {
         return;
     }
-    if (program.instructionCount() == 0)
+    const RobotRobotProgram& sourceProgram = programSet.activeProgram();
+    if (sourceProgram.instructionCount() == 0)
     {
         programStatusLabel_->setText(tr("程序为空，请先添加指令"));
         return;
     }
+    RobotRobotProgram program = sourceProgram;
+    program.forEachInstructionNode([this](RobotMotionInstruction& instruction, const QVector<int>&) {
+        backfillMotionInstructionFramesForPlay(instruction);
+        backfillFrameInstructionForPlay(instruction);
+    });
     emit simulationTrajectoryCleared();
+    lastSimUiRefresh_ = {};
+    programSimulator_->setProgramSet(programSet);
+    programSimulator_->setFrameSet(frameSet_);
     programSimulator_->setProgram(program);
     if (!programSimulator_->play())
     {
@@ -1182,7 +2230,8 @@ void RobotArmParamsPanel::onProgramPlayClicked()
     {
         return;
     }
-    // 先把本地程序同步到数据管理器，再请求按「机器人→程序→指令」构建仿真。
+    // 先把本地程序与坐标系同步到数据管理器，再请求构建仿真。
+    notifyFrameSetChanged();
     notifyProgramChanged();
     emit playFromDataManagerRequested();
 }
@@ -1205,8 +2254,20 @@ void RobotArmParamsPanel::onProgramStopClicked()
 
 void RobotArmParamsPanel::onProgramSimulatorUpdated()
 {
+    if (!arm_)
+    {
+        return;
+    }
+    emit simulationViewportUpdate(arm_);
+
+    const auto now = std::chrono::steady_clock::now();
+    if (lastSimUiRefresh_.time_since_epoch().count() != 0 &&
+        (now - lastSimUiRefresh_) < std::chrono::milliseconds(120))
+    {
+        return;
+    }
+    lastSimUiRefresh_ = now;
     refreshFromArm();
-    emit armChanged();
 }
 
 void RobotArmParamsPanel::onProgramInstructionIndexChanged(int index)
@@ -1216,32 +2277,641 @@ void RobotArmParamsPanel::onProgramInstructionIndexChanged(int index)
         return;
     }
 
-    for (int row = 0; row < programTree_->topLevelItemCount(); ++row)
-    {
-        QTreeWidgetItem* item = programTree_->topLevelItem(row);
+    std::function<void(QTreeWidgetItem*)> resetFont;
+    resetFont = [&](QTreeWidgetItem* item) {
         if (!item)
         {
-            continue;
+            return;
         }
         QFont font = item->font(0);
-        font.setBold(row == index);
+        font.setBold(false);
         item->setFont(0, font);
         for (int childIndex = 0; childIndex < item->childCount(); ++childIndex)
         {
-            if (QTreeWidgetItem* child = item->child(childIndex))
-            {
-                child->setFont(0, font);
-            }
+            resetFont(item->child(childIndex));
         }
+    };
+
+    for (int row = 0; row < programTree_->topLevelItemCount(); ++row)
+    {
+        resetFont(programTree_->topLevelItem(row));
     }
 
-    if (index >= 0 && index < programTree_->topLevelItemCount())
+    if (index >= 0)
     {
-        QTreeWidgetItem* item = programTree_->topLevelItem(index);
-        programTree_->setCurrentItem(item);
-        if (item)
+        if (QTreeWidgetItem* item = findItemByFlatIndex(index))
         {
+            QFont font = item->font(0);
+            font.setBold(true);
+            item->setFont(0, font);
+            programTree_->setCurrentItem(item);
             programTree_->scrollToItem(item);
         }
     }
+}
+
+void RobotArmParamsPanel::setPlaybackSpeed(double speed)
+{
+    if (programSimulator_)
+    {
+        programSimulator_->setPlaybackSpeed(speed);
+    }
+}
+
+void RobotArmParamsPanel::onSimulationProgramFocusChanged(const QString& programId)
+{
+    if (programId.isEmpty() || !programSet_.findEntry(programId) || !programTabs_)
+    {
+        return;
+    }
+
+    switchingProgramTab_ = true;
+    programSet_.setActiveProgramId(programId);
+    const int tabIndex = programTabIndexForId(programId);
+    if (tabIndex >= 0)
+    {
+        programTabs_->setCurrentIndex(tabIndex);
+    }
+    switchingProgramTab_ = false;
+    refreshInstructionLists();
+    onProgramInstructionIndexChanged(programSimulator_ ? programSimulator_->currentInstructionIndex() : -1);
+}
+
+void RobotArmParamsPanel::renameGroupAtPath(const QVector<int>& path)
+{
+    RobotProgramNode* node = currentProgram().nodeAt(path);
+    if (!node || !node->isGroup())
+    {
+        return;
+    }
+
+    bool ok = false;
+    const QString newName = QInputDialog::getText(
+        this,
+        tr("重命名分组"),
+        tr("分组名称："),
+        QLineEdit::Normal,
+        node->groupName,
+        &ok);
+    if (!ok || newName.trimmed().isEmpty())
+    {
+        return;
+    }
+
+    node->groupName = newName.trimmed();
+    refreshInstructionLists();
+    notifyProgramChanged();
+    if (programStatusLabel_)
+    {
+        programStatusLabel_->setText(tr("已重命名分组：%1").arg(node->groupName));
+    }
+}
+
+void RobotArmParamsPanel::onExportProgramClicked()
+{
+    if (!arm_)
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(tr("请先选择机械臂。"));
+        }
+        return;
+    }
+    emit exportProgramRequested();
+}
+
+void RobotArmParamsPanel::onRenameGroupRequested()
+{
+    if (renameGroupPath_.isEmpty())
+    {
+        return;
+    }
+    renameGroupAtPath(renameGroupPath_);
+    renameGroupPath_.clear();
+}
+
+bool RobotArmParamsPanel::dropTargetForPos(
+    const QPoint& viewportPos,
+    QVector<int>* outParentPath,
+    int* outInsertIndex,
+    bool* outDropInsideGroup) const
+{
+    if (!programTree_ || !outParentPath || !outInsertIndex || !outDropInsideGroup)
+    {
+        return false;
+    }
+
+    *outDropInsideGroup = false;
+    QTreeWidgetItem* item = programTree_->itemAt(viewportPos);
+    if (!item)
+    {
+        *outParentPath = {};
+        *outInsertIndex = programTree_->topLevelItemCount();
+        return true;
+    }
+
+    if (item->data(0, kRolePointRole).toString() == QLatin1String(kPointRoleVia))
+    {
+        item = item->parent();
+    }
+
+    if (item && item->data(0, kRoleIsGroup).toBool())
+    {
+        const QRect itemRect = programTree_->visualItemRect(item);
+        const int edge = qMax(4, itemRect.height() / 6);
+        if (viewportPos.y() > itemRect.top() + edge && viewportPos.y() < itemRect.bottom() - edge)
+        {
+            *outParentPath = nodePathFromItem(item);
+            *outInsertIndex = item->childCount();
+            *outDropInsideGroup = true;
+            return true;
+        }
+    }
+
+    QTreeWidgetItem* parentItem = item->parent();
+    *outParentPath = parentItem ? nodePathFromItem(parentItem) : QVector<int>{};
+    const int siblingIndex = parentItem ? parentItem->indexOfChild(item) : programTree_->indexOfTopLevelItem(item);
+    const QRect itemRect = programTree_->visualItemRect(item);
+    *outInsertIndex = viewportPos.y() < itemRect.center().y() ? siblingIndex : siblingIndex + 1;
+    return true;
+}
+
+void RobotArmParamsPanel::startInstructionDrag(const QVector<int>& sourcePath)
+{
+    if (!programTree_ || sourcePath.isEmpty())
+    {
+        return;
+    }
+
+    auto* mime = new QMimeData;
+    mime->setData(
+        QString::fromLatin1(kNodePathMime),
+        RobotRobotProgram::pathToString(sourcePath).toUtf8());
+    auto* drag = new QDrag(programTree_);
+    drag->setMimeData(mime);
+    drag->exec(Qt::MoveAction);
+}
+
+void RobotArmParamsPanel::finishInstructionDrop(const QVector<int>& sourcePath, const QPoint& viewportPos)
+{
+    QVector<int> parentPath;
+    int insertIndex = 0;
+    bool dropInsideGroup = false;
+    if (!dropTargetForPos(viewportPos, &parentPath, &insertIndex, &dropInsideGroup))
+    {
+        return;
+    }
+
+    Q_UNUSED(dropInsideGroup);
+    if (!currentProgram().moveNode(sourcePath, parentPath, insertIndex))
+    {
+        return;
+    }
+
+    syncProgramToSimulator();
+    refreshInstructionLists();
+    notifyProgramChanged();
+}
+
+bool RobotArmParamsPanel::eventFilter(QObject* watched, QEvent* event)
+{
+    if (!programTree_ || watched != programTree_->viewport())
+    {
+        return QWidget::eventFilter(watched, event);
+    }
+
+    switch (event->type())
+    {
+    case QEvent::MouseButtonPress:
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() == Qt::LeftButton)
+        {
+            dragStartPos_ = mouseEvent->pos();
+            QTreeWidgetItem* item = programTree_->itemAt(mouseEvent->pos());
+            if (!item)
+            {
+                clearInstructionSelection();
+                return false;
+            }
+            if (item &&
+                item->data(0, kRolePointRole).toString() == QLatin1String(kPointRoleVia))
+            {
+                item = item->parent();
+            }
+            dragSourcePath_ = item ? nodePathFromItem(item) : QVector<int>{};
+        }
+        break;
+    }
+    case QEvent::MouseMove:
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if ((mouseEvent->buttons() & Qt::LeftButton) && !dragSourcePath_.isEmpty())
+        {
+            if ((mouseEvent->pos() - dragStartPos_).manhattanLength() >= kDragThreshold)
+            {
+                const QVector<int> sourcePath = dragSourcePath_;
+                dragSourcePath_.clear();
+                startInstructionDrag(sourcePath);
+                return true;
+            }
+        }
+        break;
+    }
+    case QEvent::MouseButtonRelease:
+        dragSourcePath_.clear();
+        break;
+    case QEvent::DragEnter:
+    {
+        auto* dragEvent = static_cast<QDragEnterEvent*>(event);
+        if (dragEvent->mimeData() &&
+            dragEvent->mimeData()->hasFormat(QString::fromLatin1(kNodePathMime)))
+        {
+            dragEvent->acceptProposedAction();
+            return true;
+        }
+        break;
+    }
+    case QEvent::DragMove:
+    {
+        auto* dragEvent = static_cast<QDragMoveEvent*>(event);
+        if (dragEvent->mimeData() &&
+            dragEvent->mimeData()->hasFormat(QString::fromLatin1(kNodePathMime)))
+        {
+            dragEvent->acceptProposedAction();
+            return true;
+        }
+        break;
+    }
+    case QEvent::Drop:
+    {
+        auto* dropEvent = static_cast<QDropEvent*>(event);
+        if (!dropEvent->mimeData() ||
+            !dropEvent->mimeData()->hasFormat(QString::fromLatin1(kNodePathMime)))
+        {
+            break;
+        }
+
+        const QVector<int> sourcePath = RobotRobotProgram::pathFromString(
+            QString::fromUtf8(dropEvent->mimeData()->data(QString::fromLatin1(kNodePathMime))));
+        finishInstructionDrop(sourcePath, dropEvent->pos());
+        dropEvent->acceptProposedAction();
+        return true;
+    }
+    default:
+        break;
+    }
+
+    return QWidget::eventFilter(watched, event);
+}
+
+void RobotArmParamsPanel::restoreFrameSet(const RobotArmFrameSet& frameSet)
+{
+    frameSet_ = frameSet;
+    refreshFrameCombos();
+}
+
+void RobotArmParamsPanel::updateArmContentVisibility()
+{
+    if (!contentStack_)
+    {
+        return;
+    }
+    contentStack_->setCurrentWidget(arm_ ? contentPage_ : emptyPage_);
+}
+
+QString RobotArmParamsPanel::formatFrameEntryLabel(const RobotArmFrameEntry& entry) const
+{
+    const QString prefix = entry.kind == RobotArmFrameKind::User ? QStringLiteral("UF") : QStringLiteral("UT");
+    return QStringLiteral("%1 (%2%3)").arg(entry.name).arg(prefix).arg(entry.controllerIndex);
+}
+
+void RobotArmParamsPanel::refreshFrameCombos()
+{
+    if (!userFrameCombo_ || !toolFrameCombo_)
+    {
+        return;
+    }
+
+    const QString previousUserId = frameSet_.activeUserFrameId();
+    const QString previousToolId = frameSet_.activeToolFrameId();
+    const QSignalBlocker userBlocker(userFrameCombo_);
+    const QSignalBlocker toolBlocker(toolFrameCombo_);
+    userFrameCombo_->clear();
+    toolFrameCombo_->clear();
+
+    for (const RobotArmFrameEntry& entry : frameSet_.entriesByKind(RobotArmFrameKind::User))
+    {
+        userFrameCombo_->addItem(formatFrameEntryLabel(entry), entry.id);
+    }
+    for (const RobotArmFrameEntry& entry : frameSet_.entriesByKind(RobotArmFrameKind::Tool))
+    {
+        toolFrameCombo_->addItem(formatFrameEntryLabel(entry), entry.id);
+    }
+
+    const int userIndex = userFrameCombo_->findData(previousUserId);
+    if (userIndex >= 0)
+    {
+        userFrameCombo_->setCurrentIndex(userIndex);
+    }
+    const int toolIndex = toolFrameCombo_->findData(previousToolId);
+    if (toolIndex >= 0)
+    {
+        toolFrameCombo_->setCurrentIndex(toolIndex);
+    }
+
+    syncFrameVisibleButton(
+        userFrameVisibleButton_,
+        frameSet_.findEntry(frameSet_.activeUserFrameId()));
+    syncFrameVisibleButton(
+        toolFrameVisibleButton_,
+        frameSet_.findEntry(frameSet_.activeToolFrameId()));
+}
+
+void RobotArmParamsPanel::syncFrameVisibleButton(
+    QToolButton* button,
+    const RobotArmFrameEntry* entry)
+{
+    if (!button)
+    {
+        return;
+    }
+    const QSignalBlocker blocker(button);
+    if (!entry)
+    {
+        button->setChecked(true);
+        button->setEnabled(false);
+        return;
+    }
+    button->setEnabled(true);
+    button->setChecked(entry->visibleInViewport);
+}
+
+void RobotArmParamsPanel::setFrameVisible(RobotArmFrameKind kind, bool visible)
+{
+    const QString frameId = kind == RobotArmFrameKind::User ? frameSet_.activeUserFrameId()
+                                                            : frameSet_.activeToolFrameId();
+    RobotArmFrameEntry* entry = frameSet_.findEntry(frameId);
+    if (!entry)
+    {
+        return;
+    }
+    entry->visibleInViewport = visible;
+    notifyFrameSetChanged();
+}
+
+void RobotArmParamsPanel::onUserFrameVisibleToggled(bool checked)
+{
+    setFrameVisible(RobotArmFrameKind::User, checked);
+}
+
+void RobotArmParamsPanel::onToolFrameVisibleToggled(bool checked)
+{
+    setFrameVisible(RobotArmFrameKind::Tool, checked);
+}
+
+void RobotArmParamsPanel::notifyFrameSetChanged()
+{
+    emit frameSetChanged(frameSet_);
+}
+
+void RobotArmParamsPanel::applyFrameInstructionEdit(
+    int index,
+    const RobotMotionInstruction& edited)
+{
+    if (!currentProgram().mutateInstructionAtFlatIndex(index, [&](RobotMotionInstruction& instruction) {
+            if (instruction.type != RobotMotionInstructionType::SetUserFrame &&
+                instruction.type != RobotMotionInstructionType::SetToolFrame)
+            {
+                return;
+            }
+            if (edited.type != instruction.type)
+            {
+                return;
+            }
+            instruction.name = edited.name;
+            instruction.frameEntryId = edited.frameEntryId;
+            instruction.durationMs = std::max(100, edited.durationMs);
+        }))
+    {
+        return;
+    }
+
+    selectedInstructionIndex_ = index;
+    syncProgramToSimulator();
+    refreshInstructionLists();
+    notifyProgramChanged();
+    if (programStatusLabel_)
+    {
+        const RobotArmFrameEntry* entry = frameSet_.findEntry(edited.frameEntryId);
+        programStatusLabel_->setText(
+            tr("已更新 %1 → %2")
+                .arg(robotMotionInstructionTypeLabel(edited.type),
+                     entry ? entry->name : edited.frameEntryId));
+    }
+}
+
+void RobotArmParamsPanel::applyArmFrameEdit(const RobotArmFrameEntry& edited)
+{
+    RobotArmFrameEntry* entry = frameSet_.findEntry(edited.id);
+    if (!entry)
+    {
+        return;
+    }
+
+    *entry = edited;
+    entry->id = edited.id;
+    entry->kind = edited.kind;
+    if (RobotArmFrameKinematics::isDefaultToolFrame(*entry))
+    {
+        entry->poseInFlange = Pose6d{};
+        entry->poseInWorld = Pose6d{};
+    }
+    refreshFrameCombos();
+    refreshInstructionLists();
+    notifyFrameSetChanged();
+    if (programStatusLabel_)
+    {
+        programStatusLabel_->setText(tr("已更新坐标系: %1").arg(entry->name));
+    }
+}
+
+void RobotArmParamsPanel::addUserFrame()
+{
+    RobotArmFrameEntry entry;
+    entry.kind = RobotArmFrameKind::User;
+    entry.name = QStringLiteral("User%1").arg(frameSet_.entriesByKind(RobotArmFrameKind::User).size());
+    entry.controllerIndex = frameSet_.nextControllerIndex(RobotArmFrameKind::User);
+    QString error;
+    if (!frameSet_.addEntry(entry, &error))
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(error);
+        }
+        return;
+    }
+    notifyFrameSetChanged();
+    refreshFrameCombos();
+    if (userFrameCombo_ && userFrameCombo_->count() > 0)
+    {
+        userFrameCombo_->setCurrentIndex(userFrameCombo_->count() - 1);
+    }
+    if (const RobotArmFrameEntry* added = frameSet_.findEntry(frameSet_.activeUserFrameId()))
+    {
+        selectedFrameId_ = added->id;
+        emit armFrameActivateRequested(*added);
+    }
+}
+
+void RobotArmParamsPanel::addToolFrame()
+{
+    RobotArmFrameEntry entry;
+    entry.kind = RobotArmFrameKind::Tool;
+    entry.name = QStringLiteral("Tool%1").arg(frameSet_.entriesByKind(RobotArmFrameKind::Tool).size());
+    entry.controllerIndex = frameSet_.nextControllerIndex(RobotArmFrameKind::Tool);
+    QString error;
+    if (!frameSet_.addEntry(entry, &error))
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(error);
+        }
+        return;
+    }
+    notifyFrameSetChanged();
+    refreshFrameCombos();
+    if (toolFrameCombo_ && toolFrameCombo_->count() > 0)
+    {
+        toolFrameCombo_->setCurrentIndex(toolFrameCombo_->count() - 1);
+    }
+    if (const RobotArmFrameEntry* added = frameSet_.findEntry(frameSet_.activeToolFrameId()))
+    {
+        selectedFrameId_ = added->id;
+        emit armFrameActivateRequested(*added);
+    }
+}
+
+void RobotArmParamsPanel::removeSelectedUserFrame()
+{
+    if (!userFrameCombo_ || userFrameCombo_->currentIndex() < 0)
+    {
+        return;
+    }
+    const QString frameId = userFrameCombo_->currentData().toString();
+    QString error;
+    if (!frameSet_.removeEntry(frameId, &error))
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(error);
+        }
+        return;
+    }
+    refreshFrameCombos();
+    refreshInstructionLists();
+    notifyFrameSetChanged();
+}
+
+void RobotArmParamsPanel::removeSelectedToolFrame()
+{
+    if (!toolFrameCombo_ || toolFrameCombo_->currentIndex() < 0)
+    {
+        return;
+    }
+    const QString frameId = toolFrameCombo_->currentData().toString();
+    QString error;
+    if (!frameSet_.removeEntry(frameId, &error))
+    {
+        if (programStatusLabel_)
+        {
+            programStatusLabel_->setText(error);
+        }
+        return;
+    }
+    refreshFrameCombos();
+    refreshInstructionLists();
+    notifyFrameSetChanged();
+}
+
+void RobotArmParamsPanel::onUserFrameComboChanged(int index)
+{
+    if (index < 0 || !userFrameCombo_)
+    {
+        return;
+    }
+    const QString frameId = userFrameCombo_->currentData().toString();
+    const RobotArmFrameEntry* entry = frameSet_.findEntry(frameId);
+    if (!entry)
+    {
+        return;
+    }
+    selectedFrameId_ = frameId;
+    frameSet_.setActiveUserFrameId(frameId);
+    syncFrameVisibleButton(userFrameVisibleButton_, entry);
+    notifyFrameSetChanged();
+    emit armFrameActivateRequested(*entry);
+}
+
+void RobotArmParamsPanel::onToolFrameComboChanged(int index)
+{
+    if (index < 0 || !toolFrameCombo_)
+    {
+        return;
+    }
+    const QString frameId = toolFrameCombo_->currentData().toString();
+    const RobotArmFrameEntry* entry = frameSet_.findEntry(frameId);
+    if (!entry)
+    {
+        return;
+    }
+    selectedFrameId_ = frameId;
+    frameSet_.setActiveToolFrameId(frameId);
+    syncFrameVisibleButton(toolFrameVisibleButton_, entry);
+    notifyFrameSetChanged();
+    emit armFrameActivateRequested(*entry);
+}
+
+void RobotArmParamsPanel::selectUserFrame(const QString& frameId)
+{
+    const RobotArmFrameEntry* entry = frameSet_.findEntry(frameId);
+    if (!entry)
+    {
+        return;
+    }
+    selectedFrameId_ = frameId;
+    frameSet_.setActiveUserFrameId(frameId);
+    if (userFrameCombo_)
+    {
+        const QSignalBlocker blocker(userFrameCombo_);
+        const int comboIndex = userFrameCombo_->findData(frameId);
+        if (comboIndex >= 0)
+        {
+            userFrameCombo_->setCurrentIndex(comboIndex);
+        }
+    }
+    notifyFrameSetChanged();
+    emit armFrameActivateRequested(*entry);
+}
+
+void RobotArmParamsPanel::selectToolFrame(const QString& frameId)
+{
+    const RobotArmFrameEntry* entry = frameSet_.findEntry(frameId);
+    if (!entry)
+    {
+        return;
+    }
+    selectedFrameId_ = frameId;
+    frameSet_.setActiveToolFrameId(frameId);
+    if (toolFrameCombo_)
+    {
+        const QSignalBlocker blocker(toolFrameCombo_);
+        const int comboIndex = toolFrameCombo_->findData(frameId);
+        if (comboIndex >= 0)
+        {
+            toolFrameCombo_->setCurrentIndex(comboIndex);
+        }
+    }
+    notifyFrameSetChanged();
+    emit armFrameActivateRequested(*entry);
 }

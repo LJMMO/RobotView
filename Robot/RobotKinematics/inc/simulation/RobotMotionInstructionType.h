@@ -9,12 +9,15 @@ enum class RobotInstructionCategory
 {
     Motion = 0,
     Logic,
+    General,
 };
 
 /// 与 RobWork rwlibs::task::MotionType / ActionType 对齐的标准指令。
 /// 运动：P2P=0, Linear=1, Circular=2（与 MotionType 一致）。
 /// 逻辑：Wait=3（原 Action，对应 ActionType::User 等待）；
-///       On=4 / Off=5 / AttachFrame=6（对应 ActionType::On/Off/AttachFrame）。
+///       On=4 / Off=5（对应 ActionType::On/Off）。
+/// 逻辑：Wait=3；On=4 / Off=5；SetUserFrame=6；SetToolFrame=9。
+/// 通用：Call=7；Group=8。
 enum class RobotMotionInstructionType
 {
     P2P = 0,
@@ -23,7 +26,10 @@ enum class RobotMotionInstructionType
     Wait = 3,
     On = 4,
     Off = 5,
-    AttachFrame = 6,
+    SetUserFrame = 6,
+    Call = 7,
+    Group = 8,
+    SetToolFrame = 9,
 };
 
 QString ROBOTKINEMATICS_API robotInstructionCategoryLabel(RobotInstructionCategory category);
@@ -31,5 +37,6 @@ QString ROBOTKINEMATICS_API robotMotionInstructionTypeLabel(RobotMotionInstructi
 RobotInstructionCategory ROBOTKINEMATICS_API robotInstructionCategoryOf(RobotMotionInstructionType type);
 bool ROBOTKINEMATICS_API robotInstructionIsMotion(RobotMotionInstructionType type);
 bool ROBOTKINEMATICS_API robotInstructionIsLogic(RobotMotionInstructionType type);
+bool ROBOTKINEMATICS_API robotInstructionIsGeneral(RobotMotionInstructionType type);
 
 #endif // _ROBOTKINEMATICS_MOTION_INSTRUCTION_TYPE_H_

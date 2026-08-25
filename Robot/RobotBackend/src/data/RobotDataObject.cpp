@@ -7,7 +7,12 @@ namespace
     bool isInternalMetadataKey(const QString& key)
     {
         return key == RobotDataMetadataKey::order() ||
-               key == RobotDataMetadataKey::allowsClearChildren();
+               key == RobotDataMetadataKey::allowsClearChildren() ||
+               key == RobotDataMetadataKey::dockVisible() ||
+               key == RobotDataMetadataKey::dockPinned() ||
+               key == RobotDataMetadataKey::dockWidgetObjectName() ||
+               key == QStringLiteral("instructions") ||
+               key == QStringLiteral("programSet");
     }
 }
 

@@ -3,6 +3,7 @@
 #include "RobotExport.h"
 
 #include "ui/RobotWorkspaceModule.h"
+#include "ui/RobotYoloSegPanelWidget.h"
 
 #include "calibration/RobotCalibrationSession.h"
 #include "core/RobotTypes.h"
@@ -24,7 +25,6 @@
 #include <memory>
 
 class ROBOTHANDEYECALIBRATION_API RobotDataManager;
-class ROBOTHANDEYECALIBRATION_API RobotYoloSegPanelWidget;
 class ROBOTPCL_API RobotPointCloudModel;
 class QComboBox;
 class QDoubleSpinBox;
@@ -72,9 +72,13 @@ public:
 
     // 嵌入三维预览中心区域的标定/推理图像视图（含缩放与翻页）。
     QWidget* imagePreviewWidget() const;
+    // 标定/YOLO 图像是否已就绪（外壳接线后需主动同步，避免错过构造期信号）。
+    bool isImagePreviewAvailable() const;
 
     // 左侧停靠标签是否为「手眼标定」（控制图像翻页按钮显示）。
     void setCalibrationDockActive(bool active);
+    // 左侧停靠标签是否为「YOLO 分割」（多图模式下控制翻页）。
+    void setYoloDockActive(bool active);
 
 public slots:
     void saveSettings();
@@ -100,6 +104,8 @@ private slots:
     void onEditImagePose();
     void onPoseBindingChanged();
     void onYoloImageSelected(const QString& imagePath);
+    void onYoloFolderSelected(const QString& folderPath);
+    void onYoloInputModeChanged(RobotYoloSegPanelWidget::InputMode mode);
     void onYoloLoadModelRequested();
     void onYoloInferRequested();
     void onYoloViewDetectionResults();
@@ -116,6 +122,17 @@ private:
     void setupCalibrationPanel();
     void showCalibrationPanelPage(int pageIndex);
     void setupYoloSegPanel();
+    QString resolvePairedDepthPath(const QString& rgbPath) const;
+    QStringList collectYoloRgbImagesFromFolder(
+        const QString& folderPath,
+        QMap<QString, QString>& depthByRgb,
+        QString& errorMessage) const;
+    void loadYoloFolder(const QString& folderPath);
+    bool loadYoloImageAtIndex(int index);
+    void applyYoloInferenceResult(const QString& rgbPath, const RobotYoloSegResult& result);
+    void restoreYoloCachedResultForCurrentImage();
+    void runYoloBatchInference();
+    void clearYoloMultiFolderState();
     void buildAndEmitYoloPointCloud(const RobotYoloSegResult& result);
     void buildYoloDepthSegPreview(const RobotYoloSegResult& result);
     void syncYoloDetectionState();
@@ -219,6 +236,7 @@ private:
     double imageZoomFactor_ = 1.0;
     bool imagePreviewAvailable_ = false;
     bool calibrationDockActive_ = true;
+    bool yoloDockActive_ = false;
 
     PreviewMode previewMode_ = PreviewMode::Calibration;
     YoloImageView yoloImageView_ = YoloImageView::RgbSegmentation;
@@ -230,6 +248,14 @@ private:
     RobotYoloSegResult yoloCurrentResult_;
     std::vector<RobotYoloSegDetection> yoloAllDetections_;
     std::vector<bool> yoloDetectionRemovedFlags_;
+
+    QStringList yoloRgbPaths_;
+    int yoloCurrentRgbIndex_ = -1;
+    QString yoloFolderPath_;
+    QMap<QString, QString> yoloDepthByRgb_;
+    QMap<QString, RobotYoloSegResult> yoloResultCache_;
+    QMap<QString, std::vector<RobotYoloSegDetection>> yoloAllDetectionsByRgb_;
+    QMap<QString, std::vector<bool>> yoloDetectionFlagsByRgb_;
 };
 
 #endif // _ROBOTHANDEYE_MODULE_H_

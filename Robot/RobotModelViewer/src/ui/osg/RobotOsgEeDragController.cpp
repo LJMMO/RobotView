@@ -2,6 +2,8 @@
 
 #include "core/RobotTransform3d.h"
 #include "device/RobotArmDevice.h"
+#include "simulation/RobotArmFrameKinematics.h"
+#include "simulation/RobotArmFrameSet.h"
 #include "ui/osg/RobotOsgArticulatedArmBuilder.h"
 #include "ui/osg/RobotOsgSceneUnits.h"
 #include "ui/osg/RobotOsgViewProjection.h"
@@ -15,7 +17,6 @@
 
 namespace
 {
-    // 末端执行器罗盘加大，便于抓取与辨识。
     constexpr float kDefaultEeCompassLengthMm = 180.0f;
     constexpr double kRotateRadiansPerPixel = 0.01;
     constexpr float kPickSampleOffsets[] = {0.0f, -4.0f, 4.0f, -8.0f, 8.0f};
@@ -78,6 +79,25 @@ namespace
         return RobotTransform3d(matrix).toPose();
     }
 
+    Pose6d tcpInBaseFromSceneMatrix(
+        const osg::Matrixd& targetSceneMm,
+        const osg::Matrixd& baseSceneMm)
+    {
+        const osg::Matrixd eeInBaseMm = targetSceneMm * osg::Matrixd::inverse(baseSceneMm);
+        return poseFromOsgMatrixSceneMm(eeInBaseMm);
+    }
+
+    Pose6d flangeGoalFromTcpInBase(
+        const Pose6d& tcpInBase,
+        const RobotArmFrameEntry& toolFrame)
+    {
+        if (toolFrame.id.isEmpty() || toolFrame.kind != RobotArmFrameKind::Tool)
+        {
+            return tcpInBase;
+        }
+        return RobotArmFrameKinematics::tcpInBaseToFlangeInBase(tcpInBase, toolFrame);
+    }
+
     float distancePointToSegment2D(
         float px,
         float py,
@@ -123,6 +143,11 @@ void RobotOsgEeDragController::setArmDeviceLookup(ArmDeviceLookup lookup)
     armDeviceLookup_ = std::move(lookup);
 }
 
+void RobotOsgEeDragController::setActiveToolFrameLookup(ActiveToolFrameLookup lookup)
+{
+    activeToolFrameLookup_ = std::move(lookup);
+}
+
 void RobotOsgEeDragController::setJointsAppliedHandler(JointsAppliedHandler handler)
 {
     jointsAppliedHandler_ = std::move(handler);
@@ -140,6 +165,24 @@ bool RobotOsgEeDragController::resolveArmFrame(ArmSceneFrame& outFrame) const
         return false;
     }
     return armSceneLookup_(armId_, outFrame);
+}
+
+RobotArmFrameEntry RobotOsgEeDragController::resolveActiveToolFrame() const
+{
+    if (captureActive_ && dragToolFrameValid_)
+    {
+        return dragToolFrame_;
+    }
+    if (!activeToolFrameLookup_)
+    {
+        return RobotArmFrameEntry{};
+    }
+    RobotArmFrameEntry toolFrame = activeToolFrameLookup_(armId_);
+    if (toolFrame.kind != RobotArmFrameKind::Tool)
+    {
+        toolFrame = RobotArmFrameEntry{};
+    }
+    return toolFrame;
 }
 
 osg::Matrixd RobotOsgEeDragController::armBaseSceneMatrix(const ArmSceneFrame& frame) const
@@ -160,10 +203,21 @@ osg::Matrixd RobotOsgEeDragController::currentEeSceneMatrix() const
         return osg::Matrixd();
     }
 
-    // 优先用场景末端连杆世界矩阵，保证与关节运动后的视觉尖端一致。
+    const RobotArmFrameEntry toolFrame = resolveActiveToolFrame();
+    const bool hasTool = !toolFrame.id.isEmpty();
+    const osg::Matrixd toolInFlangeMm = hasTool
+        ? RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(
+              RobotTransform3d::fromPose(toolFrame.poseInFlange))
+        : osg::Matrixd();
+
+    auto applyToolOffset = [&](const osg::Matrixd& flangeSceneMm) -> osg::Matrixd {
+        return hasTool ? toolInFlangeMm * flangeSceneMm : flangeSceneMm;
+    };
+
+    // 优先用场景末端连杆世界矩阵，再叠 UT 偏置得到 TCP。
     if (frame.eeLink)
     {
-        return nodeWorldMatrix(frame.eeLink.get());
+        return applyToolOffset(nodeWorldMatrix(frame.eeLink.get()));
     }
 
     if (!armDeviceLookup_)
@@ -176,11 +230,12 @@ osg::Matrixd RobotOsgEeDragController::currentEeSceneMatrix() const
         return osg::Matrixd();
     }
 
-    // 回退：OSG 约定 world = eeLocal * baseWorld
-    const osg::Matrixd eeInBaseMm =
-        RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(
-            RobotTransform3d::fromPose(arm->endEffectorPose()));
-    return eeInBaseMm * armBaseSceneMatrix(frame);
+    const Pose6d tcpInBase = hasTool
+        ? RobotArmFrameKinematics::toolTcpPoseInBase(arm->endEffectorPose(), toolFrame)
+        : arm->endEffectorPose();
+    const osg::Matrixd tcpInBaseMm =
+        RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(RobotTransform3d::fromPose(tcpInBase));
+    return tcpInBaseMm * armBaseSceneMatrix(frame);
 }
 
 void RobotOsgEeDragController::syncGizmoToArm()
@@ -227,6 +282,8 @@ void RobotOsgEeDragController::detach()
     }
     gizmoRoot_ = nullptr;
     armId_.clear();
+    dragToolFrame_ = RobotArmFrameEntry{};
+    dragToolFrameValid_ = false;
 }
 
 void RobotOsgEeDragController::refreshPose()
@@ -445,6 +502,8 @@ bool RobotOsgEeDragController::beginDrag(
     startWindowY_ = windowYFromQt(widgetHeight, y);
     rotateUseScreenAngle_ = false;
     lastIkTime_ = std::chrono::steady_clock::time_point{};
+    dragToolFrame_ = resolveActiveToolFrame();
+    dragToolFrameValid_ = !dragToolFrame_.id.isEmpty();
 
     if (isBodyFrameCompassRotationPart(part))
     {
@@ -519,10 +578,10 @@ bool RobotOsgEeDragController::applyTargetMatrix(
 
     const osg::Matrixd baseSceneMm = armBaseSceneMatrix(frame);
     // OSG：tipWorld = eeLocal * baseWorld → eeLocal = tipWorld * inv(baseWorld)
-    const osg::Matrixd eeInBaseMm = targetSceneMm * osg::Matrixd::inverse(baseSceneMm);
-    const Pose6d targetPose = poseFromOsgMatrixSceneMm(eeInBaseMm);
+    const Pose6d targetTcpInBase = tcpInBaseFromSceneMatrix(targetSceneMm, baseSceneMm);
+    const Pose6d flangeGoal = flangeGoalFromTcpInBase(targetTcpInBase, resolveActiveToolFrame());
     QString error;
-    if (!arm->computeInverseKinematics(RobotTransform3d::fromPose(targetPose), &error, true))
+    if (!arm->computeInverseKinematics(RobotTransform3d::fromPose(flangeGoal), &error, true))
     {
         return false;
     }
@@ -737,5 +796,7 @@ bool RobotOsgEeDragController::handleMouseRelease(
     captureActive_ = false;
     dragMode_ = DragMode::None;
     rotateUseScreenAngle_ = false;
+    dragToolFrame_ = RobotArmFrameEntry{};
+    dragToolFrameValid_ = false;
     return true;
 }

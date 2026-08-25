@@ -1,17 +1,9 @@
 #include "ui/RobotOsgViewerWidget.h"
 
 #include "device/RobotArmDevice.h"
+#include "simulation/RobotArmFrameKinematics.h"
 
 #include "ui/RobotOsgModelRenderDialog.h"
-#include "ui/RobotOsgModelOperationDialog.h"
-#include "ui/RobotOsgSolidModelingDialog.h"
-#include "ui/RobotOsgSolidModelingToolbar.h"
-#include "ui/osg/RobotOsgModelEditController.h"
-
-#include <QFileDialog>
-#include <QMessageBox>
-
-#include <QColor>
 
 #include "ui/RobotOsgGlCanvas.h"
 #include "workspace/RobotOcctWorkspace.h"
@@ -41,7 +33,6 @@ RobotOsgViewerWidget::RobotOsgViewerWidget(QWidget* parent)
 
     setupToolbar();
     setupProgramToolbar();
-    setupSolidModelingToolbar();
     updateOverlayGeometry();
 
     connect(canvas_, &RobotOsgGlCanvas::modelSelected, this, [this](const RobotOsgModelInfo& info) {
@@ -56,6 +47,8 @@ RobotOsgViewerWidget::RobotOsgViewerWidget(QWidget* parent)
     connect(canvas_, &RobotOsgGlCanvas::poseWaypointTransformed, this, &RobotOsgViewerWidget::poseWaypointTransformed);
     connect(canvas_, &RobotOsgGlCanvas::armJointsEdited, this, &RobotOsgViewerWidget::armJointsEdited);
     connect(canvas_, &RobotOsgGlCanvas::sceneModelsChanged, this, &RobotOsgViewerWidget::sceneModelsChanged);
+    connect(canvas_, &RobotOsgGlCanvas::cadFeatureEdgePicked, this, &RobotOsgViewerWidget::cadFeatureEdgePicked);
+    connect(canvas_, &RobotOsgGlCanvas::cadFeatureFacePicked, this, &RobotOsgViewerWidget::cadFeatureFacePicked);
 
     QShortcut* escShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     escShortcut->setContext(Qt::WidgetWithChildrenShortcut);
@@ -107,12 +100,6 @@ void RobotOsgViewerWidget::setupToolbar()
     connect(toolbar_, &RobotOsgViewToolbar::renderRequested, this, [this]() {
         openModelRenderDialog();
     });
-    connect(toolbar_, &RobotOsgViewToolbar::modelOperationRequested, this, [this]() {
-        openModelOperationDialog();
-    });
-    connect(toolbar_, &RobotOsgViewToolbar::solidModelingRequested, this, [this]() {
-        openSolidModelingDialog();
-    });
 }
 
 void RobotOsgViewerWidget::setupProgramToolbar()
@@ -120,86 +107,20 @@ void RobotOsgViewerWidget::setupProgramToolbar()
     programToolbar_ = new RobotOsgProgramToolbar(this);
     programToolbar_->raise();
 
-    connect(programToolbar_, &RobotOsgProgramToolbar::playRequested, this, &RobotOsgViewerWidget::programPlayRequested);
+    connect(programToolbar_, &RobotOsgProgramToolbar::playRequested, this, [this]() {
+        if (programToolbar_)
+        {
+            Q_EMIT programPlaybackSpeedChanged(programToolbar_->playbackSpeed());
+        }
+        Q_EMIT programPlayRequested();
+    });
     connect(programToolbar_, &RobotOsgProgramToolbar::pauseRequested, this, &RobotOsgViewerWidget::programPauseRequested);
     connect(programToolbar_, &RobotOsgProgramToolbar::stopRequested, this, &RobotOsgViewerWidget::programStopRequested);
-}
-
-void RobotOsgViewerWidget::setupSolidModelingToolbar()
-{
-    solidModelingToolbar_ = new RobotOsgSolidModelingToolbar(this);
-    solidModelingToolbar_->hide();
-    solidModelingToolbar_->raise();
-
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::vertexSketchRequested, this, [this]() {
-        if (!solidModelingDialog_ || !canvas_)
-        {
-            return;
-        }
-        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-        solidModelingDialog_->requestVertexSketchPlane();
-        canvas_->setSolidModelingInteractionMode(5);
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::lineToolRequested, this, [this]() {
-        activateSolidModelingDrawTool(0);
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::arcToolRequested, this, [this]() {
-        activateSolidModelingDrawTool(1);
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::rectangleToolRequested, this, [this]() {
-        activateSolidModelingDrawTool(2);
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::circleToolRequested, this, [this]() {
-        activateSolidModelingDrawTool(3);
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::extrudeBossRequested, this, [this]() {
-        if (solidModelingDialog_)
-        {
-            if (solidModelingToolbar_)
-            {
-                solidModelingDialog_->setExtrudeDirectionIndex(solidModelingToolbar_->extrudeDirectionIndex());
-            }
-            solidModelingDialog_->requestExtrudeBoss();
-        }
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::extrudeCutRequested, this, [this]() {
-        if (solidModelingDialog_)
-        {
-            if (solidModelingToolbar_)
-            {
-                solidModelingDialog_->setExtrudeDirectionIndex(solidModelingToolbar_->extrudeDirectionIndex());
-            }
-            solidModelingDialog_->requestExtrudeCut();
-        }
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::applySketchRequested, this, [this]() {
-        if (solidModelingDialog_)
-        {
-            solidModelingDialog_->requestApplySketch();
-        }
-    });
-    connect(solidModelingToolbar_, &RobotOsgSolidModelingToolbar::exitModelingRequested, this, [this]() {
-        if (solidModelingDialog_)
-        {
-            solidModelingDialog_->hide();
-        }
-    });
-}
-
-void RobotOsgViewerWidget::activateSolidModelingDrawTool(int toolIndex)
-{
-    if (!solidModelingDialog_ || !canvas_)
-    {
-        return;
-    }
-    canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-    solidModelingDialog_->activateViewportSketchTool(toolIndex);
-    canvas_->setSolidModelingInteractionMode(1);
-    canvas_->setSolidModelingSketchTool(toolIndex);
-    if (solidModelingToolbar_)
-    {
-        solidModelingToolbar_->setActiveTool(toolIndex);
-    }
+    connect(
+        programToolbar_,
+        &RobotOsgProgramToolbar::playbackSpeedChanged,
+        this,
+        &RobotOsgViewerWidget::programPlaybackSpeedChanged);
 }
 
 void RobotOsgViewerWidget::openModelRenderDialog()
@@ -242,372 +163,6 @@ void RobotOsgViewerWidget::openModelRenderDialog()
     modelRenderDialog_->activateWindow();
 }
 
-void RobotOsgViewerWidget::openModelOperationDialog()
-{
-    if (!modelOperationDialog_)
-    {
-        modelOperationDialog_ = new RobotOsgModelOperationDialog(this);
-        modelOperationDialog_->setAttribute(Qt::WA_DeleteOnClose, false);
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::operationModeActiveChanged, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    canvas_->setModelOperationModeActive(active);
-                }
-            });
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::operationConfigChanged, this,
-            [this]() {
-                if (!canvas_ || !modelOperationDialog_)
-                {
-                    return;
-                }
-
-                canvas_->setModelOperationConfig(
-                    modelOperationDialog_->selectedModelId(),
-                    modelOperationDialog_->radius(),
-                    modelOperationDialog_->depth(),
-                    modelOperationDialog_->selectedToolType(),
-                    modelOperationDialog_->selectedFillDirectionMode(),
-                    modelOperationDialog_->isLongPressMode()
-                        ? RobotOsgCutInteractionMode::LongPress
-                        : RobotOsgCutInteractionMode::Click);
-            });
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::clearVisualHolesRequested, this,
-            [this](const QString& modelId) {
-                if (!canvas_ || !modelOperationDialog_)
-                {
-                    return;
-                }
-
-                canvas_->clearVisualHoles(modelId);
-                modelOperationDialog_->setStatusText(tr("已清除视觉挖洞"));
-            });
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::exportStepRequested, this,
-            [this](const QString& modelId) {
-                if (!canvas_)
-                {
-                    return;
-                }
-
-                const QString filePath = QFileDialog::getSaveFileName(
-                    this,
-                    tr("导出 STEP"),
-                    QString(),
-                    tr("STEP 文件 (*.step *.stp);;所有文件 (*.*)"));
-                if (filePath.isEmpty())
-                {
-                    return;
-                }
-
-                QString errorMessage;
-                if (!canvas_->exportModelStep(modelId, filePath, errorMessage))
-                {
-                    QMessageBox::warning(this, tr("导出失败"), errorMessage);
-                    return;
-                }
-
-                modelOperationDialog_->setStatusText(tr("已导出 STEP: %1").arg(filePath));
-            });
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::exportStlRequested, this,
-            [this](const QString& modelId) {
-                if (!canvas_)
-                {
-                    return;
-                }
-
-                const QString filePath = QFileDialog::getSaveFileName(
-                    this,
-                    tr("导出 STL"),
-                    QString(),
-                    tr("STL 文件 (*.stl);;所有文件 (*.*)"));
-                if (filePath.isEmpty())
-                {
-                    return;
-                }
-
-                QString errorMessage;
-                if (!canvas_->exportModelStl(modelId, filePath, errorMessage))
-                {
-                    QMessageBox::warning(this, tr("导出失败"), errorMessage);
-                    return;
-                }
-
-                modelOperationDialog_->setStatusText(tr("已导出 STL: %1").arg(filePath));
-            });
-
-        connect(modelOperationDialog_, &RobotOsgModelOperationDialog::restoreImportRequested, this,
-            [this](const QString& modelId) {
-                if (canvas_)
-                {
-                    canvas_->restoreModelImportState(modelId);
-                }
-            });
-
-        connect(canvas_, &RobotOsgGlCanvas::modelOperationStatus, modelOperationDialog_, &RobotOsgModelOperationDialog::setStatusText);
-        connect(canvas_, &RobotOsgGlCanvas::modelOperationBusyChanged, modelOperationDialog_, &RobotOsgModelOperationDialog::setCutBusy);
-        connect(canvas_, &RobotOsgGlCanvas::sceneModelsChanged, this, [this]() {
-            if (modelOperationDialog_ && modelOperationDialog_->isVisible() && canvas_)
-            {
-                modelOperationDialog_->setSceneModels(canvas_->sceneModels());
-            }
-        });
-    }
-
-    if (canvas_)
-    {
-        modelOperationDialog_->setSceneModels(canvas_->sceneModels());
-    }
-
-    modelOperationDialog_->show();
-    modelOperationDialog_->raise();
-    modelOperationDialog_->activateWindow();
-}
-
-void RobotOsgViewerWidget::openSolidModelingDialog()
-{
-    if (!solidModelingDialog_)
-    {
-        solidModelingDialog_ = new RobotOsgSolidModelingDialog(this);
-        solidModelingDialog_->setAttribute(Qt::WA_DeleteOnClose, false);
-        if (occtWorkspace_)
-        {
-            solidModelingDialog_->setOcctWorkspace(occtWorkspace_);
-        }
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::modelingModeActiveChanged, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    canvas_->setSolidModelingModeActive(active);
-                }
-                if (solidModelingToolbar_)
-                {
-                    solidModelingToolbar_->setVisible(active);
-                    if (active)
-                    {
-                        updateOverlayGeometry();
-                    }
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::rebuildRequested, this,
-            [this](const QString& modelId) {
-                if (!canvas_ || !solidModelingDialog_)
-                {
-                    return;
-                }
-
-                QString errorMessage;
-                if (!canvas_->rebuildSolidModelingPart(
-                        modelId,
-                        solidModelingDialog_->activePartId(),
-                        errorMessage))
-                {
-                    solidModelingDialog_->setStatusText(errorMessage);
-                    return;
-                }
-
-                solidModelingDialog_->setStatusText(tr("零件重建完成"));
-                Q_EMIT solidModelingEdited();
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::frameSketchPlaneRequested, this,
-            [this](int planeKindIndex) {
-                if (canvas_)
-                {
-                    canvas_->frameStandardSketchPlane(planeKindIndex);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::frameCustomSketchPlaneRequested, this,
-            [this](double ox, double oy, double oz, double nx, double ny, double nz, double xx, double xy, double xz) {
-                if (canvas_)
-                {
-                    canvas_->frameCustomSketchPlane(ox, oy, oz, nx, ny, nz, xx, xy, xz);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::blankPartRequested, this,
-            [this](const QString& partId) {
-                if (!canvas_ || !solidModelingDialog_)
-                {
-                    return;
-                }
-                QString modelId;
-                QString errorMessage;
-                if (!canvas_->createBlankPartModel(partId, modelId, errorMessage))
-                {
-                    solidModelingDialog_->setStatusText(errorMessage);
-                    return;
-                }
-                solidModelingDialog_->onBlankPartModelCreated(partId, modelId);
-                solidModelingDialog_->setSceneModels(canvas_->sceneModels());
-                Q_EMIT solidModelingEdited();
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::exportPartRequested, this,
-            [this](const QString& modelId) {
-                if (!canvas_ || !solidModelingDialog_)
-                {
-                    return;
-                }
-                const QString filePath = QFileDialog::getSaveFileName(
-                    this,
-                    tr("导出 STEP"),
-                    modelId + QStringLiteral(".step"),
-                    tr("STEP 文件 (*.step *.stp)"));
-                if (filePath.isEmpty())
-                {
-                    return;
-                }
-                QString errorMessage;
-                if (!canvas_->exportModelStep(modelId, filePath, errorMessage))
-                {
-                    solidModelingDialog_->setStatusText(errorMessage);
-                    return;
-                }
-                solidModelingDialog_->setStatusText(tr("已导出 STEP: %1").arg(filePath));
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::enterViewportSketchRequested, this,
-            [this](bool active) {
-                if (!canvas_)
-                {
-                    return;
-                }
-                if (active && solidModelingDialog_)
-                {
-                    canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-                    QList<QPair<QPointF, QPointF>> lines;
-                    QList<QPair<QPointF, QPointF>> rectangles;
-                    QList<QPair<QPointF, double>> circles;
-                    solidModelingDialog_->exportSketchOverlayData(lines, rectangles, circles);
-                    canvas_->syncSolidModelingSketchOverlay(lines, rectangles, circles);
-                    canvas_->updateSolidModelingSketchPlaneFromSelection(
-                        solidModelingDialog_->activePartId(),
-                        solidModelingDialog_->selectedFeatureId());
-                    canvas_->setSolidModelingSketchTool(solidModelingDialog_->pendingViewportSketchTool());
-                    if (solidModelingToolbar_)
-                    {
-                        solidModelingToolbar_->setActiveTool(solidModelingDialog_->pendingViewportSketchTool());
-                    }
-                }
-                canvas_->setSolidModelingInteractionMode(active ? 1 : 0);
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::enterFacePickRequested, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    if (active && solidModelingDialog_)
-                    {
-                        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-                    }
-                    canvas_->setSolidModelingInteractionMode(active ? 2 : 0);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::enterThreePointPlaneRequested, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    if (active && solidModelingDialog_)
-                    {
-                        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-                    }
-                    canvas_->setSolidModelingInteractionMode(active ? 3 : 0);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::enterEdgePickRequested, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    if (active && solidModelingDialog_)
-                    {
-                        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-                    }
-                    canvas_->setSolidModelingInteractionMode(active ? 4 : 0);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::enterVertexPickRequested, this,
-            [this](bool active) {
-                if (canvas_)
-                {
-                    if (active && solidModelingDialog_)
-                    {
-                        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-                    }
-                    canvas_->setSolidModelingInteractionMode(active ? 5 : 0);
-                }
-            });
-
-        connect(solidModelingDialog_, &RobotOsgSolidModelingDialog::syncViewportSketchOverlayRequested, this,
-            [this]() {
-                if (!canvas_ || !solidModelingDialog_)
-                {
-                    return;
-                }
-                QList<QPair<QPointF, QPointF>> lines;
-                QList<QPair<QPointF, QPointF>> rectangles;
-                QList<QPair<QPointF, double>> circles;
-                solidModelingDialog_->exportSketchOverlayData(lines, rectangles, circles);
-                canvas_->syncSolidModelingSketchOverlay(lines, rectangles, circles);
-            });
-
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingFacePlanePicked, solidModelingDialog_,
-            &RobotOsgSolidModelingDialog::onFacePlanePicked);
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingThreePointPlanePicked, solidModelingDialog_,
-            &RobotOsgSolidModelingDialog::onThreePointPlanePicked);
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingThreePointPlanePicked, this,
-            [this]() {
-                if (canvas_)
-                {
-                    canvas_->setSolidModelingInteractionMode(0);
-                }
-            });
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingEdgeIndexPicked, solidModelingDialog_,
-            &RobotOsgSolidModelingDialog::onEdgeIndexPicked);
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingViewportSketchChanged, this,
-            [this]() {
-                if (!canvas_ || !solidModelingDialog_)
-                {
-                    return;
-                }
-                QList<QPair<QPointF, QPointF>> lines;
-                QList<QPair<QPointF, QPointF>> rectangles;
-                QList<QPair<QPointF, double>> circles;
-                canvas_->getSolidModelingViewportSketch(lines, rectangles, circles);
-                solidModelingDialog_->applyViewportSketchData(lines, rectangles, circles);
-            });
-        connect(canvas_, &RobotOsgGlCanvas::solidModelingStatus, solidModelingDialog_,
-            &RobotOsgSolidModelingDialog::setStatusText);
-
-        connect(canvas_, &RobotOsgGlCanvas::sceneModelsChanged, this, [this]() {
-            if (solidModelingDialog_ && solidModelingDialog_->isVisible() && canvas_)
-            {
-                solidModelingDialog_->setSceneModels(canvas_->sceneModels());
-            }
-        });
-    }
-
-    if (canvas_)
-    {
-        solidModelingDialog_->setSceneModels(canvas_->sceneModels());
-        canvas_->setSolidModelingTargetModelId(solidModelingDialog_->selectedModelId());
-    }
-
-    solidModelingDialog_->show();
-    solidModelingDialog_->raise();
-    solidModelingDialog_->activateWindow();
-}
-
 void RobotOsgViewerWidget::updateOverlayGeometry()
 {
     if (canvas_)
@@ -628,32 +183,6 @@ void RobotOsgViewerWidget::updateOverlayGeometry()
 
         toolbar_->setGeometry(x, topMargin, toolbarWidth, toolbarHeight);
         toolbar_->raise();
-    }
-
-    if (solidModelingToolbar_ && solidModelingToolbar_->isVisible())
-    {
-        const int topMargin = 8;
-        const int horizontalMargin = 10;
-        const int toolbarGap = 6;
-
-        solidModelingToolbar_->adjustSize();
-        const QSize modelingToolbarSize = solidModelingToolbar_->sizeHint();
-        const int modelingToolbarWidth =
-            std::min(modelingToolbarSize.width(), width() - horizontalMargin * 2);
-        const int modelingToolbarHeight = modelingToolbarSize.height();
-        const int modelingX = std::max(horizontalMargin, (width() - modelingToolbarWidth) / 2);
-        int modelingY = topMargin;
-        if (toolbar_ && toolbar_->isVisible())
-        {
-            modelingY = toolbar_->geometry().bottom() + toolbarGap;
-        }
-
-        solidModelingToolbar_->setGeometry(
-            modelingX,
-            modelingY,
-            modelingToolbarWidth,
-            modelingToolbarHeight);
-        solidModelingToolbar_->raise();
     }
 
     if (programToolbar_)
@@ -762,6 +291,14 @@ void RobotOsgViewerWidget::clearPolishingPathPreview()
     }
 }
 
+void RobotOsgViewerWidget::setCadFeaturePickMode(int pickKind, const QString& modelId, bool continuous)
+{
+    if (canvas_)
+    {
+        canvas_->setCadFeaturePickMode(pickKind, modelId, continuous);
+    }
+}
+
 bool RobotOsgViewerWidget::removeArticulatedArm(const QString& armId)
 {
     return canvas_ && canvas_->removeArticulatedArm(armId);
@@ -852,42 +389,6 @@ bool RobotOsgViewerWidget::replaceModelMesh(const QString& modelId, const RobotO
     return canvas_ && canvas_->replaceModelMesh(modelId, mesh);
 }
 
-void RobotOsgViewerWidget::setModelOperationModeActive(bool active)
-{
-    if (canvas_)
-    {
-        canvas_->setModelOperationModeActive(active);
-    }
-}
-
-void RobotOsgViewerWidget::setModelOperationConfig(
-    const QString& modelId,
-    double primarySize,
-    double depth,
-    RobotOsgModelEditTool toolType,
-    RobotOsgFillDirectionMode fillDirectionMode,
-    RobotOsgCutInteractionMode interactionMode)
-{
-    if (canvas_)
-    {
-        canvas_->setModelOperationConfig(
-            modelId, primarySize, depth, toolType, fillDirectionMode, interactionMode);
-    }
-}
-
-void RobotOsgViewerWidget::clearVisualHoles(const QString& modelId)
-{
-    if (canvas_)
-    {
-        canvas_->clearVisualHoles(modelId);
-    }
-}
-
-bool RobotOsgViewerWidget::isModelOperationModeActive() const
-{
-    return canvas_ && canvas_->isModelOperationModeActive();
-}
-
 void RobotOsgViewerWidget::setModelPosition(double x, double y, double z)
 {
     if (canvas_)
@@ -923,10 +424,6 @@ void RobotOsgViewerWidget::applyTheme()
     if (programToolbar_)
     {
         programToolbar_->applyTheme();
-    }
-    if (solidModelingToolbar_)
-    {
-        solidModelingToolbar_->applyTheme();
     }
 }
 
@@ -966,10 +463,6 @@ void RobotOsgViewerWidget::setOcctWorkspace(RobotOcctWorkspace* workspace)
     {
         canvas_->setOcctWorkspace(workspace);
     }
-    if (solidModelingDialog_)
-    {
-        solidModelingDialog_->setOcctWorkspace(workspace);
-    }
 }
 
 void RobotOsgViewerWidget::setDeviceRegistry(RobotDeviceRegistry* registry)
@@ -979,4 +472,31 @@ void RobotOsgViewerWidget::setDeviceRegistry(RobotDeviceRegistry* registry)
     {
         canvas_->setDeviceRegistry(registry);
     }
+}
+
+void RobotOsgViewerWidget::setActiveFrameSetProvider(std::function<RobotArmFrameSet()> provider)
+{
+    if (!canvas_)
+    {
+        return;
+    }
+    canvas_->setActiveToolFrameLookup(
+        [provider = std::move(provider)](const QString& armId) -> RobotArmFrameEntry {
+            (void)armId;
+            if (!provider)
+            {
+                return RobotArmFrameEntry{};
+            }
+            const RobotArmFrameSet frameSet = provider();
+            const RobotArmFrameEntry* tool = RobotArmFrameKinematics::activeToolEntry(frameSet);
+            return tool ? *tool : RobotArmFrameEntry{};
+        });
+}
+
+bool RobotOsgViewerWidget::updatePoseWaypointPose(
+    const QString& id,
+    const Pose6d& poseMeters,
+    const QString& armId)
+{
+    return canvas_ && canvas_->updatePoseWaypointPose(id, poseMeters, armId);
 }

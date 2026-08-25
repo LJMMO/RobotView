@@ -13,12 +13,69 @@
 #include <osg/Vec3>
 #include <osg/Vec4>
 
+#include <osgUtil/SmoothingVisitor>
+
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+void ensureGeometryNormals(osg::Geometry& geometry)
+{
+    osg::Vec3Array* vertices = dynamic_cast<osg::Vec3Array*>(geometry.getVertexArray());
+    if (!vertices || vertices->empty())
+    {
+        return;
+    }
+
+    osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
+    normals->assign(vertices->size(), osg::Vec3(0.0f, 0.0f, 1.0f));
+
+    for (unsigned int setIndex = 0; setIndex < geometry.getNumPrimitiveSets(); ++setIndex)
+    {
+        osg::PrimitiveSet* primitiveSet = geometry.getPrimitiveSet(setIndex);
+        if (!primitiveSet || primitiveSet->getMode() != GL_TRIANGLES)
+        {
+            continue;
+        }
+
+        for (unsigned int index = 0; index + 2 < primitiveSet->getNumIndices(); index += 3)
+        {
+            const unsigned int i0 = primitiveSet->index(index);
+            const unsigned int i1 = primitiveSet->index(index + 1);
+            const unsigned int i2 = primitiveSet->index(index + 2);
+            if (i0 >= vertices->size() || i1 >= vertices->size() || i2 >= vertices->size())
+            {
+                continue;
+            }
+
+            const osg::Vec3 edge1 = (*vertices)[i1] - (*vertices)[i0];
+            const osg::Vec3 edge2 = (*vertices)[i2] - (*vertices)[i0];
+            osg::Vec3 normal = edge1 ^ edge2;
+            if (normal.length2() <= 1.0e-12f)
+            {
+                continue;
+            }
+            normal.normalize();
+
+            (*normals)[i0] = normal;
+            (*normals)[i1] = normal;
+            (*normals)[i2] = normal;
+        }
+    }
+
+    geometry.setNormalArray(normals, osg::Array::BIND_PER_VERTEX);
+    // CAD 棱边保持硬法线；若缺法线则上面已按三角面填好。
+    osgUtil::SmoothingVisitor smoother;
+    smoother.setCreaseAngle(osg::PI * 0.49);
+    smoother.smooth(geometry);
+}
+} // namespace
+
 osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
     const RobotOcctMeshData& mesh,
-    const QColor* faceColor)
+    const QColor* faceColor,
+    bool useImportedNormals)
 {
     if (mesh.empty())
     {
@@ -46,7 +103,10 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
     geometry->setVertexArray(vertices);
     geometry->addPrimitiveSet(indices);
 
-    if (mesh.normals.size() == mesh.vertices.size())
+    const bool hasImportedNormals =
+        useImportedNormals &&
+        mesh.normals.size() == mesh.vertices.size();
+    if (hasImportedNormals)
     {
         osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
         normals->reserve(mesh.normals.size() / 3);
@@ -59,6 +119,10 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
         }
         geometry->setNormalArray(normals, osg::Array::BIND_PER_VERTEX);
     }
+    else
+    {
+        ensureGeometryNormals(*geometry);
+    }
 
     geometry->setUseDisplayList(false);
     geometry->setUseVertexBufferObjects(true);
@@ -67,6 +131,7 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromOcctMesh(
     stateSet->setMode(GL_LIGHTING, osg::StateAttribute::ON);
     // 双面光照，避免法线朝向不一致时一面发黑、看起来像“没上色”。
     stateSet->setMode(GL_LIGHT_MODEL_TWO_SIDE, osg::StateAttribute::ON);
+    stateSet->setMode(GL_NORMALIZE, osg::StateAttribute::ON);
     stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
 
     const QColor resolvedColor = (faceColor && faceColor->isValid())

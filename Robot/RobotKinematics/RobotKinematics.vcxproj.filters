@@ -83,11 +83,26 @@
     <ClInclude Include="inc\simulation\RobotMotionInstructionType.h">
       <Filter>Header Files\simulation</Filter>
     </ClInclude>
+    <ClInclude Include="inc\simulation\RobotArmProgramSet.h">
+      <Filter>Header Files\simulation</Filter>
+    </ClInclude>
     <ClInclude Include="inc\simulation\RobotRobotProgram.h">
       <Filter>Header Files\simulation</Filter>
     </ClInclude>
     <ClInclude Include="inc\simulation\RobotProgramTrajectory.h">
       <Filter>Header Files\simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotProgramNode.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotProgramFrameContext.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotArmFrameSet.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\simulation\RobotArmFrameKinematics.h">
+      <Filter>Header Files\io</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -121,14 +136,27 @@
     <ClCompile Include="src\simulation\RobotMotionInstructionType.cpp">
       <Filter>Source Files\simulation</Filter>
     </ClCompile>
+    <ClCompile Include="src\simulation\RobotArmProgramSet.cpp">
+      <Filter>Source Files\simulation</Filter>
+    </ClCompile>
     <ClCompile Include="src\simulation\RobotRobotProgram.cpp">
       <Filter>Source Files\simulation</Filter>
     </ClCompile>
     <ClCompile Include="src\simulation\RobotProgramSimulator.cpp">
       <Filter>Source Files\simulation</Filter>
     </ClCompile>
-    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\simulation\RobotArmFrameKinematics.cpp">
+      <Filter>Source Files\io</Filter>
     </ClCompile>
+    <ClCompile Include="src\simulation\RobotArmFrameSet.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotProgramFrameContext.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\simulation\RobotProgramNode.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
   </ItemGroup>
 </Project>

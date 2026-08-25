@@ -634,6 +634,298 @@ bool RobotRobWorkArmModel::planLinear(
 #endif
 }
 
+bool RobotRobWorkArmModel::planLinearTcp(
+    const RobotTransform3d& startBaseTcp,
+    const RobotTransform3d& goalBaseTcp,
+    const RobotTransform3d& flangeToolTransform,
+    const std::vector<double>& seedValues,
+    double durationSec,
+    RobotRobWorkQTrajectory& outTrajectory,
+    QString* errorMessage) const
+{
+#if !defined(ROBOT_HAS_ROBWORK)
+    if (errorMessage)
+    {
+        *errorMessage = QStringLiteral("RobWork SDK 未链接");
+    }
+    return false;
+#else
+    if (!isReady())
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("RobWork 模型未就绪");
+        }
+        return false;
+    }
+
+    try
+    {
+        const double duration = std::max(0.05, durationSec);
+        const RobotTransform3d toolInverse = flangeToolTransform.inverse();
+        const RobotTransform3d exactFlangeGoal = goalBaseTcp.multiply(toolInverse);
+
+        rw::trajectory::CartesianLinearInterpolator interpolator(
+            toRwTransform(startBaseTcp),
+            toRwTransform(goalBaseTcp),
+            duration);
+
+        const int sampleCount = trajectorySampleCount(duration);
+        outTrajectory = RobotRobWorkQTrajectory{};
+        outTrajectory.durationSec = duration;
+        outTrajectory.samples.reserve(static_cast<size_t>(sampleCount));
+
+        std::vector<double> seed = seedValues;
+        for (int index = 0; index < sampleCount; ++index)
+        {
+            const double t = duration * static_cast<double>(index) /
+                static_cast<double>(sampleCount - 1);
+            const RobotTransform3d tcpTarget = fromRwTransform(interpolator.x(t));
+            const RobotTransform3d flangeTarget = tcpTarget.multiply(toolInverse);
+            std::vector<double> solved;
+            QString ikError;
+            if (!inverseKinematics(flangeTarget, seed, solved, &ikError) &&
+                !inverseKinematics(flangeTarget, seed, solved, &ikError, true))
+            {
+                if (errorMessage)
+                {
+                    *errorMessage = QStringLiteral("RobWork TCP Linear 逆解失败 (t=%1): %2")
+                        .arg(t, 0, 'f', 3)
+                        .arg(ikError);
+                }
+                return false;
+            }
+            RobotRobWorkTimedQ sample;
+            sample.timeSec = t;
+            sample.q = solved;
+            outTrajectory.samples.push_back(std::move(sample));
+            seed = std::move(solved);
+        }
+
+        std::vector<double> qGoal;
+        QString goalIkError;
+        if (!inverseKinematics(exactFlangeGoal, seed, qGoal, &goalIkError) &&
+            !inverseKinematics(exactFlangeGoal, seed, qGoal, &goalIkError, true))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = QStringLiteral("RobWork TCP Linear 终点逆解失败: %1").arg(goalIkError);
+            }
+            return false;
+        }
+        if (!outTrajectory.samples.empty())
+        {
+            outTrajectory.samples.back().q = std::move(qGoal);
+        }
+        return true;
+    }
+    catch (const std::exception& ex)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("RobWork TCP Linear 规划失败: %1")
+                .arg(QString::fromLocal8Bit(ex.what()));
+        }
+        return false;
+    }
+#endif
+}
+
+bool RobotRobWorkArmModel::planCircularTcp(
+    const RobotTransform3d& startBaseTcp,
+    const RobotTransform3d& viaBaseTcp,
+    const RobotTransform3d& goalBaseTcp,
+    const RobotTransform3d& flangeToolTransform,
+    const std::vector<double>& seedValues,
+    double durationSec,
+    RobotRobWorkQTrajectory& outTrajectory,
+    QString* errorMessage) const
+{
+#if !defined(ROBOT_HAS_ROBWORK)
+    if (errorMessage)
+    {
+        *errorMessage = QStringLiteral("RobWork SDK 未链接");
+    }
+    return false;
+#else
+    if (!isReady())
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("RobWork 模型未就绪");
+        }
+        return false;
+    }
+
+    auto solveTrajectoryIk = [&](const RobotTransform3d& target,
+                                 const std::vector<double>& seed,
+                                 std::vector<double>& solved,
+                                 QString* ikError) -> bool {
+        if (inverseKinematics(target, seed, solved, ikError, false))
+        {
+            return true;
+        }
+        return inverseKinematics(target, seed, solved, ikError, true);
+    };
+
+    const RobotTransform3d toolInverse = flangeToolTransform.inverse();
+    const RobotTransform3d exactFlangeGoal = goalBaseTcp.multiply(toolInverse);
+
+    const auto startT = startBaseTcp.translation();
+    const auto viaT = viaBaseTcp.translation();
+    const auto goalT = goalBaseTcp.translation();
+    const Vector3D<> pStart(startT[0], startT[1], startT[2]);
+    const Vector3D<> pVia(viaT[0], viaT[1], viaT[2]);
+    const Vector3D<> pGoal(goalT[0], goalT[1], goalT[2]);
+
+    if ((pVia - pStart).norm2() < 1.0e-5 || (pGoal - pVia).norm2() < 1.0e-5)
+    {
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("Circular 中间点不能与起点或终点重合");
+        }
+        return false;
+    }
+
+    auto planArcAsTwoLin = [&]() -> bool {
+        const double duration = std::max(0.05, durationSec);
+        const double half = duration * 0.5;
+        RobotRobWorkQTrajectory first;
+        RobotRobWorkQTrajectory second;
+        if (!planLinearTcp(
+                startBaseTcp,
+                viaBaseTcp,
+                flangeToolTransform,
+                seedValues,
+                half,
+                first,
+                errorMessage))
+        {
+            return false;
+        }
+        const std::vector<double>& midSeed =
+            first.samples.empty() ? seedValues : first.samples.back().q;
+        if (!planLinearTcp(
+                viaBaseTcp,
+                goalBaseTcp,
+                flangeToolTransform,
+                midSeed,
+                half,
+                second,
+                errorMessage))
+        {
+            return false;
+        }
+        outTrajectory = RobotRobWorkQTrajectory{};
+        outTrajectory.durationSec = duration;
+        outTrajectory.samples = first.samples;
+        for (size_t index = 1; index < second.samples.size(); ++index)
+        {
+            RobotRobWorkTimedQ sample = second.samples[index];
+            sample.timeSec += half;
+            outTrajectory.samples.push_back(std::move(sample));
+        }
+        return true;
+    };
+
+    if (cross(pVia - pStart, pGoal - pStart).norm2() < 1.0e-8)
+    {
+        return planArcAsTwoLin();
+    }
+
+    try
+    {
+        const double duration = std::max(0.05, durationSec);
+
+        const rw::trajectory::CircularInterpolator<Vector3D<>> positionInterpolator(
+            pStart, pVia, pGoal, duration);
+
+        const rw::trajectory::LinearInterpolator<Rotation3D<>> rotationInterpolator(
+            toRwTransform(startBaseTcp).R(),
+            toRwTransform(goalBaseTcp).R(),
+            duration);
+
+        const int sampleCount = std::max(3, trajectorySampleCount(duration));
+        outTrajectory = RobotRobWorkQTrajectory{};
+        outTrajectory.durationSec = duration;
+        outTrajectory.samples.reserve(static_cast<size_t>(sampleCount));
+
+        std::vector<double> seed = seedValues;
+        for (int index = 0; index < sampleCount; ++index)
+        {
+            const double t = duration * static_cast<double>(index) /
+                static_cast<double>(sampleCount - 1);
+
+            RobotTransform3d tcpTarget;
+            if (index + 1 == sampleCount)
+            {
+                tcpTarget = goalBaseTcp;
+            }
+            else if (index == 0)
+            {
+                tcpTarget = startBaseTcp;
+            }
+            else
+            {
+                const Vector3D<> position = positionInterpolator.x(t);
+                const Rotation3D<> rotation = rotationInterpolator.x(t);
+                tcpTarget = fromRwTransform(Transform3D<>(position, rotation));
+            }
+
+            const RobotTransform3d flangeTarget = tcpTarget.multiply(toolInverse);
+            std::vector<double> solved;
+            QString ikError;
+            if (!solveTrajectoryIk(flangeTarget, seed, solved, &ikError))
+            {
+                if (errorMessage)
+                {
+                    *errorMessage = QStringLiteral("RobWork TCP Circular 逆解失败 (t=%1): %2")
+                        .arg(t, 0, 'f', 3)
+                        .arg(ikError);
+                }
+                return false;
+            }
+
+            RobotRobWorkTimedQ sample;
+            sample.timeSec = t;
+            sample.q = solved;
+            outTrajectory.samples.push_back(std::move(sample));
+            seed = std::move(solved);
+        }
+
+        std::vector<double> qGoal;
+        QString goalIkError;
+        if (!inverseKinematics(exactFlangeGoal, seed, qGoal, &goalIkError) &&
+            !inverseKinematics(exactFlangeGoal, seed, qGoal, &goalIkError, true))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = QStringLiteral("RobWork TCP Circular 终点逆解失败: %1").arg(goalIkError);
+            }
+            return false;
+        }
+        if (!outTrajectory.samples.empty())
+        {
+            outTrajectory.samples.back().q = std::move(qGoal);
+        }
+        return true;
+    }
+    catch (const std::exception& ex)
+    {
+        const QString what = QString::fromLocal8Bit(ex.what());
+        if (what.contains(QStringLiteral("straight line"), Qt::CaseInsensitive))
+        {
+            return planArcAsTwoLin();
+        }
+        if (errorMessage)
+        {
+            *errorMessage = QStringLiteral("RobWork TCP Circular 规划失败: %1").arg(what);
+        }
+        return false;
+    }
+#endif
+}
+
 bool RobotRobWorkArmModel::planCircular(
     const RobotTransform3d& startBaseTend,
     const RobotTransform3d& viaBaseTend,

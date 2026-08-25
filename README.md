@@ -24,9 +24,9 @@
 |------|------|
 | 顶部菜单 | 文件（新建/打开/保存/关闭工程）、功能（导入点云/CAD）、主题与设置 |
 | 文档标签 | 每个标签 = 一个独立 `.jun` 工作区 |
-| 左侧停靠 | 手眼标定、YOLO 分割、设备库、属性、数据管理器、轨迹规划等 |
+| 左侧停靠 | 默认显示 **属性**、**设备库**、**数据管理器**；其余面板可通过底部标签右键菜单显示/隐藏 |
 | 中央视口 | OSG 三维场景（单位：**mm**） |
-| 右侧停靠 | 设备参数、程序相关面板等 |
+| 右侧停靠 | 设备参数、程序树、轨迹规划等（按需显示） |
 | 视口下方 | 运行信息（日志），仅位于中间主界面下方 |
 
 ---
@@ -79,9 +79,21 @@
 > 建议：设备树中的机械臂 + 右侧设备参数/指令列表 + 视口中的臂与轨迹点。
 
 - 导入 URDF / 设备目录
-- 关节角、基座位姿、IK 相关参数
-- 运动程序（LIN 等）与场景轨迹点联动
-- 程序播放 / 暂停 / 停止
+- 用户坐标系（UF）/ 工具坐标系（UT）与 SetUserFrame / SetToolFrame 指令
+- 关节角、基座位姿、IK；运动程序（P2P / LIN / CIRC 等）与场景轨迹点联动
+- 程序播放 / 暂停 / 停止（UF 下 TCP 目标仿真）
+- **导出程序…**：机械臂属性 → 非模态导出对话框（见 [RobotProgramExportModule](Robot/RobotProgramExportModule/README.md)）
+
+---
+
+## 5.1 数据管理器
+
+左侧「数据管理器」以树形展示当前工程在 `RobotDataManager` 中注册的全部对象，与设备库、场景选中联动：
+
+- **场景对象**：点云、CAD、轨迹点等；选中后视口高亮
+- **机械臂**：设备信息、程序集、坐标系条目
+- **程序树**：每个程序条目下展开分组与指令节点，详情列显示类型、位姿、信号等
+- 程序与指令数据由 `RobotDeviceProgramData::syncArmProgramData` 同步，bundle JSON 仅存于程序根节点元数据，不在详情列展示
 
 ---
 
@@ -131,8 +143,15 @@ E:\Robot\
 │   ├── RobotFrontendBase\      # 主题、菜单、日志、工作区模块接口
 │   ├── RobotModelViewer\       # 三维预览功能库
 │   ├── RobotDeviceLibrary\     # 设备库功能库
-│   ├── RobotHandEyeCalibration\# 手眼 / YOLO 功能库
-│   ├── RobotOCC\ / RobotPcl\ / RobotKinematics\ / RobotRobWork\ / RobotCameraCalibration\
+│   ├── RobotHandEyeCalibration\# 手眼标定 / YOLO 功能库
+│   ├── RobotPointCloudProcessing\  # 点云处理功能库
+│   ├── RobotTpStrategyModule\  # 轨迹规划策略 UI
+│   ├── RobotProgramExportModule\   # 程序导出（对话框）
+│   ├── RobotKinematics\        # 运动学、程序仿真、坐标系
+│   ├── RobotProgramExport\     # 程序导出后端
+│   ├── RobotTpStrategy\        # 轨迹规划策略后端
+│   ├── RobotOCC\ / RobotPcl\ / RobotRobWork\ / RobotCameraCalibration\
+│   ├── README.md               # 解决方案工程索引
 │   └── .cursor\rules\          # 项目开发约定
 ├── bin\
 │   ├── x64d\ / x64\            # Debug / Release 输出与 DLL
@@ -148,10 +167,10 @@ E:\Robot\
 
 | 层 | 工程 | 职责 |
 |----|------|------|
-| 应用 | RobotView | 主窗口、多文档、菜单路由 |
-| 功能 | ModelViewer / DeviceLibrary / HandEyeCalibration | 工作区模块 UI |
-| 前端基础 | FrontendBase | 模块接口、主题、日志面板 |
-| 领域后端 | OCC / Pcl / Kinematics / RobWork / CameraCalibration | 算法与适配 |
+| 应用 | RobotView | 主窗口、多文档、菜单路由、模块编排 |
+| 功能 | ModelViewer / DeviceLibrary / HandEyeCalibration / PointCloudProcessing / TpStrategyModule / ProgramExportModule | 工作区模块 UI |
+| 前端基础 | FrontendBase | 模块接口、主题、日志、数据管理器树 |
+| 领域后端 | Kinematics / RobWork / OCC / Pcl / CameraCalibration / TpStrategy / ProgramExport | 算法与适配 |
 | 公共后端 | Backend | 数据管理器、路径、.jun、设置 |
 
 运行产物：
@@ -191,9 +210,10 @@ E:\Robot\
 
 | 文档 | 说明 |
 |------|------|
+| [解决方案工程索引](Robot/README.md) | 各子工程 README 链接与分层说明 |
 | [深度点云推导](bin/resource/docs/depth_to_pointcloud_derivation.md) | YOLO 深度反投影原理 |
-| [RobotView 旧说明](Robot/RobotView/README.md) | 早期手眼标定向导（部分内容已过时，以本文为准） |
-| `.cursor/rules/` | 动态库目录、属性停靠、项目分层、OSG 优先、Agent 日志路径 |
+| [程序导出设计](bin/resource/program_export/ROBOT_EXPORT_DESIGN.md) | 导出 JSON v2 与后处理器 |
+| `.cursor/rules/` | 动态库目录、属性停靠、项目分层、Agent 日志路径 |
 
 ---
 

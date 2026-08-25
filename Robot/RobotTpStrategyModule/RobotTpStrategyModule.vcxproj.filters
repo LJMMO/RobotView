@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="inc">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="inc\ui">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\ui">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="qt">
+      <UniqueIdentifier>{d7515f86-a9d0-487d-bccc-4fa76185d745}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="inc\ui\RobotTpStrategyModule.h">
+      <Filter>inc\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotTpStrategyPanel.h">
+      <Filter>inc\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotTpStrategyPropertyPanel.h">
+      <Filter>inc\ui</Filter>
+    </QtMoc>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\ui\RobotTpStrategyModule.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotTpStrategyPanel.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotTpStrategyPropertyPanel.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\moc_qtpropertybrowserutils_p.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtbuttonpropertybrowser.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qteditorfactory.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtgroupboxpropertybrowser.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowserutils.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertymanager.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qttreepropertybrowser.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtvariantproperty.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.cpp">
+      <Filter>qt</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <QtRcc Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.qrc">
+      <Filter>qt</Filter>
+    </QtRcc>
+  </ItemGroup>
+</Project>

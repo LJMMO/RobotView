@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="inc">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="inc\planning">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\planning">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="inc\strategy">
+      <UniqueIdentifier>{18d12203-e637-4e11-b6ea-ae26573be17f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\strategy">
+      <UniqueIdentifier>{7b8d714b-6d97-4c8f-bdda-2bd45160d9df}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\planning\RobotTpStrategyCoordinates.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyTypes.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyProcessCatalog.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyParamSchema.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyRuntime.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyFactory.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyPipeline.h">
+      <Filter>inc\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyHelpers.h">
+      <Filter>inc\strategy</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyManager.h">
+      <Filter>inc\strategy</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotTpStrategyRegistry.h">
+      <Filter>inc\strategy</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\planning\RobotTpStrategyCoordinates.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyTypes.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyProcessCatalog.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyParamSchema.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyRuntime.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyFactory.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyPipeline.cpp">
+      <Filter>src\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\planning\strategies\RobotTpArcFeedApproachStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpArcRetractionStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCopyProjectionStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCopyStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCreatorApproachStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCreatorCommentStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCreatorMachiningStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpCreatorRetractStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerFaceStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerParamSurfaceStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerEdgeStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerProjCurveStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpFeatureCorrectionStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpFixedPostureStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpIntervalMoveStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpLinearFeedApproachStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpLinearRetractionStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPointCloudCorrectionStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPointCuttingStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPositionMovementStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPostureReversalStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPostureRotationStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpPreviewStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpStartPointAdjustStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyHelpers.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyManager.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotTpStrategyRegistry.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpSucculentStrategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

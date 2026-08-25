@@ -108,9 +108,14 @@
     <ClInclude Include="inc\kinematics\RobotUrdfJoint.h" />
     <ClInclude Include="inc\kinematics\RobotUrdfKinematics.h" />
     <QtMoc Include="inc\simulation\RobotProgramSimulator.h" />
+    <ClInclude Include="inc\simulation\RobotArmFrameSet.h" />
+    <ClInclude Include="inc\simulation\RobotArmFrameKinematics.h" />
+    <ClInclude Include="inc\simulation\RobotArmProgramSet.h" />
     <ClInclude Include="inc\simulation\RobotCartesianPathSampler.h" />
     <ClInclude Include="inc\simulation\RobotMotionInstruction.h" />
     <ClInclude Include="inc\simulation\RobotMotionInstructionType.h" />
+    <ClInclude Include="inc\simulation\RobotProgramFrameContext.h" />
+    <ClInclude Include="inc\simulation\RobotProgramNode.h" />
     <ClInclude Include="inc\simulation\RobotProgramTrajectory.h" />
     <ClInclude Include="inc\simulation\RobotRobotProgram.h" />
   </ItemGroup>
@@ -124,8 +129,13 @@
     <ClCompile Include="src\kinematics\RobotSixAxisAnalyticalIk.cpp" />
     <ClCompile Include="src\kinematics\RobotUrdfKinematics.cpp" />
     <ClCompile Include="src\kinematics\RobotDhKinematics.cpp" />
+    <ClCompile Include="src\simulation\RobotArmFrameSet.cpp" />
+    <ClCompile Include="src\simulation\RobotArmFrameKinematics.cpp" />
+    <ClCompile Include="src\simulation\RobotArmProgramSet.cpp" />
     <ClCompile Include="src\simulation\RobotCartesianPathSampler.cpp" />
     <ClCompile Include="src\simulation\RobotMotionInstructionType.cpp" />
+    <ClCompile Include="src\simulation\RobotProgramFrameContext.cpp" />
+    <ClCompile Include="src\simulation\RobotProgramNode.cpp" />
     <ClCompile Include="src\simulation\RobotRobotProgram.cpp" />
     <ClCompile Include="src\simulation\RobotProgramSimulator.cpp" />
   </ItemGroup>

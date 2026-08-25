@@ -42,7 +42,13 @@ public:
         int y,
         int widgetHeight) const;
 
+    /// 射线拾取任意带 OCCT 实体的 CAD 模型（仿 JLZN HSOpSelectAperture）。
+    RobotOsgModelSurfaceHit pickAnyCadModelSurface(int x, int y, int widgetHeight) const;
+
     static osg::MatrixTransform* findModelWrapper(osg::Group* contentRoot, const QString& modelId);
+
+    /// OCCT shape 坐标 → 场景世界坐标（wrapper × contentOffset）。
+    static osg::Matrixd computeModelShapeToWorldMatrix(osg::MatrixTransform* wrapper);
 
 private:
     osgViewer::Viewer* viewer_ = nullptr;

@@ -3,9 +3,14 @@
 #include "data/RobotDataManager.h"
 #include "data/RobotDataObject.h"
 
+#include <QApplication>
 #include <QHeaderView>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPalette>
 #include <QStringList>
+#include <QStyle>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QVBoxLayout>
@@ -13,6 +18,7 @@
 namespace
 {
     constexpr int kObjectIdRole = Qt::UserRole + 1;
+    constexpr int kEyeClickWidth = 22;
 
     enum ColumnIndex
     {
@@ -31,6 +37,42 @@ namespace
         };
     }
 
+    QIcon dockEyeIcon(bool visible)
+    {
+        QPixmap pixmap(16, 16);
+        pixmap.fill(Qt::transparent);
+
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QColor stroke = QApplication::palette().color(QPalette::Text);
+        QPen pen(stroke);
+        pen.setWidthF(1.2);
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QRectF(1.5, 4.0, 13.0, 8.0));
+
+        if (visible)
+        {
+            painter.setBrush(stroke);
+            painter.drawEllipse(QRectF(6.0, 6.0, 4.0, 4.0));
+        }
+        else
+        {
+            pen.setWidthF(1.4);
+            painter.setPen(pen);
+            painter.drawLine(QPointF(2.0, 12.0), QPointF(14.0, 4.0));
+        }
+
+        return QIcon(pixmap);
+    }
+
+    bool shouldSkipDataManagerObject(const RobotDataObject& object)
+    {
+        return object.kind == RobotDataKind::Page ||
+               object.id == QStringLiteral("__frontend_pages__");
+    }
+
     QString buildTooltip(const RobotDataObject& object)
     {
         QStringList lines;
@@ -42,10 +84,26 @@ namespace
             lines << QStringLiteral("源文件: %1").arg(object.sourcePath);
         }
 
+        if (object.kind == RobotDataKind::Dock)
+        {
+            const bool visible = object.metadata.value(RobotDataMetadataKey::dockVisible(), true).toBool();
+            const bool pinned = object.metadata.value(RobotDataMetadataKey::dockPinned(), false).toBool();
+            lines << QStringLiteral("显示: %1").arg(visible ? QStringLiteral("是") : QStringLiteral("否"));
+            if (pinned)
+            {
+                lines << QStringLiteral("固定显示");
+            }
+        }
+
         for (auto it = object.metadata.constBegin(); it != object.metadata.constEnd(); ++it)
         {
             if (it.key() == RobotDataMetadataKey::order() ||
-                it.key() == RobotDataMetadataKey::allowsClearChildren())
+                it.key() == RobotDataMetadataKey::allowsClearChildren() ||
+                it.key() == RobotDataMetadataKey::dockVisible() ||
+                it.key() == RobotDataMetadataKey::dockPinned() ||
+                it.key() == RobotDataMetadataKey::dockWidgetObjectName() ||
+                it.key() == QStringLiteral("instructions") ||
+                it.key() == QStringLiteral("programSet"))
             {
                 continue;
             }
@@ -64,6 +122,16 @@ namespace
         item->setToolTip(KindColumn, buildTooltip(object));
         item->setToolTip(DetailColumn, buildTooltip(object));
         item->setData(NameColumn, kObjectIdRole, object.id);
+
+        if (object.kind == RobotDataKind::Dock)
+        {
+            const bool visible = object.metadata.value(RobotDataMetadataKey::dockVisible(), true).toBool();
+            item->setIcon(NameColumn, dockEyeIcon(visible));
+        }
+        else
+        {
+            item->setIcon(NameColumn, QIcon());
+        }
     }
 }
 
@@ -87,6 +155,35 @@ RobotDataManagerWidget::RobotDataManagerWidget(QWidget* parent)
 
     connect(treeWidget_, &QTreeWidget::itemSelectionChanged, this, &RobotDataManagerWidget::onCurrentItemChanged);
     connect(treeWidget_, &QTreeWidget::customContextMenuRequested, this, &RobotDataManagerWidget::onCustomContextMenuRequested);
+    treeWidget_->viewport()->installEventFilter(this);
+}
+
+bool RobotDataManagerWidget::eventFilter(QObject* watched, QEvent* event)
+{
+    if (treeWidget_ && watched == treeWidget_->viewport() && event->type() == QEvent::MouseButtonPress)
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() == Qt::LeftButton)
+        {
+            QTreeWidgetItem* item = treeWidget_->itemAt(mouseEvent->pos());
+            if (item && handleDockEyeClick(item, mouseEvent->pos()))
+            {
+                return true;
+            }
+
+            if (!item)
+            {
+                if (!selectedObjectId_.isEmpty() || treeWidget_->currentItem())
+                {
+                    clearSelection();
+                    Q_EMIT objectSelectionCleared();
+                }
+                return false;
+            }
+        }
+    }
+
+    return QWidget::eventFilter(watched, event);
 }
 
 void RobotDataManagerWidget::setDataManager(RobotDataManager* manager)
@@ -146,6 +243,16 @@ void RobotDataManagerWidget::rebuildTree()
 
 void RobotDataManagerWidget::addObjectRecursive(QTreeWidgetItem* parentItem, const RobotDataObject& object)
 {
+    if (shouldSkipDataManagerObject(object))
+    {
+        const QList<RobotDataObject> children = dataManager_->childObjects(object.id);
+        for (const RobotDataObject& child : children)
+        {
+            addObjectRecursive(parentItem, child);
+        }
+        return;
+    }
+
     auto* item = new QTreeWidgetItem(parentItem);
     applyObjectToItem(item, object);
 
@@ -156,6 +263,31 @@ void RobotDataManagerWidget::addObjectRecursive(QTreeWidgetItem* parentItem, con
     }
 }
 
+QTreeWidgetItem* RobotDataManagerWidget::findTreeItemByObjectId(
+    QTreeWidgetItem* item,
+    const QString& objectId) const
+{
+    if (!item)
+    {
+        return nullptr;
+    }
+
+    if (item->data(NameColumn, kObjectIdRole).toString() == objectId)
+    {
+        return item;
+    }
+
+    for (int index = 0; index < item->childCount(); ++index)
+    {
+        if (QTreeWidgetItem* found = findTreeItemByObjectId(item->child(index), objectId))
+        {
+            return found;
+        }
+    }
+
+    return nullptr;
+}
+
 void RobotDataManagerWidget::selectObject(const QString& objectId)
 {
     selectedObjectId_ = objectId;
@@ -164,22 +296,21 @@ void RobotDataManagerWidget::selectObject(const QString& objectId)
         return;
     }
 
-    const QList<QTreeWidgetItem*> items = treeWidget_->findItems(QString(), Qt::MatchContains | Qt::MatchRecursive, NameColumn);
-    for (QTreeWidgetItem* item : items)
-    {
-        if (item->data(NameColumn, kObjectIdRole).toString() == objectId)
-        {
-            treeWidget_->setCurrentItem(item);
-            treeWidget_->scrollToItem(item);
-            QTreeWidgetItem* parent = item->parent();
-            while (parent)
-            {
-                parent->setExpanded(true);
-                parent = parent->parent();
-            }
-            return;
-        }
-    }
+	QTreeWidgetItem* rootItem = treeWidget_->topLevelItem(0);
+	QTreeWidgetItem* item = findTreeItemByObjectId(rootItem, objectId);
+	if (!item)
+	{
+		return;
+	}
+
+	treeWidget_->setCurrentItem(item);
+	treeWidget_->scrollToItem(item);
+	QTreeWidgetItem* parent = item->parent();
+	while (parent)
+	{
+		parent->setExpanded(true);
+		parent = parent->parent();
+	}
 }
 
 void RobotDataManagerWidget::clearSelection()
@@ -211,10 +342,6 @@ void RobotDataManagerWidget::onCurrentItemChanged()
     if (isSceneObject(object))
     {
         Q_EMIT sceneObjectActivated(objectId);
-    }
-    else if (isDeviceObject(object))
-    {
-        Q_EMIT deviceObjectActivated(objectId);
     }
 }
 
@@ -299,4 +426,38 @@ bool RobotDataManagerWidget::isDeviceObject(const RobotDataObject& object) const
 {
     return object.kind == RobotDataKind::RobotArm ||
            object.kind == RobotDataKind::Device;
+}
+
+bool RobotDataManagerWidget::isDockObject(const RobotDataObject& object) const
+{
+    return object.kind == RobotDataKind::Dock;
+}
+
+bool RobotDataManagerWidget::handleDockEyeClick(QTreeWidgetItem* item, const QPoint& viewportPos)
+{
+    if (!treeWidget_ || !dataManager_ || !item)
+    {
+        return false;
+    }
+
+    const QString objectId = item->data(NameColumn, kObjectIdRole).toString();
+    const RobotDataObject object = dataManager_->objectById(objectId);
+    if (!isDockObject(object))
+    {
+        return false;
+    }
+
+    if (object.metadata.value(RobotDataMetadataKey::dockPinned(), false).toBool())
+    {
+        return false;
+    }
+
+    const QRect itemRect = treeWidget_->visualItemRect(item);
+    if (viewportPos.x() - itemRect.left() > kEyeClickWidth)
+    {
+        return false;
+    }
+
+    Q_EMIT dockVisibilityToggleRequested(objectId);
+    return true;
 }

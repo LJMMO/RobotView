@@ -2,6 +2,7 @@
 #include "ui/RobotAppTheme.h"
 
 #include <QHBoxLayout>
+#include <QComboBox>
 #include <QIcon>
 #include <QSizePolicy>
 #include <QToolButton>
@@ -56,6 +57,20 @@ RobotOsgProgramToolbar::RobotOsgProgramToolbar(QWidget* parent)
     layout->setContentsMargins(6, 4, 6, 4);
     layout->setSpacing(4);
 
+    speedCombo_ = new QComboBox(this);
+    speedCombo_->addItem(QStringLiteral("0.25x"), 0.25);
+    speedCombo_->addItem(QStringLiteral("0.5x"), 0.5);
+    speedCombo_->addItem(QStringLiteral("1x"), 1.0);
+    speedCombo_->addItem(QStringLiteral("2x"), 2.0);
+    speedCombo_->addItem(QStringLiteral("4x"), 4.0);
+    speedCombo_->setCurrentIndex(2);
+    speedCombo_->setToolTip(tr("播放倍率"));
+    speedCombo_->setFixedWidth(72);
+    layout->addWidget(speedCombo_);
+    connect(speedCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
+        Q_EMIT playbackSpeedChanged(speedCombo_->itemData(index).toDouble());
+    });
+
     auto addButton = [this, layout](const char* iconFile, const QString& tooltip,
                                     void (RobotOsgProgramToolbar::*signal)(),
                                     QToolButton*& store) {
@@ -85,6 +100,10 @@ void RobotOsgProgramToolbar::applyTheme()
 
 void RobotOsgProgramToolbar::setPlaybackEnabled(bool enabled)
 {
+    if (speedCombo_)
+    {
+        speedCombo_->setEnabled(enabled);
+    }
     if (playButton_)
     {
         playButton_->setEnabled(enabled);
@@ -97,4 +116,13 @@ void RobotOsgProgramToolbar::setPlaybackEnabled(bool enabled)
     {
         stopButton_->setEnabled(enabled);
     }
+}
+
+double RobotOsgProgramToolbar::playbackSpeed() const
+{
+    if (!speedCombo_)
+    {
+        return 1.0;
+    }
+    return speedCombo_->currentData().toDouble();
 }
