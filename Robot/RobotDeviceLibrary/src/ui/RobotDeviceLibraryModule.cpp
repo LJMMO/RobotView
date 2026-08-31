@@ -11,9 +11,15 @@
 #include "io/RobotJunProject.h"
 #include "kinematics/RobotUrdfJoint.h"
 #include "simulation/RobotMotionInstructionType.h"
+#include "simulation/RobotMotionInstruction.h"
 #include "ui/RobotAppTheme.h"
 #include "ui/RobotArmParamsPanel.h"
 #include "ui/RobotDeviceProgramData.h"
+#include "comm/RobotCommGatewayClient.h"
+#include "comm/RobotSignalBindingEngine.h"
+#include "ui/RobotSignalPanelWidget.h"
+#include "ui/RobotSignalCanvasDialog.h"
+#include "simulation/RobotProgramSimulator.h"
 
 #include "device/RobotArmDevice.h"
 #include "ui/RobotDeviceTreePanel.h"
@@ -28,6 +34,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QUuid>
 #include <QLabel>
 #include <QPalette>
 #include <QColor>
@@ -201,6 +208,115 @@ RobotDeviceLibraryModule::RobotDeviceLibraryModule(QWidget* parent)
 
     deviceTreePanel_ = new RobotDeviceTreePanel;
     armParamsPanel_ = new RobotArmParamsPanel;
+    commGatewayClient_ = new RobotCommGatewayClient(this);
+    bindingEngine_ = new RobotSignalBindingEngine(commGatewayClient_, this);
+    signalPanel_ = new RobotSignalPanelWidget(bindingEngine_, this);
+    canvasDialog_ = new RobotSignalCanvasDialog(bindingEngine_, this);
+    canvasDialog_->setArmCatalogProvider([this]() {
+        QVector<RobotSignalCanvasDialog::ArmCatalogEntry> entries;
+        QStringList ids;
+        QStringList names;
+        armCatalog(&ids, &names);
+        for (int index = 0; index < ids.size(); ++index)
+        {
+            entries.push_back({ids.at(index), names.at(index)});
+        }
+        return entries;
+    });
+
+    armParamsPanel_->setLogicIoHandler([this](RobotMotionInstructionType type, const RobotMotionInstruction& instruction) {
+        if (!bindingEngine_)
+        {
+            return false;
+        }
+        if (type == RobotMotionInstructionType::On)
+        {
+            QString error;
+            bindingEngine_->writeVirtualSignal(instruction.actionSignal, true, &error);
+            return true;
+        }
+        if (type == RobotMotionInstructionType::Off)
+        {
+            QString error;
+            bindingEngine_->writeVirtualSignal(instruction.actionSignal, false, &error);
+            return true;
+        }
+        if (type == RobotMotionInstructionType::Set)
+        {
+            QString error;
+            bindingEngine_->writeVirtualSignal(
+                instruction.actionSignal, QVariant(instruction.actionValue), &error);
+            return true;
+        }
+        if (type == RobotMotionInstructionType::Wait)
+        {
+            QString error;
+            if (instruction.waitMode == RobotWaitMode::Time || instruction.actionSignal.isEmpty())
+            {
+                return false;
+            }
+            if (instruction.waitMode == RobotWaitMode::RegisterEqual)
+            {
+                return bindingEngine_->waitRegisterEqual(
+                    instruction.actionSignal, instruction.actionValue, &error);
+            }
+            return bindingEngine_->waitConditionMet(
+                instruction.actionSignal, instruction.actionValue != 0, &error);
+        }
+        return false;
+    });
+
+    connect(signalPanel_, &RobotSignalPanelWidget::sessionEdited, this, &RobotDeviceLibraryModule::onCommSessionEdited);
+    connect(signalPanel_, &RobotSignalPanelWidget::endpointEdited, this, &RobotDeviceLibraryModule::onPhysicalEndpointEdited);
+    connect(signalPanel_, &RobotSignalPanelWidget::bindingEdited, this, &RobotDeviceLibraryModule::onSignalBindingEdited);
+    connect(
+        signalPanel_,
+        &RobotSignalPanelWidget::virtualSignalEdited,
+        this,
+        [this](const RobotVirtualSignal& signal, const QVariant& value, bool /*valueChanged*/) {
+            onVirtualSignalEdited(signal);
+            if (bindingEngine_)
+            {
+                QString error;
+                bindingEngine_->setVirtualSignalValue(signal.id, value, false, &error);
+                if (signal.syncMode == RobotVirtualSignalSyncMode::Auto)
+                {
+                    bindingEngine_->syncVirtualBindings(signal.id, true, &error);
+                }
+            }
+            if (signalPanel_)
+            {
+                signalPanel_->refreshFromGraph();
+            }
+        });
+    signalPanel_->setArmCatalogProvider([this](QStringList* armIds, QStringList* armNames) {
+        armCatalog(armIds, armNames);
+    });
+    connect(signalPanel_, &RobotSignalPanelWidget::openCanvasRequested, this, &RobotDeviceLibraryModule::openSignalCanvas);
+    connect(signalPanel_, &RobotSignalPanelWidget::refreshVirtualsRequested, this, &RobotDeviceLibraryModule::scanVirtualSignalsFromPrograms);
+    connect(canvasDialog_, &RobotSignalCanvasDialog::sessionEdited, this, &RobotDeviceLibraryModule::onCommSessionEdited);
+    connect(canvasDialog_, &RobotSignalCanvasDialog::endpointEdited, this, &RobotDeviceLibraryModule::onPhysicalEndpointEdited);
+    connect(canvasDialog_, &RobotSignalCanvasDialog::bindingEdited, this, &RobotDeviceLibraryModule::onSignalBindingEdited);
+    connect(
+        canvasDialog_,
+        &RobotSignalCanvasDialog::virtualSignalEdited,
+        this,
+        [this](const RobotVirtualSignal& signal, const QVariant& value, bool /*valueChanged*/) {
+            onVirtualSignalEdited(signal);
+            if (bindingEngine_)
+            {
+                QString error;
+                bindingEngine_->setVirtualSignalValue(signal.id, value, false, &error);
+                if (signal.syncMode == RobotVirtualSignalSyncMode::Auto)
+                {
+                    bindingEngine_->syncVirtualBindings(signal.id, true, &error);
+                }
+            }
+            if (signalPanel_)
+            {
+                signalPanel_->refreshFromGraph();
+            }
+        });
 
     connect(deviceTreePanel_, &RobotDeviceTreePanel::catalogImportRequested, this, &RobotDeviceLibraryModule::onCatalogImportRequested);
     connect(deviceTreePanel_, &RobotDeviceTreePanel::importArmRequested, this, &RobotDeviceLibraryModule::onImportUrdfRequested);
@@ -302,7 +418,14 @@ QList<RobotWorkspaceModule::DockSpec> RobotDeviceLibraryModule::docks() const
     params.preferredWidth = 360;
     params.tabGroup = QStringLiteral("viewerRight");
 
-    return {library, params};
+    DockSpec signalDock;
+    signalDock.title = tr("信号");
+    signalDock.widget = signalPanel_;
+    signalDock.area = Qt::LeftDockWidgetArea;
+    signalDock.preferredWidth = 420;
+    signalDock.tabGroup = QStringLiteral("viewerLeft");
+
+    return {library, signalDock, params};
 }
 
 void RobotDeviceLibraryModule::setDataManager(RobotDataManager* manager)
@@ -320,6 +443,8 @@ void RobotDeviceLibraryModule::setDataManager(RobotDataManager* manager)
     root.kind = RobotDataKind::Collection;
     root.parentId = RobotDataManager::backendRootObjectId();
     dataManager_->upsertObject(root);
+
+    syncCommDataManager();
 }
 
 void RobotDeviceLibraryModule::activate()
@@ -355,6 +480,13 @@ void RobotDeviceLibraryModule::applyThemeToModule()
         palette.setColor(QPalette::Window, QColor(colors.surface));
         armParamsPanel_->setAutoFillBackground(true);
         armParamsPanel_->setPalette(palette);
+    }
+    if (signalPanel_)
+    {
+        QPalette palette = signalPanel_->palette();
+        palette.setColor(QPalette::Window, QColor(colors.surface));
+        signalPanel_->setAutoFillBackground(true);
+        signalPanel_->setPalette(palette);
     }
 }
 
@@ -590,6 +722,7 @@ void RobotDeviceLibraryModule::syncActiveArmFrameSet(const RobotArmFrameSet& fra
 void RobotDeviceLibraryModule::onArmProgramChanged(const RobotArmProgramSet& programSet)
 {
     syncActiveArmProgram(programSet);
+    scanVirtualSignalsFromPrograms();
     notifyDirty();
 }
 
@@ -981,6 +1114,16 @@ bool RobotDeviceLibraryModule::saveToProject(RobotJunProjectWriter& writer, QStr
 
     writer.markSection(RobotJun::deviceSection());
     writer.markSection(RobotJun::programSection());
+
+    if (bindingEngine_)
+    {
+        if (!writer.putJson(RobotJun::commEntry(), bindingEngine_->graph().toJson()))
+        {
+            errorMessage = writer.errorString();
+            return false;
+        }
+        writer.markSection(RobotJun::commSection());
+    }
     return true;
 }
 
@@ -1070,6 +1213,27 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
     }
 
     RV_LOG_INFO(tr("已从工程恢复 %1 台设备").arg(restored));
+
+    if (reader.hasSection(RobotJun::commSection()) && bindingEngine_)
+    {
+        bool commOk = false;
+        const QJsonObject commObject = reader.jsonObject(RobotJun::commEntry(), &commOk);
+        if (commOk)
+        {
+            bindingEngine_->setGraph(RobotSignalGraph::fromJson(commObject));
+            if (signalPanel_)
+            {
+                signalPanel_->refreshFromGraph();
+            }
+            scanVirtualSignalsFromPrograms();
+            syncCommDataManager();
+        }
+    }
+    else
+    {
+        scanVirtualSignalsFromPrograms();
+    }
+
     return true;
 }
 
@@ -1111,6 +1275,15 @@ void RobotDeviceLibraryModule::resetProjectData()
     if (armParamsPanel_)
     {
         armParamsPanel_->clearArm();
+    }
+    if (bindingEngine_)
+    {
+        bindingEngine_->setGraph(RobotSignalGraph());
+        if (signalPanel_)
+        {
+            signalPanel_->refreshFromGraph();
+        }
+        syncCommDataManager();
     }
     Q_EMIT activeArmPresenceChanged(false);
 }
@@ -1224,4 +1397,360 @@ void RobotDeviceLibraryModule::emitActiveProgramWaypoints(const QString& armId)
     {
         emitProgramWaypoints(armId, programSet.activeProgram());
     }
+}
+
+void RobotDeviceLibraryModule::scanVirtualSignalsFromPrograms()
+{
+    if (!bindingEngine_ || !dataManager_)
+    {
+        return;
+    }
+
+    QHash<QString, RobotVirtualSignal> discovered;
+    for (const auto& device : deviceRegistry_.devices())
+    {
+        const auto arm = std::dynamic_pointer_cast<RobotArmDevice>(device);
+        if (!arm)
+        {
+            continue;
+        }
+
+        RobotArmProgramSet programSet;
+        if (!RobotDeviceProgramData::loadProgramSetFromDataManager(dataManager_, arm->id(), programSet, nullptr))
+        {
+            continue;
+        }
+
+        for (const RobotMotionInstruction& instruction : programSet.activeProgram().instructions())
+        {
+            if (!robotInstructionIsLogic(instruction.type) || instruction.actionSignal.isEmpty())
+            {
+                continue;
+            }
+
+            const QString dedupKey = QStringLiteral("%1|%2").arg(arm->id(), instruction.actionSignal);
+            if (!discovered.contains(dedupKey))
+            {
+                RobotVirtualSignal signal;
+                signal.name = instruction.actionSignal;
+                signal.armId = arm->id();
+                signal.sourceRef = QStringLiteral("%1 / %2").arg(arm->name(), instruction.name);
+                signal.origin = RobotVirtualSignalOrigin::Program;
+                signal.syncMode = RobotVirtualSignalSyncMode::Auto;
+                if (instruction.type == RobotMotionInstructionType::Set ||
+                    instruction.waitMode == RobotWaitMode::RegisterEqual)
+                {
+                    signal.dataType = RobotCommDataType::Int;
+                }
+                discovered.insert(dedupKey, signal);
+            }
+        }
+    }
+
+    RobotSignalGraph graph = bindingEngine_->graph();
+    QHash<QString, RobotVirtualSignal> merged;
+    for (const RobotVirtualSignal& existing : graph.virtualSignals)
+    {
+        if (existing.origin == RobotVirtualSignalOrigin::Manual)
+        {
+            const QString key = existing.armId.isEmpty()
+                ? QStringLiteral("|%1").arg(existing.name)
+                : QStringLiteral("%1|%2").arg(existing.armId, existing.name);
+            merged.insert(key, existing);
+        }
+    }
+
+    for (auto it = discovered.constBegin(); it != discovered.constEnd(); ++it)
+    {
+        RobotVirtualSignal signal = it.value();
+        const RobotVirtualSignal* previous = graph.findVirtualByArmAndName(signal.armId, signal.name);
+        if (previous)
+        {
+            signal.id = previous->id;
+            signal.syncMode = previous->syncMode;
+            if (previous->origin == RobotVirtualSignalOrigin::Manual)
+            {
+                continue;
+            }
+        }
+        else
+        {
+            signal.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        }
+        merged.insert(it.key(), signal);
+    }
+
+    graph.virtualSignals = merged.values().toVector();
+    bindingEngine_->setGraph(graph);
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+    if (canvasDialog_ && canvasDialog_->isVisible())
+    {
+        canvasDialog_->refreshFromGraph();
+    }
+    syncCommDataManager();
+}
+
+void RobotDeviceLibraryModule::armCatalog(QStringList* armIds, QStringList* armNames) const
+{
+    if (!armIds || !armNames)
+    {
+        return;
+    }
+    armIds->clear();
+    armNames->clear();
+    for (const auto& device : deviceRegistry_.devices())
+    {
+        const auto arm = std::dynamic_pointer_cast<RobotArmDevice>(device);
+        if (!arm)
+        {
+            continue;
+        }
+        armIds->append(arm->id());
+        armNames->append(arm->name());
+    }
+}
+
+void RobotDeviceLibraryModule::syncCommDataManager()
+{
+    if (!dataManager_ || !bindingEngine_)
+    {
+        return;
+    }
+
+    const QString commRootId = QStringLiteral("__comm_root__");
+    RobotDataObject root;
+    root.id = commRootId;
+    root.name = tr("通讯");
+    root.side = RobotDataSide::Backend;
+    root.kind = RobotDataKind::Collection;
+    root.parentId = RobotDataManager::backendRootObjectId();
+    dataManager_->upsertObject(root);
+
+    const RobotSignalGraph& graph = bindingEngine_->graph();
+    for (const RobotCommSession& session : graph.sessions)
+    {
+        RobotDataObject object;
+        object.id = QStringLiteral("__comm_session_%1__").arg(session.id);
+        object.name = session.name;
+        object.side = RobotDataSide::Backend;
+        object.kind = RobotDataKind::Session;
+        object.parentId = commRootId;
+        object.metadata.insert(QStringLiteral("driver"), session.driver);
+        object.metadata.insert(QStringLiteral("host"), session.host);
+        object.metadata.insert(QStringLiteral("role"), robotCommRoleToString(session.role));
+        dataManager_->upsertObject(object);
+
+        for (const RobotPhysicalEndpoint& endpoint : graph.endpoints)
+        {
+            if (endpoint.sessionId != session.id)
+            {
+                continue;
+            }
+            RobotDataObject endpointObject;
+            endpointObject.id = QStringLiteral("__comm_endpoint_%1__").arg(endpoint.id);
+            endpointObject.name = endpoint.name;
+            endpointObject.side = RobotDataSide::Backend;
+            endpointObject.kind = RobotDataKind::Session;
+            endpointObject.parentId = object.id;
+            endpointObject.metadata.insert(QStringLiteral("address"), endpoint.address);
+            dataManager_->upsertObject(endpointObject);
+        }
+    }
+
+    for (const RobotVirtualSignal& signal : graph.virtualSignals)
+    {
+        RobotDataObject object;
+        object.id = QStringLiteral("__comm_virtual_%1__").arg(signal.id);
+        object.name = signal.name;
+        object.side = RobotDataSide::Backend;
+        object.kind = RobotDataKind::Session;
+        object.parentId = commRootId;
+        object.metadata.insert(QStringLiteral("origin"), robotVirtualSignalOriginToString(signal.origin));
+        dataManager_->upsertObject(object);
+    }
+
+    for (const RobotSignalBinding& binding : graph.bindings)
+    {
+        const RobotVirtualSignal* source = graph.findVirtualSignal(binding.sourceId);
+        const RobotPhysicalEndpoint* sourceEndpoint = graph.findEndpoint(binding.sourceId);
+        const RobotVirtualSignal* target = graph.findVirtualSignal(binding.targetId);
+        const RobotPhysicalEndpoint* targetEndpoint = graph.findEndpoint(binding.targetId);
+        RobotDataObject object;
+        object.id = QStringLiteral("__comm_binding_%1__").arg(binding.id);
+        object.name = QStringLiteral("%1 → %2")
+                          .arg(source ? source->name : (sourceEndpoint ? sourceEndpoint->name : binding.sourceId),
+                               target ? target->name : (targetEndpoint ? targetEndpoint->name : binding.targetId));
+        object.side = RobotDataSide::Backend;
+        object.kind = RobotDataKind::Session;
+        object.parentId = commRootId;
+        dataManager_->upsertObject(object);
+    }
+}
+
+void RobotDeviceLibraryModule::upsertCommSession(const RobotCommSession& session)
+{
+    if (!bindingEngine_)
+    {
+        return;
+    }
+    RobotSignalGraph graph = bindingEngine_->graph();
+    bool replaced = false;
+    for (RobotCommSession& existing : graph.sessions)
+    {
+        if (existing.id == session.id)
+        {
+            existing = session;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced)
+    {
+        graph.sessions.push_back(session);
+    }
+    bindingEngine_->setGraph(graph);
+    syncCommDataManager();
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+}
+
+void RobotDeviceLibraryModule::upsertCommEndpoint(const RobotPhysicalEndpoint& endpoint)
+{
+    if (!bindingEngine_)
+    {
+        return;
+    }
+    RobotSignalGraph graph = bindingEngine_->graph();
+    bool replaced = false;
+    for (RobotPhysicalEndpoint& existing : graph.endpoints)
+    {
+        if (existing.id == endpoint.id)
+        {
+            existing = endpoint;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced)
+    {
+        graph.endpoints.push_back(endpoint);
+    }
+    bindingEngine_->setGraph(graph);
+    bindingEngine_->refreshSubscriptions();
+    syncCommDataManager();
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+}
+
+void RobotDeviceLibraryModule::upsertCommBinding(const RobotSignalBinding& binding)
+{
+    if (!bindingEngine_)
+    {
+        return;
+    }
+    RobotSignalGraph graph = bindingEngine_->graph();
+    bool replaced = false;
+    for (RobotSignalBinding& existing : graph.bindings)
+    {
+        if (existing.id == binding.id)
+        {
+            existing = binding;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced)
+    {
+        graph.bindings.push_back(binding);
+    }
+    bindingEngine_->setGraph(graph);
+    bindingEngine_->syncBinding(binding, false, nullptr);
+    syncCommDataManager();
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+    if (canvasDialog_ && canvasDialog_->isVisible())
+    {
+        canvasDialog_->refreshFromGraph();
+    }
+}
+
+void RobotDeviceLibraryModule::upsertVirtualSignal(const RobotVirtualSignal& signal)
+{
+    if (!bindingEngine_)
+    {
+        return;
+    }
+    RobotSignalGraph graph = bindingEngine_->graph();
+    bool replaced = false;
+    for (RobotVirtualSignal& existing : graph.virtualSignals)
+    {
+        if (existing.id == signal.id)
+        {
+            existing = signal;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced)
+    {
+        graph.virtualSignals.push_back(signal);
+    }
+    bindingEngine_->setGraph(graph);
+    syncCommDataManager();
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+    if (canvasDialog_ && canvasDialog_->isVisible())
+    {
+        canvasDialog_->refreshFromGraph();
+    }
+}
+
+void RobotDeviceLibraryModule::openSignalCanvas()
+{
+    if (!canvasDialog_)
+    {
+        return;
+    }
+    canvasDialog_->refreshFromGraph();
+    canvasDialog_->show();
+    canvasDialog_->raise();
+    canvasDialog_->activateWindow();
+}
+
+void RobotDeviceLibraryModule::onCommSessionEdited(const RobotCommSession& session)
+{
+    upsertCommSession(session);
+    emit commSessionEdited(session);
+    notifyDirty();
+}
+
+void RobotDeviceLibraryModule::onPhysicalEndpointEdited(const RobotPhysicalEndpoint& endpoint)
+{
+    upsertCommEndpoint(endpoint);
+    emit physicalEndpointEdited(endpoint);
+    notifyDirty();
+}
+
+void RobotDeviceLibraryModule::onSignalBindingEdited(const RobotSignalBinding& binding)
+{
+    upsertCommBinding(binding);
+    emit signalBindingEdited(binding);
+    notifyDirty();
+}
+
+void RobotDeviceLibraryModule::onVirtualSignalEdited(const RobotVirtualSignal& signal)
+{
+    upsertVirtualSignal(signal);
+    notifyDirty();
 }

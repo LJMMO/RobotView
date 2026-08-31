@@ -4,6 +4,7 @@
 
 #include <QString>
 #include <QVariantMap>
+#include <QMetaType>
 #include <algorithm>
 #include <cmath>
 
@@ -141,5 +142,7 @@ struct RobotWorldFloorGridParams
         return params;
     }
 };
+
+Q_DECLARE_METATYPE(RobotWorldFloorGridParams)
 
 #endif // _ROBOTBACKEND_WORLD_FLOOR_GRID_H_

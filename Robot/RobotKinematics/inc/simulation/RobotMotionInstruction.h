@@ -6,6 +6,7 @@
 #include "simulation/RobotMotionInstructionType.h"
 
 #include <QString>
+#include <QMetaType>
 
 struct ROBOTKINEMATICS_API RobotMotionInstruction
 {
@@ -20,8 +21,12 @@ struct ROBOTKINEMATICS_API RobotMotionInstruction
     QString sceneObjectId;
     // Circular 中间点三轴；其它指令为空
     QString viaSceneObjectId;
-    /// On / Off：信号名（如 DO1）；其它指令可为空。
+    /// On / Off / Set / Wait：信号名（如 DO1 / SIG-1）；其它指令可为空。
     QString actionSignal;
+    /// Wait：等待模式。
+    RobotWaitMode waitMode = RobotWaitMode::Time;
+    /// Set 写入值；Wait IO 期望 0/1；Wait 寄存器等于的目标值。
+    int actionValue = 0;
     /// Call：被调用的程序 id（RobotArmProgramSet 内程序条目 id）。
     QString calledProgramId;
     /// SetUserFrame / SetToolFrame：引用 RobotArmFrameSet 条目 id。
@@ -32,5 +37,7 @@ struct ROBOTKINEMATICS_API RobotMotionInstruction
     QString userFrameEntryId;
     QString toolFrameEntryId;
 };
+
+Q_DECLARE_METATYPE(RobotMotionInstruction)
 
 #endif // _ROBOTKINEMATICS_MOTION_INSTRUCTION_H_

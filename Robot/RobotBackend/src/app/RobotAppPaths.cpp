@@ -132,4 +132,15 @@ QString bundledPythonExecutablePath()
 {
     return QDir(bundledPythonDir()).filePath(QStringLiteral("python.exe"));
 }
+
+QString bundledCommGatewayDir()
+{
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    return QDir::cleanPath(appDir.filePath(QStringLiteral("../resource/comm_gateway")));
+}
+
+QString bundledCommGatewayExecutablePath()
+{
+    return QDir(bundledCommGatewayDir()).filePath(QStringLiteral("RobotCommGateway.exe"));
+}
 }

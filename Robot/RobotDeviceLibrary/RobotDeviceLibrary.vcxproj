@@ -41,12 +41,12 @@
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
     <QtInstall>5.14.2_msvc2017_64</QtInstall>
-    <QtModules>core;gui;widgets</QtModules>
+    <QtModules>core;gui;widgets;network</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
     <QtInstall>5.14.2_msvc2017_64</QtInstall>
-    <QtModules>core;gui;widgets</QtModules>
+    <QtModules>core;gui;widgets;network</QtModules>
     <QtBuildConfig>release</QtBuildConfig>
   </PropertyGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
@@ -74,6 +74,9 @@
     <ProjectReference Include="..\RobotCameraCalibration\RobotCameraCalibration.vcxproj">
       <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\RobotDeviceComm\RobotDeviceComm.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F12345678901}</Project>
+    </ProjectReference>
   </ItemGroup>
   <PropertyGroup Label="UserMacros">
     <SpdlogRoot>$(RobotSdkRoot)spdlog\</SpdlogRoot>
@@ -91,7 +94,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -100,7 +103,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -109,7 +112,15 @@
     <QtMoc Include="inc\ui\RobotDeviceLibraryModule.h" />
     <QtMoc Include="inc\ui\RobotDeviceTreePanel.h" />
     <QtMoc Include="inc\ui\RobotArmParamsPanel.h" />
+    <QtMoc Include="inc\ui\RobotSignalPanelWidget.h" />
+    <QtMoc Include="inc\ui\RobotSignalCanvasDialog.h" />
+    <QtMoc Include="inc\ui\canvas\RobotSignalCanvasPortItem.h" />
+    <QtMoc Include="inc\ui\canvas\RobotSignalCanvasSignalRowItem.h" />
+    <QtMoc Include="inc\ui\canvas\RobotSignalCanvasGroupBoxItem.h" />
+    <ClInclude Include="inc\ui\canvas\RobotSignalCanvasMetrics.h" />
+    <ClInclude Include="inc\ui\canvas\RobotSignalCanvasWireItem.h" />
     <ClInclude Include="inc\ui\RobotDeviceProgramData.h" />
+    <ClInclude Include="inc\ui\RobotSignalEditDialogs.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
@@ -117,6 +128,13 @@
     <ClCompile Include="src\ui\RobotDeviceTreePanel.cpp" />
     <ClCompile Include="src\ui\RobotArmParamsPanel.cpp" />
     <ClCompile Include="src\ui\RobotDeviceProgramData.cpp" />
+    <ClCompile Include="src\ui\RobotSignalEditDialogs.cpp" />
+    <ClCompile Include="src\ui\RobotSignalPanelWidget.cpp" />
+    <ClCompile Include="src\ui\RobotSignalCanvasDialog.cpp" />
+    <ClCompile Include="src\ui\canvas\RobotSignalCanvasPortItem.cpp" />
+    <ClCompile Include="src\ui\canvas\RobotSignalCanvasSignalRowItem.cpp" />
+    <ClCompile Include="src\ui\canvas\RobotSignalCanvasGroupBoxItem.cpp" />
+    <ClCompile Include="src\ui\canvas\RobotSignalCanvasWireItem.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

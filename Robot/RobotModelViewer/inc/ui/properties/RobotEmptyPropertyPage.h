@@ -11,7 +11,8 @@ class ROBOTMODELVIEWER_API RobotEmptyPropertyPage : public RobotPropertyPage
 public:
     explicit RobotEmptyPropertyPage(QWidget* parent = nullptr);
 
-    QString title() const override;
+    bool load(const RobotPropertyPayload& payload) override;
+    void clear() override;
 };
 
-#endif // _ROBOTVIEW_EMPTY_PROPERTY_PAGE_H_
+#endif

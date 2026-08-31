@@ -1,83 +1,102 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
     <Filter Include="Header Files">
       <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
-    <Filter Include="Source Files\ui">
-      <UniqueIdentifier>{A1010101-0001-4001-8001-000000000001}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\io">
-      <UniqueIdentifier>{A1010101-0001-4001-8001-000000000002}</UniqueIdentifier>
+    <Filter Include="Header Files\io">
+      <UniqueIdentifier>7ACC3024-5984-475A-8998-F0B41E775B34</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>{A1010101-0001-4001-8001-000000000003}</UniqueIdentifier>
+      <UniqueIdentifier>1406D145-3FC1-4EEE-8301-F5E4575BF609</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\io">
-      <UniqueIdentifier>{A1010101-0001-4001-8001-000000000004}</UniqueIdentifier>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>F90E686B-19CE-479E-A7F5-0B37A51550C6</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ui">
+      <UniqueIdentifier>19A0B450-EBAE-4445-9F88-8EA9C12CBB44</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="inc\ui\RobotWorkspaceModule.h">
-      <Filter>Header Files\ui</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\ui\RobotInputEditHelper.h">
-      <Filter>Header Files\ui</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\ui\RobotAppTheme.h">
-      <Filter>Header Files\ui</Filter>
-    </ClInclude>
     <ClInclude Include="inc\io\RobotAppLogger.h">
       <Filter>Header Files\io</Filter>
     </ClInclude>
     <QtMoc Include="inc\ui\RobotAppSettingsDialog.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
-    <QtMoc Include="inc\ui\RobotLogPanelWidget.h">
+    <ClInclude Include="inc\ui\RobotAppTheme.h">
       <Filter>Header Files\ui</Filter>
-    </QtMoc>
+    </ClInclude>
     <QtMoc Include="inc\ui\RobotDataManagerWidget.h">
-      <Filter>Header Files\ui</Filter>
-    </QtMoc>
-    <QtMoc Include="inc\ui\RobotMenuBar.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
     <ClInclude Include="inc\ui\RobotImportProgressDialog.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
+    <ClInclude Include="inc\ui\RobotInputEditHelper.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\ui\RobotLogPanelWidget.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\ui\RobotMenuBar.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\ui\RobotPropertyPageIds.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\RobotPropertyPayload.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\RobotPropertySelection.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\ui\RobotSelectionBroker.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\ui\RobotWorkspaceModule.h">
+      <Filter>Header Files\ui</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\ui\RobotWorkspaceModule.cpp">
-      <Filter>Source Files\ui</Filter>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\RobotInputEditHelper.cpp">
+    <ClCompile Include="src\io\RobotAppLogger.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotAppSettingsDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotAppTheme.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\RobotAppSettingsDialog.cpp">
-      <Filter>Source Files\ui</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotLogPanelWidget.cpp">
-      <Filter>Source Files\ui</Filter>
-    </ClCompile>
     <ClCompile Include="src\ui\RobotDataManagerWidget.cpp">
-      <Filter>Source Files\ui</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotMenuBar.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotImportProgressDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
-    <ClCompile Include="src\io\RobotAppLogger.cpp">
-      <Filter>Source Files\io</Filter>
+    <ClCompile Include="src\ui\RobotInputEditHelper.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotLogPanelWidget.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotMenuBar.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotSelectionBroker.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotWorkspaceModule.cpp">
+      <Filter>Source Files\ui</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
+

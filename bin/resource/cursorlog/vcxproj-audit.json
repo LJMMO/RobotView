@@ -1,0 +1,1216 @@
+﻿{
+  "missingFiltersEntirely": [
+    "E:/Robot/Robot/RobotDeviceComm/RobotDeviceComm.vcxproj"
+  ],
+  "projects": [
+    {
+      "project": "E:/Robot/Robot/RobotBackend/RobotBackend.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 23,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\device\\RobotDevice.cpp",
+          "currentFilter": "Source Files\\data",
+          "recommendedFilter": "Source Files\\device"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\RobotExport.h",
+          "currentFilter": "Header Files\\core",
+          "recommendedFilter": "Header Files\\RobotExport.h"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\device\\RobotDevice.h",
+          "currentFilter": "Header Files\\data",
+          "recommendedFilter": "Header Files\\device"
+        }
+      ],
+      "orphanInFilters": [
+        {
+          "type": "ClInclude",
+          "include": "inc\\core\\RobotColoredPointCloud.h",
+          "filter": "Header Files\\core"
+        }
+      ],
+      "filterConventions": [
+        "Header Files\\app",
+        "Header Files\\core",
+        "Header Files\\data",
+        "Header Files\\io",
+        "Header Files\\model",
+        "Source Files\\app",
+        "Source Files\\core",
+        "Source Files\\data",
+        "Source Files\\io",
+        "Source Files\\model"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotCameraCalibration/RobotCameraCalibration.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 42,
+      "missingFromFilters": [],
+      "noFilterTag": [],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\vision\\RobotYoloDepthOverlay.cpp",
+          "currentFilter": "Source Files\\core",
+          "recommendedFilter": "Source Files\\vision"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\vision\\RobotYoloDepthOverlay.h",
+          "currentFilter": "Header Files\\core",
+          "recommendedFilter": "Header Files\\vision"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\calibration",
+        "Header Files\\core",
+        "Header Files\\handeye",
+        "Header Files\\io",
+        "Header Files\\robot",
+        "Header Files\\vision",
+        "Source Files",
+        "Source Files\\calibration",
+        "Source Files\\core",
+        "Source Files\\handeye",
+        "Source Files\\io",
+        "Source Files\\robot",
+        "Source Files\\vision"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotDeviceComm/RobotDeviceComm.vcxproj",
+      "filtersExists": false,
+      "totalEntries": 7,
+      "missingFromFilters": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\comm\\RobotCommGatewayClient.cpp",
+          "recommendedFilter": "Source Files\\comm"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\comm\\RobotCommTypes.cpp",
+          "recommendedFilter": "Source Files\\comm"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\comm\\RobotSignalBindingEngine.cpp",
+          "recommendedFilter": "Source Files\\comm"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\comm\\RobotCommTypes.h",
+          "recommendedFilter": "Header Files\\comm"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\comm\\RobotCommGatewayClient.h",
+          "recommendedFilter": "Header Files\\comm"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\comm\\RobotSignalBindingEngine.h",
+          "recommendedFilter": "Header Files\\comm"
+        }
+      ],
+      "noFilterTag": [],
+      "misplaced": [],
+      "orphanInFilters": [],
+      "filterConventions": []
+    },
+    {
+      "project": "E:/Robot/Robot/RobotDeviceLibrary/RobotDeviceLibrary.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 11,
+      "missingFromFilters": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotSignalPanelWidget.cpp",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotSignalPanelWidget.h",
+          "recommendedFilter": "Header Files\\ui"
+        }
+      ],
+      "noFilterTag": [],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotDeviceProgramData.cpp",
+          "currentFilter": "Source Files\\data",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\ui\\RobotDeviceProgramData.h",
+          "currentFilter": "Header Files\\data",
+          "recommendedFilter": "Header Files\\ui"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\data",
+        "Header Files\\ui",
+        "Source Files",
+        "Source Files\\data",
+        "Source Files\\ui"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotFrontendBase/RobotFrontendBase.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 19,
+      "missingFromFilters": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "noFilterTag": [],
+      "misplaced": [],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\io",
+        "Header Files\\ui",
+        "Source Files\\io",
+        "Source Files\\ui"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotHandEyeCalibration/RobotHandEyeCalibration.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 14,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClInclude",
+          "include": "..\\RobotCameraCalibration\\inc\\vision\\RobotDepthImageInfo.h",
+          "currentFilter": "Source Files\\data",
+          "recommendedFilter": "Header Files\\vision"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\ui",
+        "Source Files\\data",
+        "Source Files\\ui"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotKinematics/RobotKinematics.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 40,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\simulation\\RobotArmFrameSet.cpp",
+          "currentFilter": "Source Files\\io",
+          "recommendedFilter": "Source Files\\simulation"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\simulation\\RobotArmFrameKinematics.cpp",
+          "currentFilter": "Source Files\\io",
+          "recommendedFilter": "Source Files\\simulation"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\simulation\\RobotProgramFrameContext.cpp",
+          "currentFilter": "Source Files\\io",
+          "recommendedFilter": "Source Files\\simulation"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\simulation\\RobotProgramNode.cpp",
+          "currentFilter": "Source Files\\io",
+          "recommendedFilter": "Source Files\\simulation"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\simulation\\RobotArmFrameSet.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\simulation"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\simulation\\RobotArmFrameKinematics.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\simulation"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\simulation\\RobotProgramFrameContext.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\simulation"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\simulation\\RobotProgramNode.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\simulation"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\device",
+        "Header Files\\io",
+        "Header Files\\kinematics",
+        "Header Files\\model",
+        "Header Files\\simulation",
+        "Source Files\\device",
+        "Source Files\\io",
+        "Source Files\\kinematics",
+        "Source Files\\simulation"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotModelViewer/RobotModelViewer.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 80,
+      "missingFromFilters": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\properties\\RobotCommSessionPropertyPage.cpp",
+          "recommendedFilter": "Source Files\\ui\\properties"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\properties\\RobotPhysicalEndpointPropertyPage.cpp",
+          "recommendedFilter": "Source Files\\ui\\properties"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\properties\\RobotSignalBindingPropertyPage.cpp",
+          "recommendedFilter": "Source Files\\ui\\properties"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\properties\\RobotCommSessionPropertyPage.h",
+          "recommendedFilter": "Header Files\\ui\\properties"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\properties\\RobotPhysicalEndpointPropertyPage.h",
+          "recommendedFilter": "Header Files\\ui\\properties"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\properties\\RobotSignalBindingPropertyPage.h",
+          "recommendedFilter": "Header Files\\ui\\properties"
+        }
+      ],
+      "noFilterTag": [],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotArmMeshImportHelper.cpp",
+          "currentFilter": "Source Files\\io",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\ui\\RobotArmMeshImportHelper.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\ui\\osg\\RobotOsgArticulatedArmBuilder.h",
+          "currentFilter": "Header Files\\io",
+          "recommendedFilter": "Header Files\\ui\\osg"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\io",
+        "Header Files\\ui",
+        "Header Files\\ui\\osg",
+        "Header Files\\ui\\properties",
+        "Source Files",
+        "Source Files\\io",
+        "Source Files\\ui",
+        "Source Files\\ui\\osg",
+        "Source Files\\ui\\properties"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotOCC/RobotOCC.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 54,
+      "missingFromFilters": [],
+      "noFilterTag": [],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\io\\RobotOcctMeshCache.cpp",
+          "currentFilter": "Source Files\\part",
+          "recommendedFilter": "Source Files\\io"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\io\\RobotOcctMeshCache.h",
+          "currentFilter": "Header Files\\part",
+          "recommendedFilter": "Header Files\\io"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\core",
+        "Header Files\\io",
+        "Header Files\\mesh",
+        "Header Files\\part",
+        "Header Files\\sketch",
+        "Header Files\\solid",
+        "Header Files\\workspace",
+        "Source Files",
+        "Source Files\\core",
+        "Source Files\\io",
+        "Source Files\\part",
+        "Source Files\\sketch",
+        "Source Files\\solid",
+        "Source Files\\workspace"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotPcl/RobotPcl.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 19,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\filter\\RobotPointCloudFilter.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\filter"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\model\\RobotPointCloudModel.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\model"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotPointCloudNormalEstimator.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotFeatureRelativeHeightEstimator.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\registration\\RobotPointCloudIcpMatcher.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\registration"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\segmentation\\RobotPointCloudSegmenter.cpp",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Source Files\\segmentation"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\vision\\RobotDepthPointCloudBuilder.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\vision"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\core\\RobotColoredPointCloud.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\core"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\filter\\RobotPointCloudFilter.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\filter"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\model\\RobotPointCloudFeatureBlock.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\model"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\model\\RobotPointCloudModel.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\model"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotPointCloudNormalEstimator.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotFeatureRelativeHeightEstimator.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\registration\\RobotPointCloudIcpMatcher.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\registration"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\segmentation\\RobotPointCloudSegmenter.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\segmentation"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\vision\\RobotDepthImageInfo.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\vision"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\vision\\RobotDepthPointCloudBuilder.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\vision"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\vision\\RobotPclIntrinsics.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\vision"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files",
+        "Source Files"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotPointCloudProcessing/RobotPointCloudProcessing.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 9,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotPointCloudProcessingModule.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotPointCloudMatchPanel.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotPointCloudFilterPanel.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotPointCloudSegmentPanel.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotPointCloudProcessingModule.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotPointCloudMatchPanel.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotPointCloudFilterPanel.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotPointCloudSegmentPanel.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files",
+        "Source Files"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotProgramExport/RobotProgramExport.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 16,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotPostProcessorCatalog.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotProgramExportJobJson.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotProgramExportConverter.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotProgramExportService.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotProgramExportValidator.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotProgramKinematicsResolver.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\export\\RobotPythonProcessRunner.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotExportIntermediate.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotPostProcessorCatalog.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramExportJobJson.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramExportOptions.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramExportService.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramExportValidator.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramKinematicsResolver.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotPythonProcessRunner.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\export"
+        }
+      ],
+      "orphanInFilters": [
+        {
+          "type": "ClInclude",
+          "include": "inc\\export\\RobotProgramExportConverter.h",
+          "filter": "Header Files"
+        }
+      ],
+      "filterConventions": [
+        "Header Files",
+        "Source Files"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotProgramExportModule/RobotProgramExportModule.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 7,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotProgramExportDialog.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotProgramExportModule.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotProgramExportPanel.cpp",
+          "currentFilter": "Source Files",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotProgramExportDialog.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotProgramExportModule.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotProgramExportPanel.h",
+          "currentFilter": "Header Files",
+          "recommendedFilter": "Header Files\\ui"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files",
+        "Source Files"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotRobWork/RobotRobWork.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 6,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\core",
+        "Source Files\\core"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotTpStrategy/RobotTpStrategy.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 46,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyCoordinates.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyParamSchema.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyProcessCatalog.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyRuntime.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyTypes.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyRegistry.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyManager.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyHelpers.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyFactory.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\RobotTpStrategyPipeline.cpp",
+          "currentFilter": "src\\planning",
+          "recommendedFilter": "Source Files\\planning"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpArcFeedApproachStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpArcRetractionStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCopyProjectionStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCopyStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCreatorApproachStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCreatorCommentStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCreatorMachiningStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpCreatorRetractStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpDiscretizerEdgeStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpDiscretizerFaceStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpDiscretizerParamSurfaceStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpDiscretizerProjCurveStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpFeatureCorrectionStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpFixedPostureStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpIntervalMoveStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpLinearFeedApproachStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpLinearRetractionStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPointCloudCorrectionStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPointCuttingStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPositionMovementStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPostureReversalStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPostureRotationStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpPreviewStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpStartPointAdjustStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\planning\\strategies\\RobotTpSucculentStrategy.cpp",
+          "currentFilter": "src\\strategy",
+          "recommendedFilter": "Source Files\\planning\\strategies"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyCoordinates.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyParamSchema.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyProcessCatalog.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyRuntime.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyTypes.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyFactory.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyRegistry.h",
+          "currentFilter": "inc\\strategy",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyManager.h",
+          "currentFilter": "inc\\strategy",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyHelpers.h",
+          "currentFilter": "inc\\strategy",
+          "recommendedFilter": "Header Files\\planning"
+        },
+        {
+          "type": "ClInclude",
+          "include": "inc\\planning\\RobotTpStrategyPipeline.h",
+          "currentFilter": "inc\\planning",
+          "recommendedFilter": "Header Files\\planning"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "inc\\planning",
+        "inc\\strategy",
+        "src\\planning",
+        "src\\strategy"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotTpStrategyModule/RobotTpStrategyModule.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 16,
+      "missingFromFilters": [],
+      "noFilterTag": [
+        {
+          "type": "ClCompile",
+          "include": "..\\RobotBackend\\src\\RobotDllMain.cpp",
+          "recommendedFilter": "Source Files\\RobotDllMain.cpp"
+        }
+      ],
+      "misplaced": [
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotTpStrategyModule.cpp",
+          "currentFilter": "src\\ui",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotTpStrategyPanel.cpp",
+          "currentFilter": "src\\ui",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "src\\ui\\RobotTpStrategyPropertyPanel.cpp",
+          "currentFilter": "src\\ui",
+          "recommendedFilter": "Source Files\\ui"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtpropertybrowser.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtpropertymanager.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qteditorfactory.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtvariantproperty.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qttreepropertybrowser.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtbuttonpropertybrowser.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtgroupboxpropertybrowser.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\qtpropertybrowserutils.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "ClCompile",
+          "include": "$(ProjectDir)..\\..\\SDK\\qtpropertybrowser\\moc_qtpropertybrowserutils_p.cpp",
+          "currentFilter": "qt",
+          "recommendedFilter": "Source Files"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotTpStrategyModule.h",
+          "currentFilter": "inc\\ui",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotTpStrategyPanel.h",
+          "currentFilter": "inc\\ui",
+          "recommendedFilter": "Header Files\\ui"
+        },
+        {
+          "type": "QtMoc",
+          "include": "inc\\ui\\RobotTpStrategyPropertyPanel.h",
+          "currentFilter": "inc\\ui",
+          "recommendedFilter": "Header Files\\ui"
+        }
+      ],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "inc\\ui",
+        "qt",
+        "src\\ui"
+      ]
+    },
+    {
+      "project": "E:/Robot/Robot/RobotView/RobotView.vcxproj",
+      "filtersExists": true,
+      "totalEntries": 7,
+      "missingFromFilters": [],
+      "noFilterTag": [],
+      "misplaced": [],
+      "orphanInFilters": [],
+      "filterConventions": [
+        "Header Files\\app",
+        "Source Files\\app"
+      ]
+    }
+  ]
+}

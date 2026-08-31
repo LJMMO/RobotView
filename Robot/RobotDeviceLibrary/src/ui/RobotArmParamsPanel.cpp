@@ -198,6 +198,14 @@ namespace
             painter.drawLine(QPointF(30.0, 18.0), QPointF(18.0, 30.0));
             break;
         }
+        case RobotMotionInstructionType::Set:
+        {
+            painter.drawRect(QRectF(14.0, 16.0, 20.0, 16.0));
+            painter.drawLine(QPointF(18.0, 24.0), QPointF(30.0, 24.0));
+            painter.drawLine(QPointF(26.0, 20.0), QPointF(30.0, 24.0));
+            painter.drawLine(QPointF(26.0, 28.0), QPointF(30.0, 24.0));
+            break;
+        }
         case RobotMotionInstructionType::Call:
         {
             QPainterPath arrow;
@@ -253,6 +261,8 @@ namespace
             return QStringLiteral("RobWork 信号打开");
         case RobotMotionInstructionType::Off:
             return QStringLiteral("RobWork 信号关闭");
+        case RobotMotionInstructionType::Set:
+            return QStringLiteral("写入虚拟信号数值");
         case RobotMotionInstructionType::Call:
             return QStringLiteral("调用其它程序");
         case RobotMotionInstructionType::Group:
@@ -798,6 +808,7 @@ void RobotArmParamsPanel::rebuildInstructionPalette()
             RobotMotionInstructionType::Wait,
             RobotMotionInstructionType::On,
             RobotMotionInstructionType::Off,
+            RobotMotionInstructionType::Set,
             RobotMotionInstructionType::SetUserFrame,
             RobotMotionInstructionType::SetToolFrame};
     }
@@ -1060,6 +1071,7 @@ void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
         {
         case RobotMotionInstructionType::Wait:
             instruction.durationMs = 2000;
+            instruction.waitMode = RobotWaitMode::Time;
             break;
         case RobotMotionInstructionType::On:
             instruction.durationMs = 200;
@@ -1068,6 +1080,11 @@ void RobotArmParamsPanel::addInstructionOfType(RobotMotionInstructionType type)
         case RobotMotionInstructionType::Off:
             instruction.durationMs = 200;
             instruction.actionSignal = QStringLiteral("DO1");
+            break;
+        case RobotMotionInstructionType::Set:
+            instruction.durationMs = 200;
+            instruction.actionSignal = QStringLiteral("SIG-1");
+            instruction.actionValue = 0;
             break;
         case RobotMotionInstructionType::SetUserFrame:
             instruction.durationMs = 200;
@@ -1318,7 +1335,8 @@ void RobotArmParamsPanel::activateInstructionProperties(int instructionIndex)
     }
     else if (instruction.type == RobotMotionInstructionType::Wait ||
              instruction.type == RobotMotionInstructionType::On ||
-             instruction.type == RobotMotionInstructionType::Off)
+             instruction.type == RobotMotionInstructionType::Off ||
+             instruction.type == RobotMotionInstructionType::Set)
     {
         emit logicInstructionActivateRequested(instructionIndex, instruction);
     }
@@ -1359,7 +1377,8 @@ void RobotArmParamsPanel::applyLogicInstructionEdit(
     if (!currentProgram().mutateInstructionAtFlatIndex(index, [&](RobotMotionInstruction& instruction) {
             if (instruction.type != RobotMotionInstructionType::Wait &&
                 instruction.type != RobotMotionInstructionType::On &&
-                instruction.type != RobotMotionInstructionType::Off)
+                instruction.type != RobotMotionInstructionType::Off &&
+                instruction.type != RobotMotionInstructionType::Set)
             {
                 return;
             }
@@ -1368,8 +1387,18 @@ void RobotArmParamsPanel::applyLogicInstructionEdit(
                 return;
             }
             instruction.name = edited.name;
-            instruction.durationMs = std::max(100, edited.durationMs);
+            instruction.waitMode = edited.waitMode;
+            instruction.actionValue = edited.actionValue;
             instruction.actionSignal = edited.actionSignal;
+            if (instruction.type == RobotMotionInstructionType::Wait &&
+                instruction.waitMode != RobotWaitMode::Time)
+            {
+                instruction.durationMs = std::max(0, edited.durationMs);
+            }
+            else
+            {
+                instruction.durationMs = std::max(100, edited.durationMs);
+            }
         }))
     {
         return;
@@ -1510,14 +1539,36 @@ QString RobotArmParamsPanel::formatInstructionSummary(
         switch (instruction.type)
         {
         case RobotMotionInstructionType::Wait:
-            detail = QStringLiteral("%1 s")
-                .arg(instruction.durationMs / 1000.0, 0, 'f', 2);
+            if (instruction.waitMode == RobotWaitMode::IoSignal)
+            {
+                detail = instruction.actionSignal.isEmpty()
+                    ? QStringLiteral("IO (未指定)")
+                    : QStringLiteral("%1=%2").arg(
+                          instruction.actionSignal,
+                          instruction.actionValue != 0 ? QStringLiteral("1") : QStringLiteral("0"));
+            }
+            else if (instruction.waitMode == RobotWaitMode::RegisterEqual)
+            {
+                detail = instruction.actionSignal.isEmpty()
+                    ? QStringLiteral("寄存器 (未指定)")
+                    : QStringLiteral("%1 == %2").arg(instruction.actionSignal).arg(instruction.actionValue);
+            }
+            else
+            {
+                detail = QStringLiteral("%1 s")
+                    .arg(instruction.durationMs / 1000.0, 0, 'f', 2);
+            }
             break;
         case RobotMotionInstructionType::On:
         case RobotMotionInstructionType::Off:
             detail = instruction.actionSignal.isEmpty()
                 ? QStringLiteral("(未指定信号)")
                 : instruction.actionSignal;
+            break;
+        case RobotMotionInstructionType::Set:
+            detail = instruction.actionSignal.isEmpty()
+                ? QStringLiteral("(未指定信号)")
+                : QStringLiteral("%1 = %2").arg(instruction.actionSignal).arg(instruction.actionValue);
             break;
         default:
             detail = instructionDescription(instruction.type);
@@ -2563,6 +2614,14 @@ bool RobotArmParamsPanel::eventFilter(QObject* watched, QEvent* event)
     }
 
     return QWidget::eventFilter(watched, event);
+}
+
+void RobotArmParamsPanel::setLogicIoHandler(RobotProgramSimulator::LogicIoHandler handler)
+{
+    if (programSimulator_)
+    {
+        programSimulator_->setLogicIoHandler(std::move(handler));
+    }
 }
 
 void RobotArmParamsPanel::restoreFrameSet(const RobotArmFrameSet& frameSet)

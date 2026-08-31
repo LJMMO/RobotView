@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{A1B2C3D4-1111-2222-3333-444455556666}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>RobotCommGateway</RootNamespace>
+    <AssemblyName>RobotCommGateway</AssemblyName>
+    <TargetFrameworkVersion>v4.5.1</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="HslCommunication">
+      <HintPath>..\..\SDK\HslCommunication\HslCommunication_Net45\bin\Release\HslCommunication.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\..\SDK\HslCommunication\packages\Newtonsoft.Json.12.0.2\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="EndpointPollEngine.cs" />
+    <Compile Include="ModbusAddressHelper.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="GatewayHost.cs" />
+    <Compile Include="DriverFactory.cs" />
+    <Compile Include="RpcServer.cs" />
+    <Compile Include="PushPublisher.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="DeployGateway" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <GatewayDeploy Include="$(OutputPath)RobotCommGateway.exe" />
+      <GatewayDeploy Include="$(OutputPath)RobotCommGateway.exe.config" />
+      <GatewayDeploy Include="$(OutputPath)HslCommunication.dll" />
+      <GatewayDeploy Include="$(OutputPath)Newtonsoft.Json.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GatewayDeploy)" DestinationFolder="..\..\bin\resource\comm_gateway\" SkipUnchangedFiles="true" Condition="Exists('%(GatewayDeploy.Identity)')" />
+  </Target>
+</Project>

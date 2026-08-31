@@ -1,7 +1,10 @@
 #include "ui/properties/RobotCallInstructionPropertyPage.h"
 
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
 #include "simulation/RobotMotionInstructionType.h"
 #include "ui/properties/RobotPropertyFormUtils.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -11,15 +14,12 @@
 
 using namespace RobotPropertyFormUtils;
 
+ROBOT_REGISTER_PROPERTY_PAGE("callInstruction", RobotCallInstructionPropertyPage)
+
 RobotCallInstructionPropertyPage::RobotCallInstructionPropertyPage(QWidget* parent)
-    : RobotPropertyPage(parent)
+    : RobotPropertyPage(RobotPropertyPageIds::CallInstruction, tr("CALL 属性"), parent)
 {
     setupUi();
-}
-
-QString RobotCallInstructionPropertyPage::title() const
-{
-    return tr("CALL 属性");
 }
 
 void RobotCallInstructionPropertyPage::setupUi()
@@ -52,33 +52,34 @@ void RobotCallInstructionPropertyPage::setupUi()
         &RobotCallInstructionPropertyPage::onFieldEdited);
 }
 
-void RobotCallInstructionPropertyPage::load(
-    int index,
-    const RobotMotionInstruction& instruction,
-    const QStringList& programIds,
-    const QStringList& programNames)
+bool RobotCallInstructionPropertyPage::load(const RobotPropertyPayload& payload)
 {
-    if (instruction.type != RobotMotionInstructionType::Call)
+    RobotCallInstructionData data;
+    if (!payload.tryGet(data))
     {
-        clear();
-        return;
+        return false;
+    }
+    if (data.instruction.type != RobotMotionInstructionType::Call)
+    {
+        return false;
     }
 
     loading_ = true;
-    instructionIndex_ = index;
-    programIds_ = programIds;
-    typeValue_->setText(robotMotionInstructionTypeLabel(instruction.type));
-    nameEdit_->setText(instruction.name);
+    instructionIndex_ = data.index;
+    programIds_ = data.programIds;
+    typeValue_->setText(robotMotionInstructionTypeLabel(data.instruction.type));
+    nameEdit_->setText(data.instruction.name);
 
     programCombo_->clear();
-    for (int comboIndex = 0; comboIndex < programNames.size(); ++comboIndex)
+    for (int comboIndex = 0; comboIndex < data.programNames.size(); ++comboIndex)
     {
-        programCombo_->addItem(programNames.value(comboIndex), programIds.value(comboIndex));
+        programCombo_->addItem(data.programNames.value(comboIndex), data.programIds.value(comboIndex));
     }
 
-    const int selectedIndex = programIds.indexOf(instruction.calledProgramId);
+    const int selectedIndex = programIds_.indexOf(data.instruction.calledProgramId);
     programCombo_->setCurrentIndex(selectedIndex >= 0 ? selectedIndex : 0);
     loading_ = false;
+    return true;
 }
 
 void RobotCallInstructionPropertyPage::clear()
@@ -111,5 +112,8 @@ void RobotCallInstructionPropertyPage::onFieldEdited()
     {
         return;
     }
-    Q_EMIT instructionEdited(instructionIndex_, collectInstruction());
+    RobotCallInstructionData data;
+    data.index = instructionIndex_;
+    data.instruction = collectInstruction();
+    emit committed(RobotPropertyPayload::make(RobotPropertyPageIds::CallInstruction, data));
 }

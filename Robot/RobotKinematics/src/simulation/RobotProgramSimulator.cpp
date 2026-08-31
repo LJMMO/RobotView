@@ -123,6 +123,11 @@ void RobotProgramSimulator::setPlaybackSpeed(double speed)
     playbackSpeed_ = std::max(0.1, speed);
 }
 
+void RobotProgramSimulator::setLogicIoHandler(LogicIoHandler handler)
+{
+    logicIoHandler_ = std::move(handler);
+}
+
 bool RobotProgramSimulator::play()
 {
     if (!arm_)
@@ -480,20 +485,58 @@ bool RobotProgramSimulator::prepareCurrentInstruction(QString* errorMessage)
         switch (instruction.type)
         {
         case RobotMotionInstructionType::Wait:
-            emit statusMessage(QStringLiteral("执行 Wait (%1 ms)")
-                .arg(std::max(100, instruction.durationMs)));
+            if (instruction.waitMode == RobotWaitMode::IoSignal)
+            {
+                emit statusMessage(QStringLiteral("执行 Wait IO: %1=%2")
+                    .arg(instruction.actionSignal.isEmpty()
+                        ? QStringLiteral("(未指定)")
+                        : instruction.actionSignal)
+                    .arg(instruction.actionValue));
+            }
+            else if (instruction.waitMode == RobotWaitMode::RegisterEqual)
+            {
+                emit statusMessage(QStringLiteral("执行 Wait %1 == %2")
+                    .arg(instruction.actionSignal.isEmpty()
+                        ? QStringLiteral("(未指定)")
+                        : instruction.actionSignal)
+                    .arg(instruction.actionValue));
+            }
+            else
+            {
+                emit statusMessage(QStringLiteral("执行 Wait (%1 ms)")
+                    .arg(std::max(100, instruction.durationMs)));
+            }
             break;
         case RobotMotionInstructionType::On:
             emit statusMessage(QStringLiteral("执行 On: %1")
                 .arg(instruction.actionSignal.isEmpty()
                     ? QStringLiteral("(未指定信号)")
                     : instruction.actionSignal));
+            if (logicIoHandler_)
+            {
+                logicIoHandler_(instruction.type, instruction);
+            }
             break;
         case RobotMotionInstructionType::Off:
             emit statusMessage(QStringLiteral("执行 Off: %1")
                 .arg(instruction.actionSignal.isEmpty()
                     ? QStringLiteral("(未指定信号)")
                     : instruction.actionSignal));
+            if (logicIoHandler_)
+            {
+                logicIoHandler_(instruction.type, instruction);
+            }
+            break;
+        case RobotMotionInstructionType::Set:
+            emit statusMessage(QStringLiteral("执行 Set: %1 = %2")
+                .arg(instruction.actionSignal.isEmpty()
+                    ? QStringLiteral("(未指定信号)")
+                    : instruction.actionSignal)
+                .arg(instruction.actionValue));
+            if (logicIoHandler_)
+            {
+                logicIoHandler_(instruction.type, instruction);
+            }
             break;
         default:
             break;
@@ -732,13 +775,32 @@ void RobotProgramSimulator::onTick()
         return;
     }
 
-    const int durationMs = std::max(100, instruction.durationMs);
+    const bool waitHasTimeout = instruction.type != RobotMotionInstructionType::Wait ||
+        instruction.waitMode == RobotWaitMode::Time ||
+        instruction.durationMs > 0;
+    const int durationMs = instruction.type == RobotMotionInstructionType::Wait &&
+            instruction.waitMode != RobotWaitMode::Time &&
+            instruction.durationMs <= 0
+        ? 0
+        : std::max(100, instruction.durationMs);
     elapsedMs_ += static_cast<int>(timer_.interval() * playbackSpeed_);
 
     if (robotInstructionIsLogic(instruction.type))
     {
         emitCurrentState();
-        if (elapsedMs_ >= durationMs)
+        if (instruction.type == RobotMotionInstructionType::Wait &&
+            logicIoHandler_ &&
+            logicIoHandler_(instruction.type, instruction))
+        {
+            if (instructionIndex_ + 1 >= program_.instructionCount())
+            {
+                finishOrReturnFromCall();
+                return;
+            }
+            advanceInstruction();
+            return;
+        }
+        if (waitHasTimeout && durationMs > 0 && elapsedMs_ >= durationMs)
         {
             if (instructionIndex_ + 1 >= program_.instructionCount())
             {

@@ -1,64 +1,72 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
-    <ClCompile Include="src\export\RobotPostProcessorCatalog.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotProgramExportConverter.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotProgramExportJobJson.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotProgramExportService.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotProgramExportValidator.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotProgramKinematicsResolver.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\export\RobotPythonProcessRunner.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Header Files\export">
+      <UniqueIdentifier>E959985D-69C9-4BD0-8885-6A7B9C6C6C45</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\export">
+      <UniqueIdentifier>6498C4AC-E255-4E78-8179-66CD9D7EB3E3</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="inc\export\RobotExportIntermediate.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotPostProcessorCatalog.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotProgramExportJobJson.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\export\RobotProgramExportConverter.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotProgramExportOptions.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotProgramExportService.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotProgramExportValidator.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotProgramKinematicsResolver.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
     <ClInclude Include="inc\export\RobotPythonProcessRunner.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\export</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="Header Files">
-      <UniqueIdentifier>{b2057144-a7f2-44e5-92a9-ff2e7bb7476f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{9b668801-8cde-448e-8451-cb1b78aeac0d}</UniqueIdentifier>
-    </Filter>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotPostProcessorCatalog.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotProgramExportConverter.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotProgramExportJobJson.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotProgramExportService.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotProgramExportValidator.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotProgramKinematicsResolver.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
+    <ClCompile Include="src\export\RobotPythonProcessRunner.cpp">
+      <Filter>Source Files\export</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
+

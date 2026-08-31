@@ -3,6 +3,8 @@
 
 #include "app/RobotJunDocument.h"
 
+#include "ui/RobotPropertyPayload.h"
+
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -17,6 +19,8 @@ class RobotModelViewerModule;
 class RobotDeviceLibraryModule;
 class RobotPointCloudProcessingModule;
 class RobotTpStrategyModule;
+class RobotPropertyRouter;
+class RobotSelectionBroker;
 class RobotProgramExportModule;
 
 // 一个独立工作区文档：拥有自己的数据管理器、功能模块、dock 布局与 .jun 工程状态。
@@ -77,6 +81,9 @@ private:
 
     void setupModules();
     void buildModuleDocks();
+    void connectPropertyRouter();
+    void connectSelectionBroker();
+    void publishPropertySelection(const QString& sourceModuleId, const RobotPropertyPayload& payload);
     void connectModules();
     void connectViewerLeftDockTabs();
     void registerFrontendObjects();
@@ -104,6 +111,8 @@ private:
     RobotJunDocument junDocument_;
     QVector<ModuleDock> moduleDocks_;
     QDockWidget* armPropertiesDock_ = nullptr;
+    RobotPropertyRouter* propertyRouter_ = nullptr;
+    RobotSelectionBroker* selectionBroker_ = nullptr;
     QString displayName_;
     bool dirty_ = false;
     QString documentId_;

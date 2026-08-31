@@ -10,6 +10,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <functional>
 #include <memory>
 
 class ROBOTKINEMATICS_API RobotArmDevice;
@@ -38,6 +39,11 @@ public:
     void stop();
     /// 停止仿真并恢复到导入初始位姿。
     void reset();
+
+    using LogicIoHandler = std::function<bool(
+        RobotMotionInstructionType type,
+        const RobotMotionInstruction& instruction)>;
+    void setLogicIoHandler(LogicIoHandler handler);
 
 signals:
     void armUpdated();
@@ -76,6 +82,8 @@ private:
         const std::vector<double>& qGoal,
         QString* errorMessage) const;
     bool finishOrReturnFromCall();
+
+    LogicIoHandler logicIoHandler_;
 
     QString currentProgramId_;
     double playbackSpeed_ = 1.0;

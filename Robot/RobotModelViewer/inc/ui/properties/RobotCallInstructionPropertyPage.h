@@ -9,7 +9,6 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 
-/// CALL 指令属性页：选择要调用的程序名称。
 class ROBOTMODELVIEWER_API RobotCallInstructionPropertyPage : public RobotPropertyPage
 {
     Q_OBJECT
@@ -17,16 +16,8 @@ class ROBOTMODELVIEWER_API RobotCallInstructionPropertyPage : public RobotProper
 public:
     explicit RobotCallInstructionPropertyPage(QWidget* parent = nullptr);
 
-    QString title() const override;
-    void load(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const QStringList& programIds,
-        const QStringList& programNames);
+    bool load(const RobotPropertyPayload& payload) override;
     void clear() override;
-
-signals:
-    void instructionEdited(int index, const RobotMotionInstruction& instruction);
 
 private slots:
     void onFieldEdited();
@@ -44,4 +35,4 @@ private:
     QComboBox* programCombo_ = nullptr;
 };
 
-#endif // _ROBOTVIEW_CALL_INSTRUCTION_PROPERTY_PAGE_H_
+#endif

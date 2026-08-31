@@ -1,6 +1,9 @@
 #include "ui/properties/RobotSceneModelPropertyPage.h"
 
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
 #include "ui/properties/RobotPropertyFormUtils.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
 
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -11,6 +14,15 @@ using namespace RobotPropertyFormUtils;
 
 RobotSceneModelPropertyPage::RobotSceneModelPropertyPage(QWidget* parent)
     : RobotPropertyPage(parent)
+{
+    setupCommonUi();
+}
+
+RobotSceneModelPropertyPage::RobotSceneModelPropertyPage(
+    const QString& pageId,
+    const QString& defaultTitle,
+    QWidget* parent)
+    : RobotPropertyPage(pageId, defaultTitle, parent)
 {
     setupCommonUi();
 }
@@ -68,8 +80,42 @@ void RobotSceneModelPropertyPage::finalizeSpecializedUi()
     }
 }
 
-void RobotSceneModelPropertyPage::load(const RobotOsgModelInfo& info)
+bool RobotSceneModelPropertyPage::load(const RobotPropertyPayload& payload)
 {
+    RobotOsgModelInfo info;
+    if (!payload.tryGet(info))
+    {
+        return false;
+    }
+    loadModelInfo(info);
+    return true;
+}
+
+bool RobotSceneModelPropertyPage::refresh(const RobotPropertyPayload& payload)
+{
+    RobotOsgModelInfo info;
+    if (!payload.tryGet(info) || !info.isValid() || info.id != modelInfo_.id)
+    {
+        return false;
+    }
+    if (!isVisible())
+    {
+        return false;
+    }
+    setPositionSpinValues(info.positionX, info.positionY, info.positionZ);
+    setRotationSpinValues(info.rotationX, info.rotationY, info.rotationZ);
+    modelInfo_.positionX = info.positionX;
+    modelInfo_.positionY = info.positionY;
+    modelInfo_.positionZ = info.positionZ;
+    modelInfo_.rotationX = info.rotationX;
+    modelInfo_.rotationY = info.rotationY;
+    modelInfo_.rotationZ = info.rotationZ;
+    return true;
+}
+
+void RobotSceneModelPropertyPage::loadModelInfo(const RobotOsgModelInfo& info)
+{
+    modelInfo_ = info;
     setFieldValue(nameValue_, info.name);
     setFieldValue(kindValue_, robotOsgModelKindLabel(info.kind));
     setFieldValue(sourcePathValue_, info.sourcePath);
@@ -78,18 +124,9 @@ void RobotSceneModelPropertyPage::load(const RobotOsgModelInfo& info)
     loadSpecializedFields(info);
 }
 
-void RobotSceneModelPropertyPage::updateTransform(const RobotOsgModelInfo& info)
-{
-    if (!info.isValid() || !isVisible())
-    {
-        return;
-    }
-    setPositionSpinValues(info.positionX, info.positionY, info.positionZ);
-    setRotationSpinValues(info.rotationX, info.rotationY, info.rotationZ);
-}
-
 void RobotSceneModelPropertyPage::clear()
 {
+    modelInfo_ = {};
     setFieldValue(nameValue_, QString());
     setFieldValue(kindValue_, QString());
     setFieldValue(sourcePathValue_, QString());
@@ -98,13 +135,26 @@ void RobotSceneModelPropertyPage::clear()
     clearSpecializedFields();
 }
 
+RobotOsgModelInfo RobotSceneModelPropertyPage::currentModelInfo() const
+{
+    RobotOsgModelInfo info = modelInfo_;
+    info.positionX = positionXSpin_->value();
+    info.positionY = positionYSpin_->value();
+    info.positionZ = positionZSpin_->value();
+    info.rotationX = rotationXSpin_->value();
+    info.rotationY = rotationYSpin_->value();
+    info.rotationZ = rotationZSpin_->value();
+    return info;
+}
+
 void RobotSceneModelPropertyPage::onPositionSpinChanged(double)
 {
     if (loadingTransformUi_ || !isVisible())
     {
         return;
     }
-    Q_EMIT positionEdited(positionXSpin_->value(), positionYSpin_->value(), positionZSpin_->value());
+    emitPreview(RobotOsgModelPreviewData::Kind::Position);
+    emitCommitted();
 }
 
 void RobotSceneModelPropertyPage::onRotationSpinChanged(double)
@@ -113,7 +163,32 @@ void RobotSceneModelPropertyPage::onRotationSpinChanged(double)
     {
         return;
     }
-    Q_EMIT rotationEdited(rotationXSpin_->value(), rotationYSpin_->value(), rotationZSpin_->value());
+    emitPreview(RobotOsgModelPreviewData::Kind::Rotation);
+    emitCommitted();
+}
+
+void RobotSceneModelPropertyPage::emitPreview(RobotOsgModelPreviewData::Kind kind)
+{
+    RobotOsgModelPreviewData preview;
+    preview.kind = kind;
+    if (kind == RobotOsgModelPreviewData::Kind::Position)
+    {
+        preview.x = positionXSpin_->value();
+        preview.y = positionYSpin_->value();
+        preview.z = positionZSpin_->value();
+    }
+    else
+    {
+        preview.x = rotationXSpin_->value();
+        preview.y = rotationYSpin_->value();
+        preview.z = rotationZSpin_->value();
+    }
+    emit previewChanged(RobotPropertyPayload::make(pageId(), preview));
+}
+
+void RobotSceneModelPropertyPage::emitCommitted()
+{
+    emit committed(RobotPropertyPayload::make(pageId(), currentModelInfo()));
 }
 
 void RobotSceneModelPropertyPage::setPositionSpinValues(double x, double y, double z)
@@ -134,15 +209,13 @@ void RobotSceneModelPropertyPage::setRotationSpinValues(double x, double y, doub
     loadingTransformUi_ = false;
 }
 
+ROBOT_REGISTER_PROPERTY_PAGE("cadModel", RobotCadModelPropertyPage)
+ROBOT_REGISTER_PROPERTY_PAGE("poseWaypoint", RobotPoseWaypointPropertyPage)
+
 RobotCadModelPropertyPage::RobotCadModelPropertyPage(QWidget* parent)
-    : RobotSceneModelPropertyPage(parent)
+    : RobotSceneModelPropertyPage(RobotPropertyPageIds::CadModel, tr("模型属性"), parent)
 {
     finalizeSpecializedUi();
-}
-
-QString RobotCadModelPropertyPage::title() const
-{
-    return tr("模型属性");
 }
 
 void RobotCadModelPropertyPage::appendSpecializedRows(QFormLayout* form)
@@ -179,12 +252,7 @@ void RobotCadModelPropertyPage::clearSpecializedFields()
 }
 
 RobotPoseWaypointPropertyPage::RobotPoseWaypointPropertyPage(QWidget* parent)
-    : RobotSceneModelPropertyPage(parent)
+    : RobotSceneModelPropertyPage(RobotPropertyPageIds::PoseWaypoint, tr("点位属性"), parent)
 {
     finalizeSpecializedUi();
-}
-
-QString RobotPoseWaypointPropertyPage::title() const
-{
-    return tr("点位属性");
 }

@@ -5,6 +5,7 @@
 #include "core/RobotTypes.h"
 
 #include <QString>
+#include <QMetaType>
 #include <QVector>
 
 enum class ROBOTKINEMATICS_API RobotArmFrameKind
@@ -64,5 +65,8 @@ private:
     QString activeUserFrameId_;
     QString activeToolFrameId_;
 };
+
+Q_DECLARE_METATYPE(RobotArmFrameEntry)
+Q_DECLARE_METATYPE(RobotArmFrameSet)
 
 #endif // _ROBOTKINEMATICS_ARM_FRAME_SET_H_

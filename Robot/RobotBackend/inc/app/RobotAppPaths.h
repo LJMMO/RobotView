@@ -25,6 +25,8 @@ QString ROBOTBACKEND_API programExportTempDir();
 QString ROBOTBACKEND_API programExportManifestPath();
 QString ROBOTBACKEND_API bundledPythonDir();
 QString ROBOTBACKEND_API bundledPythonExecutablePath();
+QString ROBOTBACKEND_API bundledCommGatewayDir();
+QString ROBOTBACKEND_API bundledCommGatewayExecutablePath();
 }
 
 #endif // _ROBOTVIEW_APP_PATHS_H_

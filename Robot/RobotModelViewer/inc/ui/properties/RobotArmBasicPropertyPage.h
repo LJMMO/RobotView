@@ -8,9 +8,8 @@
 #include <memory>
 
 class QLabel;
-class ROBOTKINEMATICS_API RobotArmDevice;
+class RobotArmDevice;
 
-/// 机械臂基础属性页：设备信息与末端位姿（UF/UT 在右侧「机械臂属性」面板）。
 class ROBOTMODELVIEWER_API RobotArmBasicPropertyPage : public RobotPropertyPage
 {
     Q_OBJECT
@@ -18,16 +17,16 @@ class ROBOTMODELVIEWER_API RobotArmBasicPropertyPage : public RobotPropertyPage
 public:
     explicit RobotArmBasicPropertyPage(QWidget* parent = nullptr);
 
-    QString title() const override;
-    void load(const std::shared_ptr<RobotArmDevice>& arm);
-    void updateEndEffector(const Pose6d& poseMeters);
+    bool load(const RobotPropertyPayload& payload) override;
+    bool refresh(const RobotPropertyPayload& payload) override;
     void clear() override;
 
 private:
     void setupUi();
+    void updateEndEffector(const Pose6d& poseMeters);
 
     QLabel* nameValue_ = nullptr;
     QLabel* endEffectorValue_ = nullptr;
 };
 
-#endif // _ROBOTVIEW_ARM_BASIC_PROPERTY_PAGE_H_
+#endif

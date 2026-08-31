@@ -382,6 +382,8 @@ namespace
         object.insert(QStringLiteral("sceneObjectId"), instruction.sceneObjectId);
         object.insert(QStringLiteral("viaSceneObjectId"), instruction.viaSceneObjectId);
         object.insert(QStringLiteral("actionSignal"), instruction.actionSignal);
+        object.insert(QStringLiteral("waitMode"), static_cast<int>(instruction.waitMode));
+        object.insert(QStringLiteral("actionValue"), instruction.actionValue);
         object.insert(QStringLiteral("calledProgramId"), instruction.calledProgramId);
         object.insert(QStringLiteral("frameEntryId"), instruction.frameEntryId);
         if (robotInstructionIsMotion(instruction.type) && instruction.targetInUserFrame)
@@ -411,6 +413,8 @@ namespace
         instruction.sceneObjectId = object.value(QStringLiteral("sceneObjectId")).toString();
         instruction.viaSceneObjectId = object.value(QStringLiteral("viaSceneObjectId")).toString();
         instruction.actionSignal = object.value(QStringLiteral("actionSignal")).toString();
+        instruction.waitMode = static_cast<RobotWaitMode>(object.value(QStringLiteral("waitMode")).toInt(0));
+        instruction.actionValue = object.value(QStringLiteral("actionValue")).toInt(0);
         instruction.calledProgramId = object.value(QStringLiteral("calledProgramId")).toString();
         instruction.frameEntryId = object.value(QStringLiteral("frameEntryId")).toString();
         instruction.targetInUserFrame =

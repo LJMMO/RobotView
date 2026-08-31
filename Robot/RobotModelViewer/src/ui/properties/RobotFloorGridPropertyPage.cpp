@@ -1,5 +1,8 @@
 #include "ui/properties/RobotFloorGridPropertyPage.h"
 
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
 #include "ui/properties/RobotPropertyFormUtils.h"
 
 #include <QCheckBox>
@@ -24,15 +27,23 @@ QDoubleSpinBox* createFloorSpin(QWidget* parent, double step)
 }
 } // namespace
 
+ROBOT_REGISTER_PROPERTY_PAGE("floorGrid", RobotFloorGridPropertyPage)
+
 RobotFloorGridPropertyPage::RobotFloorGridPropertyPage(QWidget* parent)
-    : RobotPropertyPage(parent)
+    : RobotPropertyPage(RobotPropertyPageIds::FloorGrid, tr("世界地板网格"), parent)
 {
     setupUi();
 }
 
-QString RobotFloorGridPropertyPage::title() const
+bool RobotFloorGridPropertyPage::load(const RobotPropertyPayload& payload)
 {
-    return tr("世界地板网格");
+    RobotWorldFloorGridParams params;
+    if (!payload.tryGet(params))
+    {
+        return false;
+    }
+    setFloorSpinValues(params);
+    return true;
 }
 
 void RobotFloorGridPropertyPage::setupUi()
@@ -88,11 +99,6 @@ void RobotFloorGridPropertyPage::setupUi()
     root->addStretch();
 }
 
-void RobotFloorGridPropertyPage::load(const RobotWorldFloorGridParams& params)
-{
-    setFloorSpinValues(params);
-}
-
 void RobotFloorGridPropertyPage::clear()
 {
     setFloorSpinValues(RobotWorldFloorGridParams{});
@@ -116,7 +122,7 @@ void RobotFloorGridPropertyPage::onFloorParamChanged()
     }
     params.normalize();
     setFloorSpinValues(params);
-    Q_EMIT floorGridEdited(params);
+    emit committed(RobotPropertyPayload::make(RobotPropertyPageIds::FloorGrid, params));
 }
 
 RobotWorldFloorGridParams RobotFloorGridPropertyPage::currentFloorParams() const

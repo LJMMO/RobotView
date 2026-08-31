@@ -1,43 +1,49 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
     <Filter Include="Header Files">
       <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
-    <Filter Include="Source Files\core">
-      <UniqueIdentifier>{67EDE18A-8911-4F72-BE63-0A37B9F34A81}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\data">
-      <UniqueIdentifier>{29E3E01C-CBAE-429D-8C6B-D9C4B4A0B532}</UniqueIdentifier>
+    <Filter Include="Header Files\app">
+      <UniqueIdentifier>7C197E0C-63C2-41CA-AE49-81FAD60A81D0</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>{B3D7F40A-D5C1-4EE9-BE67-5E935CDA0A02}</UniqueIdentifier>
+      <UniqueIdentifier>8B146AFF-BEDD-4797-A023-4F72FC6FE3BB</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\data">
-      <UniqueIdentifier>{6AF0C1BF-0F64-49CC-8D05-65222ED8D09E}</UniqueIdentifier>
+      <UniqueIdentifier>EBFC3F15-25AD-424C-8CE0-7AD16092BBCA</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\app">
-      <UniqueIdentifier>{2B0C6E11-3A1D-4C2E-9B7A-7E0E4C9B1A01}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\app">
-      <UniqueIdentifier>{2B0C6E11-3A1D-4C2E-9B7A-7E0E4C9B1A02}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\model">
-      <UniqueIdentifier>{8E1D2F4A-6B3C-4D5E-9F10-2A7C8D9E0B11}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\model">
-      <UniqueIdentifier>{8E1D2F4A-6B3C-4D5E-9F10-2A7C8D9E0B12}</UniqueIdentifier>
+    <Filter Include="Header Files\device">
+      <UniqueIdentifier>60DBF51C-22A9-46DE-9A8E-0595D3461A7E</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>{5C4A9B21-7D3E-4F80-A1B2-3C4D5E6F7A11}</UniqueIdentifier>
+      <UniqueIdentifier>A60DC360-0E74-4365-B6FB-00EAFE783588</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\model">
+      <UniqueIdentifier>EB6DDB2F-848D-418C-B479-296F4FEA3243</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\app">
+      <UniqueIdentifier>AEDC8A95-ADAA-407B-92A6-B74B0925934B</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>ADB7E418-E373-4F0E-8E62-C081628B8E5B</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\data">
+      <UniqueIdentifier>9437705F-5BCC-4900-AB0B-C633E2BB5C3D</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\device">
+      <UniqueIdentifier>42E8D472-763B-4A48-9C41-0107E7E3117C</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>{5C4A9B21-7D3E-4F80-A1B2-3C4D5E6F7A12}</UniqueIdentifier>
+      <UniqueIdentifier>072B4BB9-C1EE-4BE4-AE98-32D654E066AF</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\model">
+      <UniqueIdentifier>56412194-C8BC-4E37-B6F4-4C3D1A4F98EB</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -53,32 +59,29 @@
     <ClInclude Include="inc\core\RobotTypes.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
-    <ClInclude Include="inc\core\RobotColoredPointCloud.h">
-      <Filter>Header Files\core</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\model\RobotSceneModel.h">
-      <Filter>Header Files\model</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\data\RobotDataObject.h">
-      <Filter>Header Files\data</Filter>
-    </ClInclude>
     <QtMoc Include="inc\data\RobotDataManager.h">
       <Filter>Header Files\data</Filter>
     </QtMoc>
-    <ClInclude Include="inc\device\RobotDevice.h">
+    <ClInclude Include="inc\data\RobotDataObject.h">
       <Filter>Header Files\data</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\device\RobotDevice.h">
+      <Filter>Header Files\device</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotJunProject.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\io\RobotZipArchive.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\model\RobotSceneModel.h">
+      <Filter>Header Files\model</Filter>
     </ClInclude>
     <ClInclude Include="inc\model\RobotWorldFloorGrid.h">
       <Filter>Header Files\model</Filter>
     </ClInclude>
     <ClInclude Include="inc\RobotExport.h">
-      <Filter>Header Files\core</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\io\RobotZipArchive.h">
-      <Filter>Header Files\io</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\io\RobotJunProject.h">
-      <Filter>Header Files\io</Filter>
+      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -94,9 +97,6 @@
     <ClCompile Include="src\core\RobotTypes.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\model\RobotSceneModel.cpp">
-      <Filter>Source Files\model</Filter>
-    </ClCompile>
     <ClCompile Include="src\data\RobotDataManager.cpp">
       <Filter>Source Files\data</Filter>
     </ClCompile>
@@ -104,14 +104,20 @@
       <Filter>Source Files\data</Filter>
     </ClCompile>
     <ClCompile Include="src\device\RobotDevice.cpp">
-      <Filter>Source Files\data</Filter>
-    </ClCompile>
-    <ClCompile Include="src\io\RobotZipArchive.cpp">
-      <Filter>Source Files\io</Filter>
+      <Filter>Source Files\device</Filter>
     </ClCompile>
     <ClCompile Include="src\io\RobotJunProject.cpp">
       <Filter>Source Files\io</Filter>
     </ClCompile>
-    <ClCompile Include="src\RobotDllMain.cpp" />
+    <ClCompile Include="src\io\RobotZipArchive.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\model\RobotSceneModel.cpp">
+      <Filter>Source Files\model</Filter>
+    </ClCompile>
+    <ClCompile Include="src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
+

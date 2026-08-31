@@ -4,10 +4,14 @@
 
 #include "core/RobotTypes.h"
 #include "model/RobotSceneModel.h"
+#include "model/RobotWorldFloorGrid.h"
 #include "planning/RobotPointCloudNormalEstimator.h"
 #include "planning/RobotFeatureRelativeHeightEstimator.h"
 #include "simulation/RobotMotionInstruction.h"
 #include "simulation/RobotArmFrameSet.h"
+#include "comm/RobotCommTypes.h"
+#include "ui/RobotPropertyPayload.h"
+#include "ui/RobotPropertySelection.h"
 #include "ui/RobotWorkspaceModule.h"
 #include "workspace/RobotOcctWorkspace.h"
 
@@ -80,21 +84,9 @@ public:
         const QString& armId = QString());
     void removePoseWaypoint(const QString& id);
     void clearPointCloudModels();
+    void showPropertySelection(const RobotPropertyPayload& payload);
+    void updatePropertySelection(const RobotPropertyPayload& payload);
     void selectPoseWaypoint(const QString& id);
-    void showLogicInstructionProperties(int index, const RobotMotionInstruction& instruction);
-    void showCallInstructionProperties(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const QStringList& programIds,
-        const QStringList& programNames);
-    void showFrameInstructionProperties(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const RobotArmFrameSet& frameSet);
-    void showArmFrameProperties(const RobotArmFrameEntry& entry);
-    void showArmBasicProperties(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
-    void refreshArmBasicProperties(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
-    void updateArmBasicEndEffector(const Pose6d& poseMeters);
     void setActiveFrameSetProvider(std::function<RobotArmFrameSet()> provider);
     void updateArmSimulationPose(
         const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm,
@@ -109,6 +101,7 @@ public:
     void clearPolishingPathPreview();
     void setCadFeaturePickMode(int pickKind, const QString& modelId = QString(), bool continuous = false);
     void onInstructionSelectionCleared();
+    void applyWorldFloorGridParams(const RobotWorldFloorGridParams& params);
 
     RobotDataManagerWidget* dataManagerWidget() const { return dataManagerWidget_; }
     RobotOcctWorkspace& occtWorkspace() { return occtWorkspace_; }
@@ -119,10 +112,8 @@ public:
 signals:
     void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
     void poseWaypointSelected(const QString& id);
-    void logicInstructionEdited(int index, const RobotMotionInstruction& instruction);
-    void callInstructionEdited(int index, const RobotMotionInstruction& instruction);
-    void frameInstructionEdited(int index, const RobotMotionInstruction& instruction);
-    void armFrameEdited(const RobotArmFrameEntry& entry);
+    void propertyCommitted(const RobotPropertyPayload& payload);
+    void propertyPreviewChanged(const RobotPropertyPayload& payload);
     void armJointsEdited(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
     void programPlayRequested();
     void programPauseRequested();

@@ -13,7 +13,16 @@
 #include "ui/RobotTpStrategyModule.h"
 #include "ui/RobotProgramExportModule.h"
 #include "planning/RobotTpStrategyTypes.h"
-#include "ui/RobotWorkspaceModule.h"
+#include "app/RobotPropertyRouter.h"
+
+#include "ui/RobotSelectionBroker.h"
+
+#include "model/RobotWorldFloorGrid.h"
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
+#include "simulation/RobotArmFrameSet.h"
+#include "simulation/RobotMotionInstruction.h"
+#include "ui/RobotPropertyPayload.h"
 
 #include <QAction>
 #include <QDockWidget>
@@ -311,8 +320,115 @@ RobotDocument::~RobotDocument()
     }
 }
 
+void RobotDocument::connectPropertyRouter()
+{
+    if (!modelViewerModule_ || !deviceLibraryModule_)
+    {
+        return;
+    }
+
+    if (!propertyRouter_)
+    {
+        propertyRouter_ = new RobotPropertyRouter(this);
+    }
+
+    propertyRouter_->bind<RobotLogicInstructionData>(
+        RobotPropertyPageIds::LogicInstruction,
+        [this](const RobotLogicInstructionData& data) {
+            deviceLibraryModule_->onLogicInstructionEdited(data.index, data.instruction);
+        });
+    propertyRouter_->bind<RobotCallInstructionData>(
+        RobotPropertyPageIds::CallInstruction,
+        [this](const RobotCallInstructionData& data) {
+            deviceLibraryModule_->onCallInstructionEdited(data.index, data.instruction);
+        });
+    propertyRouter_->bind<RobotFrameInstructionData>(
+        RobotPropertyPageIds::FrameInstruction,
+        [this](const RobotFrameInstructionData& data) {
+            deviceLibraryModule_->onFrameInstructionEdited(data.index, data.instruction);
+        });
+    propertyRouter_->bind<RobotArmFrameEntry>(RobotPropertyPageIds::ArmFrame, [this](const RobotArmFrameEntry& entry) {
+        deviceLibraryModule_->onArmFrameEdited(entry);
+    });
+    propertyRouter_->bind<RobotCommSession>(RobotPropertyPageIds::CommSession, [this](const RobotCommSession& session) {
+        deviceLibraryModule_->onCommSessionEdited(session);
+    });
+    propertyRouter_->bind<RobotPhysicalEndpoint>(
+        RobotPropertyPageIds::PhysicalEndpoint,
+        [this](const RobotPhysicalEndpoint& endpoint) {
+            deviceLibraryModule_->onPhysicalEndpointEdited(endpoint);
+        });
+    propertyRouter_->bind<RobotSignalBinding>(RobotPropertyPageIds::SignalBinding, [this](const RobotSignalBinding& binding) {
+        deviceLibraryModule_->onSignalBindingEdited(binding);
+    });
+    propertyRouter_->bind<RobotVirtualSignalData>(RobotPropertyPageIds::VirtualSignal, [this](const RobotVirtualSignalData& data) {
+        deviceLibraryModule_->onVirtualSignalEdited(data.signal);
+    });
+    propertyRouter_->bind<RobotWorldFloorGridParams>(
+        RobotPropertyPageIds::FloorGrid,
+        [this](const RobotWorldFloorGridParams& params) {
+            modelViewerModule_->applyWorldFloorGridParams(params);
+            setDirty(true);
+        });
+
+    connect(
+        modelViewerModule_,
+        &RobotModelViewerModule::propertyCommitted,
+        propertyRouter_,
+        &RobotPropertyRouter::dispatchCommitted);
+
+    propertyRouter_->bind<RobotOsgModelInfo>(RobotPropertyPageIds::CadModel, [this](const RobotOsgModelInfo&) {
+        setDirty(true);
+    });
+    propertyRouter_->bind<RobotOsgModelInfo>(RobotPropertyPageIds::PoseWaypoint, [this](const RobotOsgModelInfo&) {
+        setDirty(true);
+    });
+}
+
+void RobotDocument::connectSelectionBroker()
+{
+    if (!modelViewerModule_)
+    {
+        return;
+    }
+
+    if (!selectionBroker_)
+    {
+        selectionBroker_ = new RobotSelectionBroker(this);
+    }
+
+    connect(
+        selectionBroker_,
+        &RobotSelectionBroker::selectionRequested,
+        this,
+        [this](const RobotPropertySelection& selection) {
+            if (modelViewerModule_)
+            {
+                modelViewerModule_->showPropertySelection(selection.payload);
+            }
+        });
+}
+
+void RobotDocument::publishPropertySelection(const QString& sourceModuleId, const RobotPropertyPayload& payload)
+{
+    if (!selectionBroker_)
+    {
+        if (modelViewerModule_)
+        {
+            modelViewerModule_->showPropertySelection(payload);
+        }
+        return;
+    }
+
+    RobotPropertySelection selection;
+    selection.payload = payload;
+    selection.sourceModuleId = sourceModuleId;
+    selectionBroker_->publish(selection);
+}
+
 void RobotDocument::connectModules()
 {
+    connectSelectionBroker();
     modelViewerModule_->setActiveFrameSetProvider([this]() {
         return deviceLibraryModule_ ? deviceLibraryModule_->activeFrameSet()
                                     : RobotArmFrameSet::createDefault();
@@ -349,11 +465,14 @@ void RobotDocument::connectModules()
             {
                 return;
             }
-            modelViewerModule_->showArmBasicProperties(arm);
+            modelViewerModule_->showPropertySelection(
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, arm));
             const RobotArmFrameSet frameSet = deviceLibraryModule_->activeFrameSet();
             modelViewerModule_->syncArmFrameAxes(arm->id(), arm, frameSet);
-            modelViewerModule_->updateArmBasicEndEffector(
-                RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+            RobotArmBasicEndEffectorUpdate update;
+            update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+            modelViewerModule_->updatePropertySelection(
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
         });
     connect(
         deviceLibraryModule_,
@@ -368,8 +487,10 @@ void RobotDocument::connectModules()
             if (deviceLibraryModule_)
             {
                 const RobotArmFrameSet frameSet = deviceLibraryModule_->activeFrameSet();
-                modelViewerModule_->updateArmBasicEndEffector(
-                    RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+                RobotArmBasicEndEffectorUpdate update;
+                update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+                modelViewerModule_->updatePropertySelection(
+                    RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
                 modelViewerModule_->syncArmFrameAxes(arm->id(), arm, frameSet);
             }
         });
@@ -432,23 +553,54 @@ void RobotDocument::connectModules()
     connect(
         deviceLibraryModule_,
         &RobotDeviceLibraryModule::logicInstructionActivateRequested,
-        modelViewerModule_,
-        &RobotModelViewerModule::showLogicInstructionProperties);
+        this,
+        [this](int index, const RobotMotionInstruction& instruction) {
+            RobotLogicInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::LogicInstruction, data));
+        });
     connect(
         deviceLibraryModule_,
         &RobotDeviceLibraryModule::callInstructionActivateRequested,
-        modelViewerModule_,
-        &RobotModelViewerModule::showCallInstructionProperties);
+        this,
+        [this](int index,
+               const RobotMotionInstruction& instruction,
+               const QStringList& programIds,
+               const QStringList& programNames) {
+            RobotCallInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            data.programIds = programIds;
+            data.programNames = programNames;
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::CallInstruction, data));
+        });
     connect(
         deviceLibraryModule_,
         &RobotDeviceLibraryModule::frameInstructionActivateRequested,
-        modelViewerModule_,
-        &RobotModelViewerModule::showFrameInstructionProperties);
+        this,
+        [this](int index, const RobotMotionInstruction& instruction, const RobotArmFrameSet& frameSet) {
+            RobotFrameInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            data.frameSet = frameSet;
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::FrameInstruction, data));
+        });
     connect(
         deviceLibraryModule_,
         &RobotDeviceLibraryModule::armFrameActivateRequested,
-        modelViewerModule_,
-        &RobotModelViewerModule::showArmFrameProperties);
+        this,
+        [this](const RobotArmFrameEntry& entry) {
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmFrame, entry));
+        });
     connect(
         deviceLibraryModule_,
         &RobotDeviceLibraryModule::armFrameSetChanged,
@@ -463,30 +615,71 @@ void RobotDocument::connectModules()
             if (arm && arm->id() == armId)
             {
                 modelViewerModule_->updateArmDevice(arm);
-                modelViewerModule_->updateArmBasicEndEffector(
-                    RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+                RobotArmBasicEndEffectorUpdate update;
+                update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+                modelViewerModule_->updatePropertySelection(
+                    RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
             }
         });
     connect(
-        modelViewerModule_,
-        &RobotModelViewerModule::logicInstructionEdited,
         deviceLibraryModule_,
-        &RobotDeviceLibraryModule::onLogicInstructionEdited);
+        &RobotDeviceLibraryModule::commSessionActivateRequested,
+        this,
+        [this](const RobotCommSession& session) {
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::CommSession, session));
+        });
     connect(
-        modelViewerModule_,
-        &RobotModelViewerModule::callInstructionEdited,
         deviceLibraryModule_,
-        &RobotDeviceLibraryModule::onCallInstructionEdited);
+        &RobotDeviceLibraryModule::physicalEndpointActivateRequested,
+        this,
+        [this](const RobotPhysicalEndpoint& endpoint,
+               const QStringList& sessionNames,
+               const QStringList& sessionIds) {
+            RobotPhysicalEndpointData data;
+            data.endpoint = endpoint;
+            data.sessionNames = sessionNames;
+            data.sessionIds = sessionIds;
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::PhysicalEndpoint, data));
+        });
     connect(
-        modelViewerModule_,
-        &RobotModelViewerModule::frameInstructionEdited,
         deviceLibraryModule_,
-        &RobotDeviceLibraryModule::onFrameInstructionEdited);
+        &RobotDeviceLibraryModule::signalBindingActivateRequested,
+        this,
+        [this](const RobotSignalBinding& binding,
+               const QStringList& virtualNames,
+               const QStringList& virtualIds,
+               const QStringList& endpointNames,
+               const QStringList& endpointIds) {
+            RobotSignalBindingData data;
+            data.binding = binding;
+            data.virtualNames = virtualNames;
+            data.virtualIds = virtualIds;
+            data.endpointNames = endpointNames;
+            data.endpointIds = endpointIds;
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::SignalBinding, data));
+        });
     connect(
-        modelViewerModule_,
-        &RobotModelViewerModule::armFrameEdited,
         deviceLibraryModule_,
-        &RobotDeviceLibraryModule::onArmFrameEdited);
+        &RobotDeviceLibraryModule::virtualSignalActivateRequested,
+        this,
+        [this](const RobotVirtualSignal& signal) {
+            RobotVirtualSignalData data;
+            data.signal = signal;
+            if (deviceLibraryModule_)
+            {
+                deviceLibraryModule_->armCatalog(&data.armIds, &data.armNames);
+            }
+            publishPropertySelection(
+                deviceLibraryModule_->moduleId(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::VirtualSignal, data));
+        });
+    connectPropertyRouter();
     connect(
         modelViewerModule_,
         &RobotModelViewerModule::programPlayRequested,

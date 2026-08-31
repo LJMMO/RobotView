@@ -5,6 +5,9 @@
 
 #include "ui/RobotOsgViewerWidget.h"
 #include "ui/RobotOsgModelPropertiesPanel.h"
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/RobotPropertyPagesInit.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
 #include "ui/RobotTrajectoryPlanningPanel.h"
 #include "model/RobotWorldFloorGrid.h"
 #include "ui/RobotOsgMeshBuilder.h"
@@ -273,6 +276,7 @@ namespace
 RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
     : QWidget(parent)
 {
+    robotInitPropertyPanel();
     viewportCentralPage_ = new QWidget;
     viewportCentralPage_->setAutoFillBackground(true);
     applyViewportPageTheme();
@@ -303,9 +307,32 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
     dataManagerWidget_ = new RobotDataManagerWidget;
     trajectoryPlanningPanel_ = new RobotTrajectoryPlanningPanel;
 
-    connect(osgViewer_, &RobotOsgViewerWidget::modelSelected, modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::showModel);
+    connect(osgViewer_, &RobotOsgViewerWidget::modelSelected, this, [this](const RobotOsgModelInfo& info) {
+        if (!modelPropertiesPanel_)
+        {
+            return;
+        }
+        if (!info.isValid())
+        {
+            modelPropertiesPanel_->clearSelection();
+            return;
+        }
+        const QString pageId = (info.kind == RobotOsgModelKind::PoseWaypoint)
+            ? RobotPropertyPageIds::PoseWaypoint
+            : RobotPropertyPageIds::CadModel;
+        modelPropertiesPanel_->showSelection(RobotPropertyPayload::make(pageId, info));
+    });
     connect(osgViewer_, &RobotOsgViewerWidget::modelSelectionCleared, modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::clearSelection);
-    connect(osgViewer_, &RobotOsgViewerWidget::modelTransformChanged, modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::updateTransform);
+    connect(osgViewer_, &RobotOsgViewerWidget::modelTransformChanged, this, [this](const RobotOsgModelInfo& info) {
+        if (!modelPropertiesPanel_ || !info.isValid())
+        {
+            return;
+        }
+        const QString pageId = (info.kind == RobotOsgModelKind::PoseWaypoint)
+            ? RobotPropertyPageIds::PoseWaypoint
+            : RobotPropertyPageIds::CadModel;
+        modelPropertiesPanel_->updateSelection(RobotPropertyPayload::make(pageId, info));
+    });
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointTransformed, this, &RobotModelViewerModule::poseWaypointTransformed);
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointSelected, this, &RobotModelViewerModule::poseWaypointSelected);
     connect(osgViewer_, &RobotOsgViewerWidget::armJointsEdited, this, &RobotModelViewerModule::armJointsEdited);
@@ -325,13 +352,33 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
     connect(osgViewer_, &RobotOsgViewerWidget::sceneModelsChanged, this, &RobotModelViewerModule::refreshSceneObjects);
     connect(osgViewer_, &RobotOsgViewerWidget::cadFeatureEdgePicked, this, &RobotModelViewerModule::cadFeatureEdgePicked);
     connect(osgViewer_, &RobotOsgViewerWidget::cadFeatureFacePicked, this, &RobotModelViewerModule::cadFeatureFacePicked);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelPositionEdited, osgViewer_, &RobotOsgViewerWidget::setModelPosition);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelRotationEdited, osgViewer_, &RobotOsgViewerWidget::setModelRotation);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelPositionEdited, this, [this](double, double, double) {
-        notifyDirty();
-    });
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::modelRotationEdited, this, [this](double, double, double) {
-        notifyDirty();
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::propertyPreviewChanged,
+            this, &RobotModelViewerModule::propertyPreviewChanged);
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::propertyCommitted,
+            this, &RobotModelViewerModule::propertyCommitted);
+    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::propertyPreviewChanged, this, [this](const RobotPropertyPayload& payload) {
+        if (!osgViewer_)
+        {
+            return;
+        }
+        if (payload.pageId() != RobotPropertyPageIds::CadModel &&
+            payload.pageId() != RobotPropertyPageIds::PoseWaypoint)
+        {
+            return;
+        }
+        RobotOsgModelPreviewData preview;
+        if (!payload.tryGet(preview))
+        {
+            return;
+        }
+        if (preview.kind == RobotOsgModelPreviewData::Kind::Position)
+        {
+            osgViewer_->setModelPosition(preview.x, preview.y, preview.z);
+        }
+        else
+        {
+            osgViewer_->setModelRotation(preview.x, preview.y, preview.z);
+        }
     });
     // 罗盘拖动会高频触发；脏标记本身幂等，但避免与属性面板回写形成同步重入。
     connect(
@@ -340,30 +387,6 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
         this,
         [this](const RobotOsgModelInfo&) { notifyDirty(); },
         Qt::QueuedConnection);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::logicInstructionEdited,
-            this, &RobotModelViewerModule::logicInstructionEdited);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::callInstructionEdited,
-            this, &RobotModelViewerModule::callInstructionEdited);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::frameInstructionEdited,
-            this, &RobotModelViewerModule::frameInstructionEdited);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::armFrameEdited,
-            this, &RobotModelViewerModule::armFrameEdited);
-    connect(modelPropertiesPanel_, &RobotOsgModelPropertiesPanel::worldFloorGridEdited, this, [this](const RobotWorldFloorGridParams& params) {
-        if (osgViewer_)
-        {
-            osgViewer_->setWorldFloorGridParams(params);
-        }
-        if (dataManager_)
-        {
-            RobotDataObject object = dataManager_->objectById(kRobotWorldFloorGridObjectId());
-            if (object.isValid())
-            {
-                object.metadata = params.toMetadata();
-                dataManager_->upsertObject(object);
-            }
-        }
-        notifyDirty();
-    });
 
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectActivated, this, &RobotModelViewerModule::onSceneObjectActivated);
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectDeleteRequested, this, &RobotModelViewerModule::onSceneObjectDeleteRequested);
@@ -725,8 +748,9 @@ void RobotModelViewerModule::updateArmSimulationPose(
     }
     updateArmDevice(arm);
     syncArmFrameAxes(arm->id(), arm, frameSet);
-    updateArmBasicEndEffector(
-        RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+    RobotArmBasicEndEffectorUpdate update;
+    update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+    updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
 }
 
 void RobotModelViewerModule::refreshArmFrameOverlays(const std::shared_ptr<RobotArmDevice>& arm)
@@ -738,8 +762,9 @@ void RobotModelViewerModule::refreshArmFrameOverlays(const std::shared_ptr<Robot
     const RobotArmFrameSet frameSet =
         activeFrameSetProvider_ ? activeFrameSetProvider_() : RobotArmFrameSet::createDefault();
     syncArmFrameAxes(arm->id(), arm, frameSet);
-    updateArmBasicEndEffector(
-        RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet));
+    RobotArmBasicEndEffectorUpdate update;
+    update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+    updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
 }
 
 void RobotModelViewerModule::activate()
@@ -1609,6 +1634,47 @@ void RobotModelViewerModule::removePoseWaypoint(const QString& id)
     }
 }
 
+void RobotModelViewerModule::applyWorldFloorGridParams(const RobotWorldFloorGridParams& params)
+{
+    if (osgViewer_)
+    {
+        osgViewer_->setWorldFloorGridParams(params);
+    }
+    if (dataManager_)
+    {
+        RobotDataObject object = dataManager_->objectById(kRobotWorldFloorGridObjectId());
+        if (object.isValid())
+        {
+            object.metadata = params.toMetadata();
+            dataManager_->upsertObject(object);
+        }
+    }
+    notifyDirty();
+}
+
+void RobotModelViewerModule::showPropertySelection(const RobotPropertyPayload& payload)
+{
+    if (!modelPropertiesPanel_)
+    {
+        return;
+    }
+    if (payload.pageId() != RobotPropertyPageIds::CadModel &&
+        payload.pageId() != RobotPropertyPageIds::PoseWaypoint &&
+        osgViewer_)
+    {
+        osgViewer_->clearSelection();
+    }
+    modelPropertiesPanel_->showSelection(payload);
+}
+
+void RobotModelViewerModule::updatePropertySelection(const RobotPropertyPayload& payload)
+{
+    if (modelPropertiesPanel_)
+    {
+        modelPropertiesPanel_->updateSelection(payload);
+    }
+}
+
 void RobotModelViewerModule::selectPoseWaypoint(const QString& id)
 {
     if (id.isEmpty() || !osgViewer_)
@@ -1617,104 +1683,6 @@ void RobotModelViewerModule::selectPoseWaypoint(const QString& id)
     }
     osgViewer_->setActive(true);
     osgViewer_->selectModelById(id);
-}
-
-void RobotModelViewerModule::showLogicInstructionProperties(
-    int index,
-    const RobotMotionInstruction& instruction)
-{
-    if (!modelPropertiesPanel_)
-    {
-        return;
-    }
-    if (osgViewer_)
-    {
-        osgViewer_->clearSelection();
-    }
-    modelPropertiesPanel_->showLogicInstruction(index, instruction);
-}
-
-void RobotModelViewerModule::showCallInstructionProperties(
-    int index,
-    const RobotMotionInstruction& instruction,
-    const QStringList& programIds,
-    const QStringList& programNames)
-{
-    if (!modelPropertiesPanel_)
-    {
-        return;
-    }
-    if (osgViewer_)
-    {
-        osgViewer_->clearSelection();
-    }
-    modelPropertiesPanel_->showCallInstruction(index, instruction, programIds, programNames);
-}
-
-void RobotModelViewerModule::showFrameInstructionProperties(
-    int index,
-    const RobotMotionInstruction& instruction,
-    const RobotArmFrameSet& frameSet)
-{
-    if (!modelPropertiesPanel_)
-    {
-        return;
-    }
-    if (osgViewer_)
-    {
-        osgViewer_->clearSelection();
-    }
-    modelPropertiesPanel_->showFrameInstruction(index, instruction, frameSet);
-}
-
-void RobotModelViewerModule::showArmFrameProperties(const RobotArmFrameEntry& entry)
-{
-    if (!modelPropertiesPanel_)
-    {
-        return;
-    }
-    if (osgViewer_)
-    {
-        osgViewer_->clearSelection();
-    }
-    modelPropertiesPanel_->showArmFrame(entry);
-}
-
-void RobotModelViewerModule::showArmBasicProperties(const std::shared_ptr<RobotArmDevice>& arm)
-{
-    if (!modelPropertiesPanel_)
-    {
-        return;
-    }
-    if (osgViewer_)
-    {
-        osgViewer_->clearSelection();
-    }
-    modelPropertiesPanel_->showArmBasic(arm);
-    if (arm)
-    {
-        updateArmBasicEndEffector(activeTcpPoseInBase(arm));
-    }
-}
-
-void RobotModelViewerModule::refreshArmBasicProperties(const std::shared_ptr<RobotArmDevice>& arm)
-{
-    if (modelPropertiesPanel_)
-    {
-        modelPropertiesPanel_->refreshArmBasic(arm);
-        if (arm)
-        {
-            updateArmBasicEndEffector(activeTcpPoseInBase(arm));
-        }
-    }
-}
-
-void RobotModelViewerModule::updateArmBasicEndEffector(const Pose6d& poseMeters)
-{
-    if (modelPropertiesPanel_)
-    {
-        modelPropertiesPanel_->updateArmBasicEndEffector(poseMeters);
-    }
 }
 
 void RobotModelViewerModule::syncArmFrameAxes(
@@ -1993,7 +1961,7 @@ void RobotModelViewerModule::onSceneObjectActivated(const QString& objectId)
                     osgViewer_->setWorldFloorGridParams(params);
                 }
             }
-            modelPropertiesPanel_->showWorldFloorGrid(params);
+            showPropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::FloorGrid, params));
         }
         return;
     }

@@ -11,7 +11,8 @@ Visual Studio 解决方案入口：`Robot.sln`
 | [RobotFrontendBase](RobotFrontendBase/README.md) | DLL | 前端基础：模块接口、主题、数据管理器 UI |
 | [RobotBackend](RobotBackend/README.md) | DLL | 后端基础：数据管理器、.jun I/O、核心类型 |
 | [RobotModelViewer](RobotModelViewer/README.md) | DLL | 三维预览与场景编辑 |
-| [RobotDeviceLibrary](RobotDeviceLibrary/README.md) | DLL | 设备库与运动程序编辑 |
+| [RobotDeviceLibrary](RobotDeviceLibrary/README.md) | DLL | 设备库与运动程序编辑、信号 Dock |
+| [RobotDeviceComm](RobotDeviceComm/README.md) | DLL | 虚实通信：信号图、网关客户端、绑定引擎 |
 | [RobotHandEyeCalibration](RobotHandEyeCalibration/README.md) | DLL | 手眼标定与 YOLO 分割 |
 | [RobotPointCloudProcessing](RobotPointCloudProcessing/README.md) | DLL | 点云处理 |
 | [RobotTpStrategyModule](RobotTpStrategyModule/README.md) | DLL | 轨迹规划策略 UI |
@@ -42,6 +43,8 @@ RobotView
 - 工具集：v142，C++17
 - 主验证目标：`RobotView.vcxproj`
 - 输出目录：`E:\Robot\bin\x64d\`（Debug）、`E:\Robot\bin\x64\`（Release）
+- Sidecar 网关：`E:\Robot\Tools\RobotCommGateway\` → 部署至 `E:\Robot\bin\resource\comm_gateway\`
+- HSL SDK：`E:\Robot\SDK\HslCommunication\`（见 `README-Robot.md`，`build.ps1` 重建 DLL）
 
 ## 开发约定（摘要）
 

@@ -110,6 +110,10 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="inc\ui\RobotPropertyPageIds.h" />
+    <ClInclude Include="inc\ui\RobotPropertyPayload.h" />
+    <ClInclude Include="inc\ui\RobotPropertySelection.h" />
+    <QtMoc Include="inc\ui\RobotSelectionBroker.h" />
     <ClInclude Include="inc\ui\RobotWorkspaceModule.h" />
     <ClInclude Include="inc\ui\RobotAppTheme.h" />
     <ClInclude Include="inc\io\RobotAppLogger.h" />
@@ -122,6 +126,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
+    <ClCompile Include="src\ui\RobotSelectionBroker.cpp" />
     <ClCompile Include="src\ui\RobotWorkspaceModule.cpp" />
     <ClCompile Include="src\ui\RobotInputEditHelper.cpp" />
     <ClCompile Include="src\ui\RobotAppTheme.cpp" />

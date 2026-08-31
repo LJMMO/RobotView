@@ -30,6 +30,8 @@ QString robotMotionInstructionTypeLabel(RobotMotionInstructionType type)
         return QStringLiteral("On");
     case RobotMotionInstructionType::Off:
         return QStringLiteral("Off");
+    case RobotMotionInstructionType::Set:
+        return QStringLiteral("Set");
     case RobotMotionInstructionType::SetUserFrame:
         return QStringLiteral("用户坐标系");
     case RobotMotionInstructionType::SetToolFrame:
@@ -67,6 +69,7 @@ bool robotInstructionIsLogic(RobotMotionInstructionType type)
     return type == RobotMotionInstructionType::Wait ||
            type == RobotMotionInstructionType::On ||
            type == RobotMotionInstructionType::Off ||
+           type == RobotMotionInstructionType::Set ||
            type == RobotMotionInstructionType::SetUserFrame ||
            type == RobotMotionInstructionType::SetToolFrame;
 }

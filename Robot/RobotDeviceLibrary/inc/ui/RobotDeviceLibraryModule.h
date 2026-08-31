@@ -8,12 +8,17 @@
 #include "simulation/RobotMotionInstruction.h"
 #include "ui/RobotWorkspaceModule.h"
 #include "device/RobotDeviceRegistry.h"
+#include "comm/RobotCommTypes.h"
 
 #include <QWidget>
 #include <memory>
 #include <vector>
 
 class QJsonObject;
+class RobotCommGatewayClient;
+class RobotSignalBindingEngine;
+class RobotSignalPanelWidget;
+class RobotSignalCanvasDialog;
 
 class ROBOTDEVICELIBRARY_API RobotArmParamsPanel;
 class ROBOTDEVICELIBRARY_API RobotArmDevice;
@@ -38,6 +43,8 @@ public:
     bool loadFromProject(RobotJunProjectReader& reader, QString& errorMessage) override;
     void resetProjectData() override;
 
+    RobotSignalBindingEngine* bindingEngine() const { return bindingEngine_; }
+
     std::shared_ptr<RobotArmDevice> activeArm() const { return activeArm_; }
     RobotArmProgramSet activeProgramSet() const;
     RobotArmFrameSet activeFrameSet() const;
@@ -52,6 +59,8 @@ public:
         const std::vector<Pose6d>& machiningMeters,
         const std::vector<Pose6d>& retractMeters,
         QString* errorMessage = nullptr);
+
+    void armCatalog(QStringList* armIds, QStringList* armNames) const;
 
 signals:
     void armDeviceReady(const std::shared_ptr<RobotArmDevice>& arm);
@@ -82,6 +91,21 @@ signals:
     void programTrajectoryCleared();
     void exportProgramRequested();
     void activeArmPresenceChanged(bool hasActiveArm);
+    void commSessionActivateRequested(const RobotCommSession& session);
+    void physicalEndpointActivateRequested(
+        const RobotPhysicalEndpoint& endpoint,
+        const QStringList& sessionNames,
+        const QStringList& sessionIds);
+    void signalBindingActivateRequested(
+        const RobotSignalBinding& binding,
+        const QStringList& virtualNames,
+        const QStringList& virtualIds,
+        const QStringList& endpointNames,
+        const QStringList& endpointIds);
+    void virtualSignalActivateRequested(const RobotVirtualSignal& signal);
+    void commSessionEdited(const RobotCommSession& session);
+    void physicalEndpointEdited(const RobotPhysicalEndpoint& endpoint);
+    void signalBindingEdited(const RobotSignalBinding& binding);
 
 public slots:
     void clearInstructionSelection();
@@ -101,6 +125,10 @@ public slots:
     void onProgramPauseRequested();
     void onProgramStopRequested();
     void onProgramPlaybackSpeedChanged(double speed);
+    void onCommSessionEdited(const RobotCommSession& session);
+    void onPhysicalEndpointEdited(const RobotPhysicalEndpoint& endpoint);
+    void onSignalBindingEdited(const RobotSignalBinding& binding);
+    void onVirtualSignalEdited(const RobotVirtualSignal& signal);
 
 private slots:
     void onImportUrdfRequested();
@@ -129,10 +157,21 @@ private:
     void emitProgramWaypoints(const QString& armId, const RobotRobotProgram& program);
     void emitActiveProgramWaypoints(const QString& armId);
     QString junExtractRoot() const;
+    void scanVirtualSignalsFromPrograms();
+    void syncCommDataManager();
+    void upsertCommSession(const RobotCommSession& session);
+    void upsertCommEndpoint(const RobotPhysicalEndpoint& endpoint);
+    void upsertCommBinding(const RobotSignalBinding& binding);
+    void upsertVirtualSignal(const RobotVirtualSignal& signal);
+    void openSignalCanvas();
 
     QWidget* centralPlaceholder_ = nullptr;
     RobotDeviceTreePanel* deviceTreePanel_ = nullptr;
     RobotArmParamsPanel* armParamsPanel_ = nullptr;
+    RobotSignalPanelWidget* signalPanel_ = nullptr;
+    RobotSignalCanvasDialog* canvasDialog_ = nullptr;
+    RobotCommGatewayClient* commGatewayClient_ = nullptr;
+    RobotSignalBindingEngine* bindingEngine_ = nullptr;
     RobotDataManager* dataManager_ = nullptr;
     std::shared_ptr<RobotArmDevice> activeArm_;
     RobotDeviceRegistry deviceRegistry_;

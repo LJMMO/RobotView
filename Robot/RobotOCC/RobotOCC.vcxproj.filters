@@ -1,71 +1,92 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx</Extensions>
-    </Filter>
     <Filter Include="Header Files">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx</Extensions>
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>{A1B2C3D4-E5F6-7890-ABCD-EF123456789B}</UniqueIdentifier>
+      <UniqueIdentifier>0E8F9A59-478B-4208-A77C-0A67FD9BD25D</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>{D4E5F6A7-B8C9-0123-DEF0-23456789012E}</UniqueIdentifier>
+      <UniqueIdentifier>76F05868-5A01-4275-B732-95D300D89EF8</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\mesh">
-      <UniqueIdentifier>{E5F6A7B8-C9D0-1234-EF01-34567890123F}</UniqueIdentifier>
+      <UniqueIdentifier>E9E8054E-E1C2-4A78-9B58-8A3E4768BC69</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\part">
-      <UniqueIdentifier>{B1C2D3E4-F5A6-7890-BCDE-F12345678901}</UniqueIdentifier>
+      <UniqueIdentifier>1CB95F55-52C2-4406-88EF-7998C2407F5E</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\sketch">
-      <UniqueIdentifier>{C2D3E4F5-A6B7-8901-CDEF-123456789012}</UniqueIdentifier>
+      <UniqueIdentifier>19048A36-BC6C-4887-AD49-344E7FC1F904</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\solid">
-      <UniqueIdentifier>{F6A7B8C9-D0E1-2345-F012-456789012340}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\core">
-      <UniqueIdentifier>{B2C3D4E5-F6A7-8901-BCDE-F1234567890C}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\io">
-      <UniqueIdentifier>{C3D4E5F6-A7B8-9012-CDEF-12345678901D}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\part">
-      <UniqueIdentifier>{D3E4F5A6-B7C8-9012-DEF0-234567890123}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\sketch">
-      <UniqueIdentifier>{E4F5A6B7-C8D9-0123-EF01-345678901234}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\solid">
-      <UniqueIdentifier>{A7B8C9D0-E1F2-3456-0123-567890123451}</UniqueIdentifier>
+      <UniqueIdentifier>7F551A6D-A83A-4F6E-9704-89DED293DA10</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\workspace">
-      <UniqueIdentifier>{B8C9D0E1-F2A3-4567-1234-678901234562}</UniqueIdentifier>
+      <UniqueIdentifier>3FAAAB63-BD09-47FC-9D37-67341E3A0805</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>D6512397-FCC8-4BCB-B409-3E02E299B3EE</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\io">
+      <UniqueIdentifier>914E6E4B-848E-4916-9AC2-3B4D92E1C1A9</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\part">
+      <UniqueIdentifier>A19F4A7F-A5D1-479B-A832-B83CBAF29651</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\sketch">
+      <UniqueIdentifier>EFCDCD8E-3747-48E6-A3EE-8C4A90C4B316</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\solid">
+      <UniqueIdentifier>CE3520C7-9644-4F57-BC21-B2B726028DD6</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\workspace">
-      <UniqueIdentifier>{C9D0E1F2-A3B4-5678-2345-789012345673}</UniqueIdentifier>
+      <UniqueIdentifier>A747E3C2-B766-419C-A4CE-C7FF76CB9F03</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="inc\core\RobotOcctContext.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
-    <ClInclude Include="inc\io\RobotOcctModelExporter.h">
+    <ClInclude Include="inc\io\RobotOcctMeshCache.h">
       <Filter>Header Files\io</Filter>
     </ClInclude>
-    <ClInclude Include="inc\io\RobotOcctShapeSerializer.h">
+    <ClInclude Include="inc\io\RobotOcctModelExporter.h">
       <Filter>Header Files\io</Filter>
     </ClInclude>
     <ClInclude Include="inc\io\RobotOcctModelImporter.h">
       <Filter>Header Files\io</Filter>
     </ClInclude>
+    <ClInclude Include="inc\io\RobotOcctShapeSerializer.h">
+      <Filter>Header Files\io</Filter>
+    </ClInclude>
     <ClInclude Include="inc\mesh\RobotOcctMeshData.h">
       <Filter>Header Files\mesh</Filter>
     </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctEdgeChainBuilder.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctEdgeDiscretizer.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
     <ClInclude Include="inc\part\RobotOcctEdgePicker.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceChainBuilder.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceDiscretizer.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFaceHighlightMesh.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctFacePicker.h">
       <Filter>Header Files\part</Filter>
     </ClInclude>
     <ClInclude Include="inc\part\RobotOcctFeature.h">
@@ -110,42 +131,45 @@
     <ClInclude Include="inc\workspace\RobotOcctWorkspace.h">
       <Filter>Header Files\workspace</Filter>
     </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctFaceDiscretizer.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\io\RobotOcctMeshCache.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctFacePicker.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctFaceHighlightMesh.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctFaceChainBuilder.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctEdgeDiscretizer.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\part\RobotOcctEdgeChainBuilder.h">
-      <Filter>Header Files\part</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\RobotOcctContext.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\io\RobotOcctModelExporter.cpp">
+    <ClCompile Include="src\io\RobotOcctMeshCache.cpp">
       <Filter>Source Files\io</Filter>
     </ClCompile>
-    <ClCompile Include="src\io\RobotOcctShapeSerializer.cpp">
+    <ClCompile Include="src\io\RobotOcctModelExporter.cpp">
       <Filter>Source Files\io</Filter>
     </ClCompile>
     <ClCompile Include="src\io\RobotOcctModelImporter.cpp">
       <Filter>Source Files\io</Filter>
     </ClCompile>
+    <ClCompile Include="src\io\RobotOcctShapeSerializer.cpp">
+      <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctEdgeChainBuilder.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctEdgeDiscretizer.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
     <ClCompile Include="src\part\RobotOcctEdgePicker.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceChainBuilder.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceDiscretizer.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFaceHighlightMesh.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctFacePicker.cpp">
       <Filter>Source Files\part</Filter>
     </ClCompile>
     <ClCompile Include="src\part\RobotOcctFeature.cpp">
@@ -190,29 +214,6 @@
     <ClCompile Include="src\workspace\RobotOcctWorkspace.cpp">
       <Filter>Source Files\workspace</Filter>
     </ClCompile>
-    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\io\RobotOcctMeshCache.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctFacePicker.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctFaceHighlightMesh.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctFaceDiscretizer.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctFaceChainBuilder.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctEdgeDiscretizer.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
-    <ClCompile Include="src\part\RobotOcctEdgeChainBuilder.cpp">
-      <Filter>Source Files\part</Filter>
-    </ClCompile>
   </ItemGroup>
 </Project>
+

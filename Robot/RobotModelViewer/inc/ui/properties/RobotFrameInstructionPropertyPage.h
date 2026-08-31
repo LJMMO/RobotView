@@ -18,14 +18,8 @@ public:
     explicit RobotFrameInstructionPropertyPage(QWidget* parent = nullptr);
 
     QString title() const override;
-    void load(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const RobotArmFrameSet& frameSet);
+    bool load(const RobotPropertyPayload& payload) override;
     void clear() override;
-
-signals:
-    void instructionEdited(int index, const RobotMotionInstruction& instruction);
 
 private slots:
     void onFieldEdited();
@@ -44,4 +38,4 @@ private:
     QComboBox* frameCombo_ = nullptr;
 };
 
-#endif // _ROBOTVIEW_FRAME_INSTRUCTION_PROPERTY_PAGE_H_
+#endif

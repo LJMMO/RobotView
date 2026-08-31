@@ -1,48 +1,51 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
     <Filter Include="Header Files">
       <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
-    <Filter Include="Source Files\ui">
-      <UniqueIdentifier>{A2020202-0001-4001-8001-000000000001}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>{A2020202-0001-4001-8001-000000000002}</UniqueIdentifier>
+      <UniqueIdentifier>4049AE73-7B7A-43FB-B8BC-D3DBF6E0C60B</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\data">
-      <UniqueIdentifier>{f282f7b8-db74-4342-99f0-5a7861e5c97d}</UniqueIdentifier>
+    <Filter Include="Header Files\vision">
+      <UniqueIdentifier>FFB5130F-7603-4897-BD07-BCBEF9DA1C79</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\data">
-      <UniqueIdentifier>{fcd0a7fe-85af-46fc-9aed-673807572444}</UniqueIdentifier>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\ui">
+      <UniqueIdentifier>859F06AF-ED79-4AF7-AA92-EF536F19BE19</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\RobotCameraCalibration\inc\vision\RobotDepthImageInfo.h">
+      <Filter>Header Files\vision</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\ui\RobotCalibrationSampleListDialog.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
     <QtMoc Include="inc\ui\RobotHandEyeModule.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
     <QtMoc Include="inc\ui\RobotPoseInputDialog.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
-    <QtMoc Include="inc\ui\RobotCalibrationSampleListDialog.h">
-      <Filter>Header Files\ui</Filter>
-    </QtMoc>
-    <QtMoc Include="inc\ui\RobotYoloSegPanelWidget.h">
+    <QtMoc Include="inc\ui\RobotYoloDetectionResultDialog.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
     <QtMoc Include="inc\ui\RobotYoloLoadModelDialog.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
-    <QtMoc Include="inc\ui\RobotYoloDetectionResultDialog.h">
+    <QtMoc Include="inc\ui\RobotYoloSegPanelWidget.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\RobotCalibrationSampleListDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
@@ -52,20 +55,15 @@
     <ClCompile Include="src\ui\RobotPoseInputDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\RobotYoloSegPanelWidget.cpp">
+    <ClCompile Include="src\ui\RobotYoloDetectionResultDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotYoloLoadModelDialog.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\RobotYoloDetectionResultDialog.cpp">
+    <ClCompile Include="src\ui\RobotYoloSegPanelWidget.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
-    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\RobotCameraCalibration\inc\vision\RobotDepthImageInfo.h">
-      <Filter>Source Files\data</Filter>
-    </ClInclude>
   </ItemGroup>
 </Project>
+

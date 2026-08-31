@@ -11,6 +11,8 @@
 #include "simulation/RobotProgramNode.h"
 #include "simulation/RobotRobotProgram.h"
 
+#include "simulation/RobotProgramSimulator.h"
+
 #include <QPoint>
 #include <QVector>
 #include <QWidget>
@@ -49,6 +51,7 @@ public:
     void restoreProgram(const RobotRobotProgram& program);
     void restoreProgramSet(const RobotArmProgramSet& programSet);
     void restoreFrameSet(const RobotArmFrameSet& frameSet);
+    void setLogicIoHandler(RobotProgramSimulator::LogicIoHandler handler);
     const RobotRobotProgram& program() const;
     const RobotArmProgramSet& programSet() const { return programSet_; }
     const RobotArmFrameSet& frameSet() const { return frameSet_; }

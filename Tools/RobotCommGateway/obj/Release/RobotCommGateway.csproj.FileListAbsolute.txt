@@ -1,0 +1,12 @@
+E:\Robot\Tools\RobotCommGateway\obj\Release\RobotCommGateway.csproj.AssemblyReference.cache
+E:\Robot\Tools\RobotCommGateway\obj\Release\RobotCommGateway.csproj.CoreCompileInputs.cache
+E:\Robot\Tools\RobotCommGateway\bin\Release\RobotCommGateway.exe
+E:\Robot\Tools\RobotCommGateway\bin\Release\RobotCommGateway.pdb
+E:\Robot\Tools\RobotCommGateway\bin\Release\HslCommunication.dll
+E:\Robot\Tools\RobotCommGateway\bin\Release\Newtonsoft.Json.dll
+E:\Robot\Tools\RobotCommGateway\bin\Release\HslCommunication.pdb
+E:\Robot\Tools\RobotCommGateway\bin\Release\HslCommunication.xml
+E:\Robot\Tools\RobotCommGateway\bin\Release\Newtonsoft.Json.xml
+E:\Robot\Tools\RobotCommGateway\obj\Release\RobotCommGateway.csproj.CopyComplete
+E:\Robot\Tools\RobotCommGateway\obj\Release\RobotCommGateway.exe
+E:\Robot\Tools\RobotCommGateway\obj\Release\RobotCommGateway.pdb

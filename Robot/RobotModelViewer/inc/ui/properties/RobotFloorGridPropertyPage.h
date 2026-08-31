@@ -16,12 +16,8 @@ class ROBOTMODELVIEWER_API RobotFloorGridPropertyPage : public RobotPropertyPage
 public:
     explicit RobotFloorGridPropertyPage(QWidget* parent = nullptr);
 
-    QString title() const override;
-    void load(const RobotWorldFloorGridParams& params);
+    bool load(const RobotPropertyPayload& payload) override;
     void clear() override;
-
-signals:
-    void floorGridEdited(const RobotWorldFloorGridParams& params);
 
 private slots:
     void onFloorParamChanged();
@@ -42,4 +38,4 @@ private:
     bool loadingFloorUi_ = false;
 };
 
-#endif // _ROBOTVIEW_FLOOR_GRID_PROPERTY_PAGE_H_
+#endif

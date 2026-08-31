@@ -1,8 +1,11 @@
 #include "ui/properties/RobotFrameInstructionPropertyPage.h"
 
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
 #include "simulation/RobotArmFrameSet.h"
 #include "simulation/RobotMotionInstructionType.h"
 #include "ui/properties/RobotPropertyFormUtils.h"
+#include "ui/properties/RobotPropertyPayloadTypes.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -12,8 +15,10 @@
 
 using namespace RobotPropertyFormUtils;
 
+ROBOT_REGISTER_PROPERTY_PAGE("frameInstruction", RobotFrameInstructionPropertyPage)
+
 RobotFrameInstructionPropertyPage::RobotFrameInstructionPropertyPage(QWidget* parent)
-    : RobotPropertyPage(parent)
+    : RobotPropertyPage(RobotPropertyPageIds::FrameInstruction, tr("坐标系指令"), parent)
 {
     setupUi();
 }
@@ -78,23 +83,28 @@ void RobotFrameInstructionPropertyPage::rebuildFrameCombo(const RobotArmFrameSet
     }
 }
 
-void RobotFrameInstructionPropertyPage::load(
-    int index,
-    const RobotMotionInstruction& instruction,
-    const RobotArmFrameSet& frameSet)
+bool RobotFrameInstructionPropertyPage::load(const RobotPropertyPayload& payload)
 {
+    RobotFrameInstructionData data;
+    if (!payload.tryGet(data))
+    {
+        return false;
+    }
+
     loading_ = true;
-    instructionIndex_ = index;
-    type_ = instruction.type;
+    instructionIndex_ = data.index;
+    type_ = data.instruction.type;
     typeValue_->setText(robotMotionInstructionTypeLabel(type_));
-    nameEdit_->setText(instruction.name);
-    rebuildFrameCombo(frameSet);
-    const int comboIndex = frameCombo_->findData(instruction.frameEntryId);
+    nameEdit_->setText(data.instruction.name);
+    rebuildFrameCombo(data.frameSet);
+    const int comboIndex = frameCombo_->findData(data.instruction.frameEntryId);
     if (comboIndex >= 0)
     {
         frameCombo_->setCurrentIndex(comboIndex);
     }
+    setTitle(tr("%1 属性").arg(robotMotionInstructionTypeLabel(type_)));
     loading_ = false;
+    return true;
 }
 
 void RobotFrameInstructionPropertyPage::clear()
@@ -123,5 +133,8 @@ void RobotFrameInstructionPropertyPage::onFieldEdited()
     {
         return;
     }
-    emit instructionEdited(instructionIndex_, collectInstruction());
+    RobotFrameInstructionData data;
+    data.index = instructionIndex_;
+    data.instruction = collectInstruction();
+    emit committed(RobotPropertyPayload::make(RobotPropertyPageIds::FrameInstruction, data));
 }

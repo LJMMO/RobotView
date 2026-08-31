@@ -17,6 +17,7 @@ alwaysApply: true
 | 后端领域 | `RobotOCC` | DynamicLibrary (DLL) | OCCT 模型导入等领域后端。依赖 `RobotBackend`。 |
 | 后端领域 | `RobotPcl` | DynamicLibrary (DLL) | PCL 点云数据、深度反投影等领域后端。依赖 `RobotBackend` + SDK/pcl。 |
 | 后端领域 | `RobotKinematics` | DynamicLibrary (DLL) | 运动学/仿真等领域后端。依赖 `RobotBackend`。 |
+| 后端领域 | `RobotDeviceComm` | DynamicLibrary (DLL) | 虚实通信：信号图、网关客户端、绑定引擎。依赖 `RobotBackend`。 |
 | 后端领域 | `RobotRobWork` | DynamicLibrary (DLL) | RobWork 适配层（FK/IK/路径等封装）。依赖 `RobotBackend` + SDK/robwork。 |
 | 前端基础 | `RobotFrontendBase` | DynamicLibrary (DLL) | 前端共有基础界面与「工作区模块」接口。依赖 `RobotBackend` + Qt Widgets。 |
 | 功能 | `RobotHandEyeCalibration` | DynamicLibrary (DLL) | 手眼标定功能界面，实现工作区模块接口。 |
@@ -31,6 +32,7 @@ RobotView -> 功能库 -> RobotFrontendBase -> RobotBackend
 功能库 -> 对应后端领域库 -> RobotBackend
 RobotCameraCalibration / RobotModelViewer -> RobotPcl -> RobotBackend
 RobotKinematics -> RobotRobWork -> RobotBackend   （可选；RobWork 适配）
+RobotDeviceLibrary -> RobotDeviceComm -> RobotBackend
 ```
 
 ## 2. 新增功能 = 新增功能库项目
@@ -68,7 +70,11 @@ RobotKinematics -> RobotRobWork -> RobotBackend   （可选；RobWork 适配）
 ## 6. 目录与命名
 
 - 每个项目内部使用 `inc/<domain>/` 与 `src/<domain>/`（如 `core` `data` `io` `ui` `ui/osg`）。
-- `.vcxproj` 与 `.vcxproj.filters` 中的过滤器要与磁盘目录一致。
+- **VS 筛选器（`.vcxproj.filters`）** 必须与磁盘目录一致：
+  - `inc/<domain>/…/*.h` → `Header Files\<domain>`（多级目录保留，如 `Header Files\ui\properties`）
+  - `src/<domain>/…/*.cpp` → `Source Files\<domain>`
+  - 共享 `RobotDllMain.cpp` → 根级 `Source Files`
+- 新增/移动源文件后，在 `.vcxproj` 登记并运行 `Robot/tools/sync-vcxproj-filters.ps1` 同步全部项目的 filters。
 - 头文件保护宏与类名使用项目前缀，避免跨项目冲突。
 
 ## 7. 数据管理器

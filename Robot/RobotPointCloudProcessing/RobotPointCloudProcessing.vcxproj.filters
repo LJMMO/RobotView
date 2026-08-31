@@ -1,40 +1,51 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
-    <ClCompile Include="src\ui\RobotPointCloudFilterPanel.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotPointCloudMatchPanel.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotPointCloudProcessingModule.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotPointCloudSegmentPanel.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Header Files\ui">
+      <UniqueIdentifier>5CCFDB81-5781-49C9-B5F0-EF2CB47AA635</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\ui">
+      <UniqueIdentifier>5EADC433-33A7-4140-AA75-932D4F8999F2</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="inc\ui\RobotPointCloudFilterPanel.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\ui</Filter>
     </QtMoc>
     <QtMoc Include="inc\ui\RobotPointCloudMatchPanel.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\ui</Filter>
     </QtMoc>
     <QtMoc Include="inc\ui\RobotPointCloudProcessingModule.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\ui</Filter>
     </QtMoc>
     <QtMoc Include="inc\ui\RobotPointCloudSegmentPanel.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\ui</Filter>
     </QtMoc>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="Header Files">
-      <UniqueIdentifier>{a9c98e06-b063-4a5a-86c7-7803428720fb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{8badbe0a-cdc0-46b1-a5c7-6805e22f2786}</UniqueIdentifier>
-    </Filter>
+    <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotPointCloudFilterPanel.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotPointCloudMatchPanel.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotPointCloudProcessingModule.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\RobotPointCloudSegmentPanel.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
+

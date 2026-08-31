@@ -16,7 +16,7 @@ enum class RobotInstructionCategory
 /// 运动：P2P=0, Linear=1, Circular=2（与 MotionType 一致）。
 /// 逻辑：Wait=3（原 Action，对应 ActionType::User 等待）；
 ///       On=4 / Off=5（对应 ActionType::On/Off）。
-/// 逻辑：Wait=3；On=4 / Off=5；SetUserFrame=6；SetToolFrame=9。
+/// 逻辑：Wait=3；On=4 / Off=5；SetUserFrame=6；SetToolFrame=9；Set=10。
 /// 通用：Call=7；Group=8。
 enum class RobotMotionInstructionType
 {
@@ -30,6 +30,14 @@ enum class RobotMotionInstructionType
     Call = 7,
     Group = 8,
     SetToolFrame = 9,
+    Set = 10,
+};
+
+enum class RobotWaitMode
+{
+    Time = 0,
+    IoSignal = 1,
+    RegisterEqual = 2
 };
 
 QString ROBOTKINEMATICS_API robotInstructionCategoryLabel(RobotInstructionCategory category);

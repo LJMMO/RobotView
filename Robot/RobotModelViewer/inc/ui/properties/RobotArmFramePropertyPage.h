@@ -17,11 +17,8 @@ public:
     explicit RobotArmFramePropertyPage(QWidget* parent = nullptr);
 
     QString title() const override;
-    void load(const RobotArmFrameEntry& entry);
+    bool load(const RobotPropertyPayload& payload) override;
     void clear() override;
-
-signals:
-    void frameEdited(const RobotArmFrameEntry& entry);
 
 private slots:
     void onFieldEdited();
@@ -46,4 +43,4 @@ private:
     QDoubleSpinBox* rzSpin_ = nullptr;
 };
 
-#endif // _ROBOTVIEW_ARM_FRAME_PROPERTY_PAGE_H_
+#endif

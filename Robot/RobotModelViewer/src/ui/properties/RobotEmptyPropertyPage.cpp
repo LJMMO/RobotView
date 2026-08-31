@@ -1,10 +1,15 @@
 #include "ui/properties/RobotEmptyPropertyPage.h"
 
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
+
 #include <QLabel>
 #include <QVBoxLayout>
 
+ROBOT_REGISTER_PROPERTY_PAGE("empty", RobotEmptyPropertyPage)
+
 RobotEmptyPropertyPage::RobotEmptyPropertyPage(QWidget* parent)
-    : RobotPropertyPage(parent)
+    : RobotPropertyPage(RobotPropertyPageIds::Empty, tr("属性"), parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 24, 0, 0);
@@ -15,7 +20,11 @@ RobotEmptyPropertyPage::RobotEmptyPropertyPage(QWidget* parent)
     layout->addStretch();
 }
 
-QString RobotEmptyPropertyPage::title() const
+bool RobotEmptyPropertyPage::load(const RobotPropertyPayload& payload)
 {
-    return tr("属性");
+    return payload.pageId() == RobotPropertyPageIds::Empty;
+}
+
+void RobotEmptyPropertyPage::clear()
+{
 }

@@ -144,8 +144,25 @@ bool RobotProgramKinematicsResolver::resolveInstruction(
             &exportInstruction->jointsDeg,
             errorMessage);
     case RobotMotionInstructionType::Wait:
-        exportInstruction->op = QStringLiteral("Pause");
-        exportInstruction->timeMs = qMax(100, instruction.durationMs);
+        if (instruction.waitMode == RobotWaitMode::IoSignal)
+        {
+            exportInstruction->op = QStringLiteral("WaitDI");
+            exportInstruction->signal = instruction.actionSignal;
+            exportInstruction->signalValue = instruction.actionValue != 0 ? 1 : 0;
+            exportInstruction->timeMs = qMax(0, instruction.durationMs);
+        }
+        else if (instruction.waitMode == RobotWaitMode::RegisterEqual)
+        {
+            exportInstruction->op = QStringLiteral("WaitGO");
+            exportInstruction->signal = instruction.actionSignal;
+            exportInstruction->signalValue = instruction.actionValue;
+            exportInstruction->timeMs = qMax(0, instruction.durationMs);
+        }
+        else
+        {
+            exportInstruction->op = QStringLiteral("Pause");
+            exportInstruction->timeMs = qMax(100, instruction.durationMs);
+        }
         return true;
     case RobotMotionInstructionType::On:
         exportInstruction->op = QStringLiteral("SetDO");
@@ -156,6 +173,11 @@ bool RobotProgramKinematicsResolver::resolveInstruction(
         exportInstruction->op = QStringLiteral("SetDO");
         exportInstruction->signal = instruction.actionSignal;
         exportInstruction->signalValue = 0;
+        return true;
+    case RobotMotionInstructionType::Set:
+        exportInstruction->op = QStringLiteral("SetGO");
+        exportInstruction->signal = instruction.actionSignal;
+        exportInstruction->signalValue = instruction.actionValue;
         return true;
     case RobotMotionInstructionType::Call:
         exportInstruction->op = QStringLiteral("Call");

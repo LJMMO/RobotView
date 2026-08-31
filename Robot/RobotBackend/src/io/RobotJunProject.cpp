@@ -68,6 +68,11 @@ QString calibrationEntry()
     return QStringLiteral("calibration/handeye.json");
 }
 
+QString commEntry()
+{
+    return QStringLiteral("comm/signal_graph.json");
+}
+
 QString sceneSection()
 {
     return QStringLiteral("scene");
@@ -86,6 +91,11 @@ QString programSection()
 QString calibrationSection()
 {
     return QStringLiteral("calibration");
+}
+
+QString commSection()
+{
+    return QStringLiteral("comm");
 }
 
 QString sanitizeEntryName(const QString& name)

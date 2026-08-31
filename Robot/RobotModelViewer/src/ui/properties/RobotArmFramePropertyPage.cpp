@@ -1,8 +1,7 @@
 #include "ui/properties/RobotArmFramePropertyPage.h"
 
-
-
-#include "core/RobotTransform3d.h"
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyPageRegistration.h"
 
 #include "core/RobotTypes.h"
 
@@ -84,9 +83,11 @@ QDoubleSpinBox* makeDegreesSpin(QWidget* parent)
 
 
 
+ROBOT_REGISTER_PROPERTY_PAGE("armFrame", RobotArmFramePropertyPage)
+
 RobotArmFramePropertyPage::RobotArmFramePropertyPage(QWidget* parent)
 
-    : RobotPropertyPage(parent)
+    : RobotPropertyPage(RobotPropertyPageIds::ArmFrame, tr("坐标系"), parent)
 
 {
 
@@ -254,9 +255,21 @@ void RobotArmFramePropertyPage::updatePoseFieldVisibility()
 
 
 
-void RobotArmFramePropertyPage::load(const RobotArmFrameEntry& entry)
+bool RobotArmFramePropertyPage::load(const RobotPropertyPayload& payload)
 
 {
+
+    RobotArmFrameEntry entry;
+
+    if (!payload.tryGet(entry))
+
+    {
+
+        return false;
+
+    }
+
+
 
     loading_ = true;
 
@@ -286,7 +299,11 @@ void RobotArmFramePropertyPage::load(const RobotArmFrameEntry& entry)
 
     updatePoseFieldVisibility();
 
+    setTitle(tr("%1 属性").arg(robotArmFrameKindLabel(entry_.kind)));
+
     loading_ = false;
+
+    return true;
 
 }
 
@@ -406,7 +423,7 @@ void RobotArmFramePropertyPage::onFieldEdited()
 
     }
 
-    emit frameEdited(collectEntry());
+    emit committed(RobotPropertyPayload::make(RobotPropertyPageIds::ArmFrame, collectEntry()));
 
 }
 

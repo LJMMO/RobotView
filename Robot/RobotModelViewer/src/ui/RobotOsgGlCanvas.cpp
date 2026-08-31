@@ -2004,7 +2004,13 @@ void RobotOsgGlCanvas::handleLeftPress(int x, int y)
         return;
     }
 
+    // 点击空白：即使 OSG 当前无选中（属性页可能仍显示设备树/通讯项），也要通知取消选择。
+    const bool hadOsgSelection = selectionManager_.selectedModel() != nullptr;
     clearSelection();
+    if (!hadOsgSelection)
+    {
+        Q_EMIT modelSelectionCleared();
+    }
 }
 
 void RobotOsgGlCanvas::handleLeftDrag(int x, int y)
