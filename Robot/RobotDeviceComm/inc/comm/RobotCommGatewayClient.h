@@ -11,19 +11,22 @@
 #include <QObject>
 #include <QPair>
 #include <QStringList>
+#include <QThread>
 #include <QVariant>
-#include <QVector>
+
+#include <atomic>
+#include <memory>
+#include <mutex>
 
 class QProcess;
-class QTcpSocket;
+class RobotCommPushReader;
+class RobotCommRpcChannel;
 
 class ROBOTDEVICECOMM_API RobotCommGatewayClient : public QObject
 {
     Q_OBJECT
 
 public:
-    static const QString kWildcardPushKey;
-
     explicit RobotCommGatewayClient(QObject* parent = nullptr);
     ~RobotCommGatewayClient() override;
 
@@ -51,41 +54,44 @@ public:
     void ensurePushStream();
     QVariant cachedValue(const QString& endpointId) const;
 
+    /// 异步 RPC：在网关 worker 线程执行，完成后发 rpcCompleted，不阻塞 GUI。
+    quint64 postRpcRequest(const QJsonObject& request);
+
     bool isSessionConnected(const QString& sessionId) const;
     QString sessionConnectionError(const QString& sessionId) const;
 
 signals:
     void gatewayMessage(const QString& message);
-    void endpointValueChanged(const QString& endpointId, const QVariant& value);
+    /// push 值一律成批上报：worker 线程按突发取空，逐条上报会把消费线程的事件队列打满。
     void endpointValuesBatchChanged(const QHash<QString, QVariant>& values);
     void sessionConnectionChanged(
         const QString& sessionId,
         bool connected,
         const QString& errorMessage);
+    void rpcCompleted(quint64 requestId, QJsonObject response, QString errorMessage);
 
 private slots:
-    void onRpcReadyRead();
-    void onPushReadyRead();
+    void deliverRpcCompleted(quint64 requestId, QJsonObject response, QString errorMessage);
+    /// push worker 的唤醒信号入口：一次取空 worker 队列后按批应用。
+    void drainPushedValues();
 
 private:
     bool sendRpcRequest(const QJsonObject& request, QJsonObject* response, QString* errorMessage);
-    bool ensureRpcConnected(QString* errorMessage);
-    void handlePushPayload(const QByteArray& line);
-    void applyEndpointValue(const QString& endpointId, const QVariant& value, bool emitSingle);
     void applyEndpointValues(const QHash<QString, QVariant>& values);
     bool shouldAcceptPushedValue(const QString& endpointId, const QVariant& value) const;
 
     QProcess* gatewayProcess_ = nullptr;
-    QTcpSocket* rpcSocket_ = nullptr;
-    QTcpSocket* pushSocket_ = nullptr;
-    QByteArray rpcBuffer_;
-    QByteArray pushBuffer_;
+    std::unique_ptr<RobotCommRpcChannel> rpcChannel_;
+    RobotCommPushReader* pushReader_ = nullptr;
+    std::atomic<quint64> nextRpcRequestId_{1};
+    mutable std::mutex cacheMutex_;
     QHash<QString, QVariant> cachedValues_;
     QHash<QString, QPair<QVariant, qint64>> recentWrites_;
     QHash<QString, bool> sessionConnected_;
     QHash<QString, QString> sessionConnectionErrors_;
-    int rpcPort_ = 17840;
-    int pushPort_ = 17841;
+    // 同机默认走 IPC（Windows 上映射为命名管道），比 TCP 环回少一层协议栈。
+    QString rpcUrl_ = QStringLiteral("ipc://robot-comm-gateway-rpc");
+    QString pushUrl_ = QStringLiteral("ipc://robot-comm-gateway-push");
 };
 
 #endif // _ROBOTDEVICECOMM_GATEWAY_CLIENT_H_

@@ -8,6 +8,7 @@
 #include "model/RobotWorldFloorGrid.h"
 #include "simulation/RobotArmFrameSet.h"
 #include "ui/osg/RobotOsgModelInfo.h"
+#include "ui/osg/RobotViewportState.h"
 
 #include <QList>
 #include <QWidget>
@@ -82,6 +83,9 @@ public:
         const Pose6d& poseMeters,
         const QString& armId = QString());
 
+    void applyViewportState(const RobotViewportState& state);
+    void setUndoRedoState(bool canUndo, bool canRedo, const QString& undoText, const QString& redoText);
+
 public slots:
     void setModelPosition(double x, double y, double z);
     void setModelRotation(double x, double y, double z);
@@ -91,8 +95,23 @@ signals:
     void modelSelectionCleared();
     void modelTransformChanged(const RobotOsgModelInfo& info);
     void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
+    void poseWaypointTransformGestureEnded(
+        const QString& id,
+        const Pose6d& beforePoseMeters,
+        const Pose6d& afterPoseMeters,
+        const QString& armId);
     void poseWaypointSelected(const QString& id);
     void armJointsEdited(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
+    void armJointsGestureEnded(
+        const QString& armId,
+        const std::vector<double>& beforeJoints,
+        const std::vector<double>& afterJoints);
+    void viewportGestureEnded(
+        const RobotViewportState& before,
+        const RobotViewportState& after,
+        RobotViewportUndoMerge merge = RobotViewportUndoMerge::Discrete);
+    void undoRequested();
+    void redoRequested();
     void sceneModelsChanged();
     void programPlayRequested();
     void programPauseRequested();
@@ -110,6 +129,7 @@ private:
     void setupProgramToolbar();
     void updateOverlayGeometry();
     void openModelRenderDialog();
+    void performViewportEdit(const std::function<void()>& edit);
 
     RobotOsgGlCanvas* canvas_ = nullptr;
     RobotOsgViewToolbar* toolbar_ = nullptr;

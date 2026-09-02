@@ -12,6 +12,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotView", "RobotView\Robo
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotBackend", "RobotBackend\RobotBackend.vcxproj", "{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotMessageBus", "RobotMessageBus\RobotMessageBus.vcxproj", "{A9C8E7F6-D5E4-4321-B0A9-876543210FED}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotApplicationServices", "RobotApplicationServices\RobotApplicationServices.vcxproj", "{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotFrontendBase", "RobotFrontendBase\RobotFrontendBase.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000001}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RobotModelViewer", "RobotModelViewer\RobotModelViewer.vcxproj", "{C2E5A1F0-1111-4A2B-8C3D-000000000003}"
@@ -64,6 +68,14 @@ Global
 		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Debug|x64.Build.0 = Debug|x64
 		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Release|x64.ActiveCfg = Release|x64
 		{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}.Release|x64.Build.0 = Release|x64
+		{A9C8E7F6-D5E4-4321-B0A9-876543210FED}.Debug|x64.ActiveCfg = Debug|x64
+		{A9C8E7F6-D5E4-4321-B0A9-876543210FED}.Debug|x64.Build.0 = Debug|x64
+		{A9C8E7F6-D5E4-4321-B0A9-876543210FED}.Release|x64.ActiveCfg = Release|x64
+		{A9C8E7F6-D5E4-4321-B0A9-876543210FED}.Release|x64.Build.0 = Release|x64
+		{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}.Debug|x64.ActiveCfg = Debug|x64
+		{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}.Debug|x64.Build.0 = Debug|x64
+		{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}.Release|x64.ActiveCfg = Release|x64
+		{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}.Release|x64.Build.0 = Release|x64
 		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Debug|x64.ActiveCfg = Debug|x64
 		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Debug|x64.Build.0 = Debug|x64
 		{C2E5A1F0-1111-4A2B-8C3D-000000000001}.Release|x64.ActiveCfg = Release|x64

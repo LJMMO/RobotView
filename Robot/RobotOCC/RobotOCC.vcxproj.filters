@@ -6,47 +6,47 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>0E8F9A59-478B-4208-A77C-0A67FD9BD25D</UniqueIdentifier>
+      <UniqueIdentifier>B0059236-6A14-4B1D-A902-2B7740878327</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>76F05868-5A01-4275-B732-95D300D89EF8</UniqueIdentifier>
+      <UniqueIdentifier>A75E2953-FCE1-4ED2-8516-BDCFCE3C4D2C</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\mesh">
-      <UniqueIdentifier>E9E8054E-E1C2-4A78-9B58-8A3E4768BC69</UniqueIdentifier>
+      <UniqueIdentifier>B2A71EC7-ECBC-4697-87E0-AA3F9A481C8A</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\part">
-      <UniqueIdentifier>1CB95F55-52C2-4406-88EF-7998C2407F5E</UniqueIdentifier>
+      <UniqueIdentifier>63205317-D723-42B3-931A-8CABACA28980</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\sketch">
-      <UniqueIdentifier>19048A36-BC6C-4887-AD49-344E7FC1F904</UniqueIdentifier>
+      <UniqueIdentifier>FF2A7663-DF5E-493B-A99B-503A1B5E6BDC</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\solid">
-      <UniqueIdentifier>7F551A6D-A83A-4F6E-9704-89DED293DA10</UniqueIdentifier>
+      <UniqueIdentifier>BADAF06C-A081-4317-92C5-678A1964B023</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\workspace">
-      <UniqueIdentifier>3FAAAB63-BD09-47FC-9D37-67341E3A0805</UniqueIdentifier>
+      <UniqueIdentifier>1A1E345C-9D0F-45E6-B65C-B0BA5C8AA02A</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\core">
-      <UniqueIdentifier>D6512397-FCC8-4BCB-B409-3E02E299B3EE</UniqueIdentifier>
+      <UniqueIdentifier>AE02D609-1D26-4456-853A-7D87306C1B47</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>914E6E4B-848E-4916-9AC2-3B4D92E1C1A9</UniqueIdentifier>
+      <UniqueIdentifier>8698DA1D-D9E3-40B5-AAD1-A9619858177A</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\part">
-      <UniqueIdentifier>A19F4A7F-A5D1-479B-A832-B83CBAF29651</UniqueIdentifier>
+      <UniqueIdentifier>10930EAC-2A4A-47A5-981C-2864EEF1C213</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\sketch">
-      <UniqueIdentifier>EFCDCD8E-3747-48E6-A3EE-8C4A90C4B316</UniqueIdentifier>
+      <UniqueIdentifier>74B223B1-8B7E-4C83-B2C6-30A9634AE5FB</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\solid">
-      <UniqueIdentifier>CE3520C7-9644-4F57-BC21-B2B726028DD6</UniqueIdentifier>
+      <UniqueIdentifier>8449D1CC-3004-433A-A786-67E37E06B35E</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\workspace">
-      <UniqueIdentifier>A747E3C2-B766-419C-A4CE-C7FF76CB9F03</UniqueIdentifier>
+      <UniqueIdentifier>2906DE5D-C893-4C75-BC5D-CBB2539A0DE5</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

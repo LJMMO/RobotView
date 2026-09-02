@@ -2,6 +2,11 @@
 
 #include "ui/RobotTpStrategyPanel.h"
 
+#include "events/RobotCommandEvents.h"
+#include "msg/RobotMessageBus.h"
+#include "msg/RobotMessageTopics.h"
+#include "msg/RobotPropertyPayload.h"
+
 #include <QVBoxLayout>
 
 namespace
@@ -64,6 +69,7 @@ QWidget* RobotTpStrategyModule::centralWidget()
 QList<RobotWorkspaceModule::DockSpec> RobotTpStrategyModule::docks() const
 {
     DockSpec planning;
+    planning.dockId = QStringLiteral("tpstrategy.polishing");
     planning.title = tr("创建打磨轨迹");
     planning.widget = dockRoot_;
     planning.area = Qt::LeftDockWidgetArea;
@@ -79,6 +85,77 @@ void RobotTpStrategyModule::setDataManager(RobotDataManager* manager)
     {
         panel_->setDataManager(manager);
     }
+}
+
+void RobotTpStrategyModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    if (!messageBus())
+    {
+        return;
+    }
+
+    connect(
+        this,
+        &RobotTpStrategyModule::appendPolishingTrajectoryRequested,
+        this,
+        [this](
+            const std::vector<Pose6d>& approachMeters,
+            const std::vector<Pose6d>& machiningMeters,
+            const std::vector<Pose6d>& retractMeters) {
+            RobotCommandTpAppendPolishingTrajectoryRequest request;
+            request.approachMeters = approachMeters;
+            request.machiningMeters = machiningMeters;
+            request.retractMeters = retractMeters;
+            publishMessage(
+                RobotMessageTopics::CommandTpAppendPolishingTrajectoryRequest(),
+                RobotPropertyPayload::make(QStringLiteral("tpAppendPolishing"), request));
+        });
+    connect(
+        this,
+        &RobotTpStrategyModule::previewPathRequested,
+        this,
+        [this](const std::vector<Pose6d>& posesMeters) {
+            RobotCommandTpPreviewPathRequest request;
+            request.posesMeters = posesMeters;
+            publishMessage(
+                RobotMessageTopics::CommandTpPreviewPathRequest(),
+                RobotPropertyPayload::make(QStringLiteral("tpPreviewPath"), request));
+        });
+    connect(
+        this,
+        &RobotTpStrategyModule::cadFeaturePickRequested,
+        this,
+        [this](int pickKind, bool continuous) {
+            RobotCommandTpCadFeaturePickRequest request;
+            request.pickKind = pickKind;
+            request.continuous = continuous;
+            publishMessage(
+                RobotMessageTopics::CommandTpCadFeaturePickRequest(),
+                RobotPropertyPayload::make(QStringLiteral("tpCadFeaturePick"), request));
+        });
+    connect(
+        this,
+        &RobotTpStrategyModule::cadFeaturePickStopRequested,
+        this,
+        [this]() {
+            publishMessage(
+                RobotMessageTopics::CommandTpCadFeaturePickStop(),
+                RobotPropertyPayload::make(QStringLiteral("tpCadFeaturePickStop"), QString()));
+        });
+
+    messageBus()->subscribeTyped<RobotCommandTpCadFeaturePicked>(
+        RobotMessageTopics::CommandTpCadFeaturePicked(),
+        [this](const RobotCommandTpCadFeaturePicked& picked) {
+            if (picked.edgeIndex >= 0)
+            {
+                onCadFeatureEdgePicked(picked.modelId, picked.edgeIndex);
+            }
+            else if (picked.faceIndex >= 0)
+            {
+                onCadFeatureFacePicked(picked.modelId, picked.faceIndex);
+            }
+        });
 }
 
 void RobotTpStrategyModule::setPlanningEnvironment(const RobotTpStrategyEnvironment& environment)
@@ -108,6 +185,14 @@ void RobotTpStrategyModule::activate()
 void RobotTpStrategyModule::deactivate()
 {
     stopFeatureSelection();
+}
+
+void RobotTpStrategyModule::onDockDeactivated(const QString& dockId)
+{
+    if (dockId == QStringLiteral("tpstrategy.polishing"))
+    {
+        stopFeatureSelection();
+    }
 }
 
 void RobotTpStrategyModule::stopFeatureSelection()

@@ -30,6 +30,7 @@ public:
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
     void setDataManager(RobotDataManager* manager) override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void activate() override;
 
 signals:

@@ -27,6 +27,33 @@ RobotOsgModelPropertiesPanel::RobotOsgModelPropertiesPanel(QWidget* parent)
     clearSelection();
 }
 
+void RobotOsgModelPropertiesPanel::applyPropertyMutation(const RobotPropertyPayload& payload)
+{
+    if (payload.isNull())
+    {
+        return;
+    }
+
+    auto* page = pageForId(payload.pageId());
+    if (!page)
+    {
+        page = ensurePage(payload.pageId());
+    }
+    if (!page)
+    {
+        return;
+    }
+
+    page->refresh(payload);
+    page->setBaselinePayload(payload);
+    activatePage(page);
+}
+
+RobotPropertyPage* RobotOsgModelPropertiesPanel::pageForId(const QString& pageId) const
+{
+    return pageCache_.value(pageId, nullptr);
+}
+
 RobotPropertyPage* RobotOsgModelPropertiesPanel::ensurePage(const QString& pageId)
 {
     const auto cached = pageCache_.constFind(pageId);
@@ -70,6 +97,7 @@ void RobotOsgModelPropertiesPanel::showSelection(const RobotPropertyPayload& pay
         clearSelection();
         return;
     }
+    page->setBaselinePayload(payload);
     activatePage(page);
 }
 
@@ -90,6 +118,7 @@ void RobotOsgModelPropertiesPanel::clearSelection()
         if (page)
         {
             page->clear();
+            page->setBaselinePayload(RobotPropertyPayload());
         }
     }
     if (auto* emptyPage = pageCache_.value(RobotPropertyPageIds::Empty))

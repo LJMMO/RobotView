@@ -6,14 +6,17 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>19DD6FB6-11FF-414E-A2DB-74DB7E7FF5D2</UniqueIdentifier>
+      <UniqueIdentifier>2EB7C8E2-8321-4F91-AED9-CAD60A3C5B83</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>637A936D-259D-499D-B206-B4799AA13AB0</UniqueIdentifier>
+      <UniqueIdentifier>615D7036-5E3F-4828-96B6-363B8AB27946</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\qt">
+      <UniqueIdentifier>{4b14b851-3324-41ab-97e0-700bd1c795d3}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -28,33 +31,6 @@
     </QtMoc>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\moc_qtpropertybrowserutils_p.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtbuttonpropertybrowser.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qteditorfactory.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtgroupboxpropertybrowser.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowserutils.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertymanager.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qttreepropertybrowser.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtvariantproperty.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -67,6 +43,35 @@
     <ClCompile Include="src\ui\RobotTpStrategyPropertyPanel.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\moc_qtpropertybrowserutils_p.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtbuttonpropertybrowser.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qteditorfactory.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtgroupboxpropertybrowser.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowserutils.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertymanager.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qttreepropertybrowser.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtvariantproperty.cpp">
+      <Filter>Source Files\qt</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <QtRcc Include="$(ProjectDir)..\..\SDK\qtpropertybrowser\qtpropertybrowser.qrc" />
   </ItemGroup>
 </Project>
-

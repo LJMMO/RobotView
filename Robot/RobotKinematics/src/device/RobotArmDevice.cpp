@@ -6,11 +6,14 @@
 #include "core/RobotRobWorkRuntime.h"
 #include "core/RobotTransform3d.h"
 #include "io/RobotArmImporter.h"
+#include "io/RobotJunProject.h"
 #include "kinematics/RobotSixAxisAnalyticalIk.h"
 #include "kinematics/RobotUrdfKinematics.h"
 
 #include <algorithm>
 #include <cmath>
+
+#include <QJsonArray>
 
 RobotArmDevice::RobotArmDevice()
 {
@@ -95,32 +98,35 @@ void RobotArmDevice::setLinkVisuals(const std::vector<RobotArmLinkVisual>& visua
 
 void RobotArmDevice::setJointValues(const std::vector<double>& values)
 {
-    jointValues_ = values;
-    const size_t expectedCount = usesUrdfKinematics() ? urdfJoints_.size() : joints_.size();
-    if (jointValues_.size() != expectedCount)
     {
-        jointValues_.resize(expectedCount, 0.0);
-    }
-    if (usesUrdfKinematics())
-    {
-        for (size_t index = 0; index < urdfJoints_.size() && index < jointValues_.size(); ++index)
+        std::lock_guard<std::mutex> guard(jointMutex_);
+        jointValues_ = values;
+        const size_t expectedCount = usesUrdfKinematics() ? urdfJoints_.size() : joints_.size();
+        if (jointValues_.size() != expectedCount)
         {
-            if (urdfJoints_[index].type == RobotUrdfJointType::Continuous)
-            {
-                continue;
-            }
-            jointValues_[index] = std::max(
-                urdfJoints_[index].minLimit,
-                std::min(urdfJoints_[index].maxLimit, jointValues_[index]));
+            jointValues_.resize(expectedCount, 0.0);
         }
-    }
-    else
-    {
-        for (size_t index = 0; index < joints_.size() && index < jointValues_.size(); ++index)
+        if (usesUrdfKinematics())
         {
-            jointValues_[index] = std::max(
-                joints_[index].minLimit,
-                std::min(joints_[index].maxLimit, jointValues_[index]));
+            for (size_t index = 0; index < urdfJoints_.size() && index < jointValues_.size(); ++index)
+            {
+                if (urdfJoints_[index].type == RobotUrdfJointType::Continuous)
+                {
+                    continue;
+                }
+                jointValues_[index] = std::max(
+                    urdfJoints_[index].minLimit,
+                    std::min(urdfJoints_[index].maxLimit, jointValues_[index]));
+            }
+        }
+        else
+        {
+            for (size_t index = 0; index < joints_.size() && index < jointValues_.size(); ++index)
+            {
+                jointValues_[index] = std::max(
+                    joints_[index].minLimit,
+                    std::min(joints_[index].maxLimit, jointValues_[index]));
+            }
         }
     }
     refreshKinematics();
@@ -139,28 +145,32 @@ void RobotArmDevice::restoreImportedJointValues()
 
 void RobotArmDevice::setJointValue(int index, double value)
 {
-    const size_t expectedCount = usesUrdfKinematics() ? urdfJoints_.size() : joints_.size();
-    if (index < 0 || static_cast<size_t>(index) >= expectedCount)
     {
-        return;
-    }
-    if (usesUrdfKinematics())
-    {
-        const RobotUrdfJoint& joint = urdfJoints_[static_cast<size_t>(index)];
-        if (joint.type != RobotUrdfJointType::Continuous)
+        std::lock_guard<std::mutex> guard(jointMutex_);
+        const size_t expectedCount = usesUrdfKinematics() ? urdfJoints_.size() : joints_.size();
+        if (index < 0 || static_cast<size_t>(index) >= expectedCount)
         {
-            value = std::max(joint.minLimit, std::min(joint.maxLimit, value));
+            return;
         }
+        if (usesUrdfKinematics())
+        {
+            const RobotUrdfJoint& joint = urdfJoints_[static_cast<size_t>(index)];
+            if (joint.type != RobotUrdfJointType::Continuous)
+            {
+                value = std::max(joint.minLimit, std::min(joint.maxLimit, value));
+            }
+        }
+        else
+        {
+            value = std::max(
+                joints_[static_cast<size_t>(index)].minLimit,
+                std::min(joints_[static_cast<size_t>(index)].maxLimit, value));
+        }
+        jointValues_[static_cast<size_t>(index)] = value;
     }
-    else
-    {
-        value = std::max(
-            joints_[static_cast<size_t>(index)].minLimit,
-            std::min(joints_[static_cast<size_t>(index)].maxLimit, value));
-    }
-    jointValues_[static_cast<size_t>(index)] = value;
     refreshKinematics();
 }
+
 void RobotArmDevice::ensureRobWorkModel() const
 {
     if (!robWorkModelDirty_ && robWorkModel_ && robWorkModel_->isReady())
@@ -298,6 +308,12 @@ bool RobotArmDevice::tryRobWorkInverse(
 
 RobotKinematicsResult RobotArmDevice::computeForwardKinematics() const
 {
+    std::vector<double> values;
+    {
+        std::lock_guard<std::mutex> guard(jointMutex_);
+        values = jointValues_;
+    }
+
     RobotKinematicsResult result;
     if (tryRobWorkForward(result))
     {
@@ -305,9 +321,9 @@ RobotKinematicsResult RobotArmDevice::computeForwardKinematics() const
     }
     if (usesUrdfKinematics())
     {
-        return RobotUrdfKinematics::forwardKinematics(urdfJoints_, jointValues_);
+        return RobotUrdfKinematics::forwardKinematics(urdfJoints_, values);
     }
-    return RobotDhKinematics::forwardKinematics(joints_, jointValues_);
+    return RobotDhKinematics::forwardKinematics(joints_, values);
 }
 
 bool RobotArmDevice::computeInverseKinematics(
@@ -445,6 +461,70 @@ bool RobotArmDevice::jointIsPrismaticAt(size_t index) const
                urdfJoints_[index].type == RobotUrdfJointType::Prismatic;
     }
     return index < joints_.size() && joints_[index].type == RobotJointType::Prismatic;
+}
+
+QJsonObject RobotArmDevice::toJson() const
+{
+    QJsonObject object;
+    object.insert(QStringLiteral("id"), id());
+    object.insert(QStringLiteral("name"), name());
+    object.insert(QStringLiteral("sourcePath"), sourcePath());
+    object.insert(QStringLiteral("ikMode"), static_cast<int>(ikMode_));
+    object.insert(QStringLiteral("handEyeAlignment"), handEyeAlignmentEnabled());
+    object.insert(
+        QStringLiteral("baseTransform"),
+        robotJunTransformToJson(baseTransformInWorld()));
+
+    QJsonArray jointArray;
+    {
+        std::lock_guard<std::mutex> guard(jointMutex_);
+        for (const double value : jointValues_)
+        {
+            jointArray.append(value);
+        }
+    }
+    object.insert(QStringLiteral("jointValues"), jointArray);
+    return object;
+}
+
+void RobotArmDevice::applyStateFromJson(const QJsonObject& object)
+{
+    if (object.contains(QStringLiteral("name")))
+    {
+        setName(object.value(QStringLiteral("name")).toString());
+    }
+    if (object.contains(QStringLiteral("sourcePath")))
+    {
+        setSourcePath(object.value(QStringLiteral("sourcePath")).toString());
+    }
+    if (object.contains(QStringLiteral("baseTransform")))
+    {
+        setBaseTransformInWorld(
+            robotJunTransformFromJson(object.value(QStringLiteral("baseTransform")).toArray()));
+    }
+    if (object.contains(QStringLiteral("ikMode")))
+    {
+        setIkMode(static_cast<RobotArmIkMode>(
+            object.value(QStringLiteral("ikMode")).toInt(static_cast<int>(RobotArmIkMode::AnalyticalFirst))));
+    }
+    if (object.contains(QStringLiteral("handEyeAlignment")))
+    {
+        setHandEyeAlignmentEnabled(object.value(QStringLiteral("handEyeAlignment")).toBool());
+    }
+    if (object.contains(QStringLiteral("jointValues")))
+    {
+        const QJsonArray array = object.value(QStringLiteral("jointValues")).toArray();
+        std::vector<double> values;
+        values.reserve(static_cast<size_t>(array.size()));
+        for (const QJsonValue& value : array)
+        {
+            values.push_back(value.toDouble());
+        }
+        if (!values.empty())
+        {
+            setJointValues(values);
+        }
+    }
 }
 
 std::shared_ptr<RobotArmDevice> RobotArmDevice::createDemoSixAxis()

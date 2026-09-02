@@ -10,6 +10,7 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <functional>
 #include <memory>
 
 class RobotArmDevice;
@@ -25,9 +26,14 @@ public:
     QString title() const override;
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void activate() override;
 
-    void showExportDialog(QWidget* parent);
+    void setExportHostWindow(QWidget* hostWindow);
+    void setExportProviders(
+        std::function<std::shared_ptr<RobotArmDevice>(const QString& armId)> armDevice,
+        std::function<RobotArmProgramSet()> programSet,
+        std::function<RobotArmFrameSet()> frameSet);
 
 public slots:
     void setExportContext(
@@ -44,7 +50,15 @@ private slots:
     void onExportRequested(const RobotProgramExportRequest& request, QWidget* messageParent);
 
 private:
+    void bindExportCommand();
+    void showExportDialog(QWidget* parent);
+
+    bool messageBusBound_ = false;
+    std::function<std::shared_ptr<RobotArmDevice>(const QString& armId)> armDeviceProvider_;
+    std::function<RobotArmProgramSet()> programSetProvider_;
+    std::function<RobotArmFrameSet()> frameSetProvider_;
     QPointer<QWidget> centralPlaceholder_;
+    QPointer<QWidget> exportHostWindow_;
     QString armId_;
     QString armName_;
     RobotArmProgramSet programSet_;

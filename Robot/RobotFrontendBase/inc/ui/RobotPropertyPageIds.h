@@ -18,6 +18,7 @@ inline const QString CommSession = QStringLiteral("commSession");
 inline const QString PhysicalEndpoint = QStringLiteral("physicalEndpoint");
 inline const QString SignalBinding = QStringLiteral("signalBinding");
 inline const QString VirtualSignal = QStringLiteral("virtualSignal");
+inline const QString Viewport = QStringLiteral("viewport");
 } // namespace RobotPropertyPageIds
 
 #endif

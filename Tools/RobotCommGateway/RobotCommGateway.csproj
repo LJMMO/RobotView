@@ -10,6 +10,9 @@
     <AssemblyName>RobotCommGateway</AssemblyName>
     <TargetFrameworkVersion>v4.5.1</TargetFrameworkVersion>
     <LangVersion>7.3</LangVersion>
+    <!-- nng.dll 是 x64 原生库，AnyCPU 下若被降级为 32 位进程会加载失败。 -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -41,6 +44,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="GatewayHost.cs" />
     <Compile Include="DriverFactory.cs" />
+    <Compile Include="NngInterop.cs" />
     <Compile Include="RpcServer.cs" />
     <Compile Include="PushPublisher.cs" />
   </ItemGroup>

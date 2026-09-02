@@ -16,15 +16,30 @@
 #include "ui/RobotArmParamsPanel.h"
 #include "ui/RobotDeviceProgramData.h"
 #include "comm/RobotCommGatewayClient.h"
-#include "comm/RobotSignalBindingEngine.h"
+#include "services/RobotProgramService.h"
+#include "services/RobotFrameService.h"
+#include "services/RobotCommService.h"
+#include "services/RobotSimulationService.h"
+#include "RobotApplicationState.h"
+#include "simulation/RobotRobotProgram.h"
 #include "ui/RobotSignalPanelWidget.h"
 #include "ui/RobotSignalCanvasDialog.h"
 #include "simulation/RobotProgramSimulator.h"
+
+#include "msg/RobotMessageBus.h"
+#include "msg/RobotMessageTopics.h"
+#include "events/RobotProgramEvents.h"
+#include "events/RobotFrameEvents.h"
+#include "events/RobotDataEvents.h"
+#include "msg/RobotUndoTypes.h"
+#include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotSharedPropertyPayloadTypes.h"
 
 #include "device/RobotArmDevice.h"
 #include "ui/RobotDeviceTreePanel.h"
 #include "ui/RobotImportProgressDialog.h"
 
+#include <QFileInfo>
 #include <QTimer>
 #include <QCoreApplication>
 
@@ -195,6 +210,17 @@ namespace
     }
 }
 
+RobotDeviceRegistry& RobotDeviceLibraryModule::deviceRegistry()
+{
+    static RobotDeviceRegistry fallbackRegistry;
+    return applicationState_ ? applicationState_->deviceRegistry() : fallbackRegistry;
+}
+
+const RobotDeviceRegistry& RobotDeviceLibraryModule::deviceRegistry() const
+{
+    return const_cast<RobotDeviceLibraryModule*>(this)->deviceRegistry();
+}
+
 RobotDeviceLibraryModule::RobotDeviceLibraryModule(QWidget* parent)
     : QWidget(parent)
 {
@@ -340,26 +366,6 @@ RobotDeviceLibraryModule::RobotDeviceLibraryModule(QWidget* parent)
         &RobotDeviceLibraryModule::poseWaypointActivateRequested);
     connect(
         armParamsPanel_,
-        &RobotArmParamsPanel::logicInstructionActivateRequested,
-        this,
-        &RobotDeviceLibraryModule::logicInstructionActivateRequested);
-    connect(
-        armParamsPanel_,
-        &RobotArmParamsPanel::callInstructionActivateRequested,
-        this,
-        &RobotDeviceLibraryModule::callInstructionActivateRequested);
-    connect(
-        armParamsPanel_,
-        &RobotArmParamsPanel::frameInstructionActivateRequested,
-        this,
-        &RobotDeviceLibraryModule::frameInstructionActivateRequested);
-    connect(
-        armParamsPanel_,
-        &RobotArmParamsPanel::armFrameActivateRequested,
-        this,
-        &RobotDeviceLibraryModule::armFrameActivateRequested);
-    connect(
-        armParamsPanel_,
         &RobotArmParamsPanel::instructionSelectionCleared,
         this,
         &RobotDeviceLibraryModule::instructionSelectionCleared);
@@ -412,11 +418,13 @@ QList<RobotWorkspaceModule::DockSpec> RobotDeviceLibraryModule::docks() const
     library.tabGroup = QStringLiteral("viewerLeft");
 
     DockSpec params;
+    params.dockId = QStringLiteral("devicelibrary.armProperties");
     params.title = tr("机械臂属性");
     params.widget = armParamsPanel_;
     params.area = Qt::RightDockWidgetArea;
     params.preferredWidth = 360;
     params.tabGroup = QStringLiteral("viewerRight");
+    params.role = DockRole::ArmProperties;
 
     DockSpec signalDock;
     signalDock.title = tr("信号");
@@ -426,6 +434,377 @@ QList<RobotWorkspaceModule::DockSpec> RobotDeviceLibraryModule::docks() const
     signalDock.tabGroup = QStringLiteral("viewerLeft");
 
     return {library, signalDock, params};
+}
+
+void RobotDeviceLibraryModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    bindMessageBus();
+}
+
+void RobotDeviceLibraryModule::bindMessageBus()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus || messageBusBound_)
+    {
+        return;
+    }
+    messageBusBound_ = true;
+
+    // 选中侧：面板直接发布到总线，不再经 Module 信号中转。
+    connect(armParamsPanel_, &RobotArmParamsPanel::logicInstructionActivateRequested, this,
+        [this](int index, const RobotMotionInstruction& instruction) {
+            RobotLogicInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::LogicInstruction),
+                RobotPropertyPayload::make(RobotPropertyPageIds::LogicInstruction, data));
+        });
+    connect(armParamsPanel_, &RobotArmParamsPanel::callInstructionActivateRequested, this,
+        [this](int index,
+               const RobotMotionInstruction& instruction,
+               const QStringList& programIds,
+               const QStringList& programNames) {
+            RobotCallInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            data.programIds = programIds;
+            data.programNames = programNames;
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::CallInstruction),
+                RobotPropertyPayload::make(RobotPropertyPageIds::CallInstruction, data));
+        });
+    connect(armParamsPanel_, &RobotArmParamsPanel::frameInstructionActivateRequested, this,
+        [this](int index, const RobotMotionInstruction& instruction, const RobotArmFrameSet& frameSet) {
+            RobotFrameInstructionData data;
+            data.index = index;
+            data.instruction = instruction;
+            data.frameSet = frameSet;
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::FrameInstruction),
+                RobotPropertyPayload::make(RobotPropertyPageIds::FrameInstruction, data));
+        });
+    connect(armParamsPanel_, &RobotArmParamsPanel::armFrameActivateRequested, this,
+        [this](const RobotArmFrameEntry& entry) {
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::ArmFrame),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmFrame, entry));
+        });
+    connect(this, &RobotDeviceLibraryModule::commSessionActivateRequested, this,
+        [this](const RobotCommSession& session) {
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::CommSession),
+                RobotPropertyPayload::make(RobotPropertyPageIds::CommSession, session));
+        });
+    connect(this, &RobotDeviceLibraryModule::physicalEndpointActivateRequested, this,
+        [this](const RobotPhysicalEndpoint& endpoint,
+               const QStringList& sessionNames,
+               const QStringList& sessionIds) {
+            RobotPhysicalEndpointData data;
+            data.endpoint = endpoint;
+            data.sessionNames = sessionNames;
+            data.sessionIds = sessionIds;
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::PhysicalEndpoint),
+                RobotPropertyPayload::make(RobotPropertyPageIds::PhysicalEndpoint, data));
+        });
+    connect(this, &RobotDeviceLibraryModule::signalBindingActivateRequested, this,
+        [this](const RobotSignalBinding& binding,
+               const QStringList& virtualNames,
+               const QStringList& virtualIds,
+               const QStringList& endpointNames,
+               const QStringList& endpointIds) {
+            RobotSignalBindingData data;
+            data.binding = binding;
+            data.virtualNames = virtualNames;
+            data.virtualIds = virtualIds;
+            data.endpointNames = endpointNames;
+            data.endpointIds = endpointIds;
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::SignalBinding),
+                RobotPropertyPayload::make(RobotPropertyPageIds::SignalBinding, data));
+        });
+    connect(this, &RobotDeviceLibraryModule::virtualSignalActivateRequested, this,
+        [this](const RobotVirtualSignal& signal) {
+            RobotVirtualSignalData data;
+            data.signal = signal;
+            armCatalog(&data.armIds, &data.armNames);
+            publishMessage(
+                RobotMessageTopics::propertySelect(RobotPropertyPageIds::VirtualSignal),
+                RobotPropertyPayload::make(RobotPropertyPageIds::VirtualSignal, data));
+        });
+
+    // 回写侧：属性页 commit 由 ApplicationServices 经信息站处理；UI 只订阅 updated。
+    bus->subscribeTyped<RobotProgramInstructionUpdatedEvent>(
+        RobotMessageTopics::ProgramInstructionUpdated(),
+        [this](const RobotProgramInstructionUpdatedEvent& event) {
+            if (!armParamsPanel_)
+            {
+                return;
+            }
+            switch (event.instruction.type)
+            {
+            case RobotMotionInstructionType::Call:
+                armParamsPanel_->applyCallInstructionEdit(event.index, event.instruction);
+                break;
+            case RobotMotionInstructionType::SetUserFrame:
+            case RobotMotionInstructionType::SetToolFrame:
+                armParamsPanel_->applyFrameInstructionEdit(event.index, event.instruction);
+                break;
+            default:
+                armParamsPanel_->applyLogicInstructionEdit(event.index, event.instruction);
+                break;
+            }
+        });
+    bus->subscribeTyped<RobotArmFrameUpdatedEvent>(
+        RobotMessageTopics::ProgramFrameUpdated(),
+        [this](const RobotArmFrameUpdatedEvent& event) {
+            if (armParamsPanel_)
+            {
+                armParamsPanel_->applyArmFrameEdit(event.entry);
+            }
+        });
+    bus->subscribeTyped<RobotCommSession>(
+        RobotMessageTopics::CommSessionUpdated(),
+        [this](const RobotCommSession& /*session*/) {
+            refreshCommUiFromState();
+            notifyDirty();
+        });
+    bus->subscribeTyped<RobotPhysicalEndpoint>(
+        RobotMessageTopics::CommEndpointUpdated(),
+        [this](const RobotPhysicalEndpoint& /*endpoint*/) {
+            refreshCommUiFromState();
+            notifyDirty();
+        });
+    bus->subscribeTyped<RobotSignalBinding>(
+        RobotMessageTopics::CommBindingUpdated(),
+        [this](const RobotSignalBinding& /*binding*/) {
+            refreshCommUiFromState();
+            notifyDirty();
+        });
+    bus->subscribeTyped<RobotVirtualSignalData>(
+        RobotMessageTopics::CommVirtualSignalUpdated(),
+        [this](const RobotVirtualSignalData& /*data*/) {
+            refreshCommUiFromState();
+            notifyDirty();
+        });
+
+    bindDeviceMessageBus();
+    bindUndoBusHandlers();
+
+    connect(this, &RobotDeviceLibraryModule::exportProgramRequested, this, [this]() {
+        if (!activeArm_)
+        {
+            return;
+        }
+        RobotCommandExportProgramRequest request;
+        request.armId = activeArm_->id();
+        publishMessage(
+            RobotMessageTopics::CommandExportProgramRequest(),
+            RobotPropertyPayload::make(QStringLiteral("exportProgram"), request));
+    });
+}
+
+RobotArmDeviceRef RobotDeviceLibraryModule::armRef(const std::shared_ptr<RobotArmDevice>& arm, bool bump)
+{
+    RobotArmDeviceRef ref;
+    if (!arm)
+    {
+        return ref;
+    }
+    ref.armId = arm->id();
+    ref.armName = arm->name();
+    if (bump)
+    {
+        ref.revision = deviceRegistry().bumpRevision(ref.armId);
+    }
+    else
+    {
+        ref.revision = deviceRegistry().revision(ref.armId);
+    }
+    return ref;
+}
+
+void RobotDeviceLibraryModule::bindDeviceMessageBus()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus)
+    {
+        return;
+    }
+
+    const auto publishArmState = [this](const std::shared_ptr<RobotArmDevice>& arm, const QLatin1String& action) {
+        if (!arm)
+        {
+            return;
+        }
+        RobotArmDeviceState state;
+        state.arm = armRef(arm, true);
+        state.frameSet = activeFrameSet();
+        publishMessage(
+            RobotMessageTopics::armTopic(state.arm.armId, action),
+            RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state));
+    };
+
+    connect(this, &RobotDeviceLibraryModule::armDeviceReady, this,
+        [publishArmState](const std::shared_ptr<RobotArmDevice>& arm) {
+            publishArmState(arm, RobotMessageTopics::ArmReady());
+        });
+    connect(this, &RobotDeviceLibraryModule::armDeviceUpdated, this,
+        [publishArmState](const std::shared_ptr<RobotArmDevice>& arm) {
+            publishArmState(arm, RobotMessageTopics::ArmUpdated());
+        });
+    connect(this, &RobotDeviceLibraryModule::armDeviceRemoved, this,
+        [this](const QString& deviceId) {
+            deviceRegistry().clearRevision(deviceId);
+            RobotArmDeviceRef ref;
+            ref.armId = deviceId;
+            publishMessage(
+                RobotMessageTopics::armTopic(deviceId, RobotMessageTopics::ArmRemoved()),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, ref));
+        });
+    connect(this, &RobotDeviceLibraryModule::armSimulationPoseUpdated, this,
+        [this](const std::shared_ptr<RobotArmDevice>& arm) {
+            if (!arm)
+            {
+                return;
+            }
+            RobotArmJointState state;
+            state.arm = armRef(arm, true);
+            state.jointValues = arm->jointValues();
+            state.frameSet = activeFrameSet();
+            publishMessage(
+                RobotMessageTopics::armTopic(state.arm.armId, RobotMessageTopics::ArmSimulationPose()),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state));
+        });
+    connect(this, &RobotDeviceLibraryModule::armFrameSetChanged, this,
+        [this](const QString& armId, const RobotArmFrameSet& frameSet) {
+            RobotArmDeviceState state;
+            state.arm = armRef(deviceRegistry().armDevice(armId), true);
+            if (state.arm.armId.isEmpty())
+            {
+                state.arm.armId = armId;
+            }
+            state.frameSet = frameSet;
+            publishMessage(
+                RobotMessageTopics::armTopic(armId, RobotMessageTopics::ArmFrameSetChanged()),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state));
+        });
+
+    // 点位与程序选中：载荷全是值类型，整条链路无句柄。
+    connect(this, &RobotDeviceLibraryModule::poseWaypointAdded, this,
+        [this](const QString& id, const QString& name, const Pose6d& poseMeters, const QString& armId) {
+            RobotPoseWaypointData data;
+            data.id = id;
+            data.name = name;
+            data.poseMeters = poseMeters;
+            data.armId = armId;
+            const auto payload = RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, data);
+            if (undoManager_)
+            {
+                RobotUndoManager::InversePublish undoInverse;
+                undoInverse.topic = RobotMessageTopics::PoseWaypointRemoved();
+                undoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, id);
+                RobotUndoManager::InversePublish redoInverse;
+                redoInverse.topic = RobotMessageTopics::PoseWaypointAdded();
+                redoInverse.payload = payload;
+                undoManager_->pushAndPublish(
+                    messageBus(),
+                    RobotUndoCommandIds::WaypointAdd,
+                    RobotMessageTopics::PoseWaypointAdded(),
+                    moduleId(),
+                    RobotPropertyPayload(),
+                    payload,
+                    QStringLiteral("waypoint.add|") + id,
+                    tr("添加运动点位"),
+                    id,
+                    &undoInverse,
+                    &redoInverse);
+            }
+            else
+            {
+                publishMessage(RobotMessageTopics::PoseWaypointAdded(), payload);
+            }
+        });
+    connect(this, &RobotDeviceLibraryModule::poseWaypointRemoved, this,
+        [this](const QString& id) {
+            const RobotPoseWaypointData before = waypointDataForId(id);
+            const auto afterPayload = RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, id);
+            if (undoManager_ && !before.id.isEmpty())
+            {
+                RobotUndoManager::InversePublish undoInverse;
+                undoInverse.topic = RobotMessageTopics::PoseWaypointAdded();
+                undoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, before);
+                RobotUndoManager::InversePublish redoInverse;
+                redoInverse.topic = RobotMessageTopics::PoseWaypointRemoved();
+                redoInverse.payload = afterPayload;
+                undoManager_->pushAndPublish(
+                    messageBus(),
+                    RobotUndoCommandIds::WaypointRemove,
+                    RobotMessageTopics::PoseWaypointRemoved(),
+                    moduleId(),
+                    RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, before),
+                    afterPayload,
+                    QStringLiteral("waypoint.remove|") + id,
+                    tr("删除运动点位"),
+                    id,
+                    &undoInverse,
+                    &redoInverse);
+            }
+            else
+            {
+                publishMessage(RobotMessageTopics::PoseWaypointRemoved(), afterPayload);
+            }
+        });
+    connect(this, &RobotDeviceLibraryModule::poseWaypointActivateRequested, this,
+        [this](const QString& id) {
+            publishMessage(
+                RobotMessageTopics::PoseWaypointActivated(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, id));
+        });
+    connect(this, &RobotDeviceLibraryModule::instructionSelectionCleared, this,
+        [this]() {
+            publishMessage(
+                RobotMessageTopics::InstructionSelectionCleared(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+        });
+    connect(this, &RobotDeviceLibraryModule::programTrajectoryRecordingChanged, this,
+        [this](bool enabled) {
+            publishMessage(
+                RobotMessageTopics::ProgramTrajectoryRecording(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::Empty, enabled));
+        });
+    connect(this, &RobotDeviceLibraryModule::programTrajectoryCleared, this,
+        [this]() {
+            publishMessage(
+                RobotMessageTopics::ProgramTrajectoryCleared(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+        });
+
+    // 订阅侧：三维视口发来的编辑与播放控制。
+    bus->subscribeTyped<RobotPoseWaypointData>(
+        RobotMessageTopics::PoseWaypointTransformed(),
+        [this](const RobotPoseWaypointData& data) {
+            onPoseWaypointTransformed(data.id, data.poseMeters, data.armId);
+        });
+    bus->subscribeTyped<QString>(
+        RobotMessageTopics::PoseWaypointSelected(),
+        [this](const QString& id) { onPoseWaypointSelected(id); });
+    bus->subscribe(
+        RobotMessageTopics::ViewportSelectionCleared(),
+        [this](const RobotMessageEnvelope&) { clearInstructionSelection(); });
+    bus->subscribeTyped<RobotArmJointState>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmJointsEdited()),
+        [this](const RobotArmJointState& state) {
+            onArmJointsEdited(deviceRegistry().armDevice(state.arm.armId));
+        });
+    bus->subscribeTyped<QString>(
+        RobotMessageTopics::DataDeviceActivated(),
+        [this](const QString& objectId) { onDataManagerDeviceActivated(objectId); });
+    bus->subscribeTyped<QString>(
+        RobotMessageTopics::DataDeviceDeleteRequested(),
+        [this](const QString& objectId) { onDataManagerDeviceDeleteRequested(objectId); });
 }
 
 void RobotDeviceLibraryModule::setDataManager(RobotDataManager* manager)
@@ -533,7 +912,7 @@ void RobotDeviceLibraryModule::onDataManagerDeviceActivated(const QString& objec
     {
         return;
     }
-    selectArm(deviceRegistry_.armDevice(deviceId));
+    selectArm(deviceRegistry().armDevice(deviceId));
 }
 
 void RobotDeviceLibraryModule::onDataManagerDeviceDeleteRequested(const QString& objectId)
@@ -551,16 +930,40 @@ void RobotDeviceLibraryModule::onDeviceRemoveRequested(const QString& deviceId)
     {
         return;
     }
-    deviceRegistry_.removeDevice(deviceId);
-    if (activeArm_ && activeArm_->id() == deviceId)
+
+    RobotArmMutationSnapshot snapshot;
+    if (undoManager_)
     {
-        activeArm_.reset();
-        armParamsPanel_->clearArm();
+        if (const std::shared_ptr<RobotArmDevice> arm = deviceRegistry().armDevice(deviceId))
+        {
+            snapshot = buildArmMutationSnapshot(arm);
+        }
     }
-    if (dataManager_)
+
+    removeArmDeviceLocal(deviceId);
+
+    if (undoManager_ && snapshot.isValid())
     {
-        dataManager_->removeObject(armObjectIdFromDeviceId(deviceId));
+        RobotArmDeviceRef ref;
+        ref.armId = snapshot.armId;
+        RobotUndoManager::InversePublish undoInverse;
+        undoInverse.topic = RobotMessageTopics::armTopic(snapshot.armId, RobotMessageTopics::ArmReady());
+        undoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, snapshot);
+        RobotUndoManager::InversePublish redoInverse;
+        redoInverse.topic = RobotMessageTopics::armTopic(snapshot.armId, RobotMessageTopics::ArmRemoved());
+        redoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, ref);
+        undoManager_->pushRecord(
+            RobotUndoCommandIds::ArmRemove,
+            RobotMessageTopics::armTopic(deviceId, RobotMessageTopics::ArmRemoved()),
+            RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, snapshot),
+            RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, ref),
+            QStringLiteral("arm.remove|") + deviceId,
+            tr("删除机械臂"),
+            deviceId,
+            &undoInverse,
+            &redoInverse);
     }
+
     Q_EMIT armDeviceRemoved(deviceId);
     RV_LOG_INFO(tr("已删除设备: %1").arg(deviceId));
     notifyDirty();
@@ -586,7 +989,7 @@ void RobotDeviceLibraryModule::registerArmDevice(const std::shared_ptr<RobotArmD
     bool replacedExisting = false;
     if (!arm->sourcePath().isEmpty())
     {
-        if (const auto existing = findArmBySourcePath(deviceRegistry_, arm->sourcePath()))
+        if (const auto existing = findArmBySourcePath(deviceRegistry(), arm->sourcePath()))
         {
             arm->setId(existing->id());
             replacedExisting = true;
@@ -603,11 +1006,41 @@ void RobotDeviceLibraryModule::registerArmDevice(const std::shared_ptr<RobotArmD
         Q_EMIT armDeviceRemoved(arm->id());
     }
 
-    deviceRegistry_.addDevice(arm);
+    deviceRegistry().addDevice(arm);
+    if (applicationState_)
+    {
+        applicationState_->ensureArmData(arm->id());
+        applicationState_->setActiveArmId(arm->id());
+    }
     upsertDeviceObject(arm);
     selectArm(arm);
     logArmImportDiagnostics(arm);
     RV_LOG_INFO(tr("已导入机械臂: %1").arg(arm->name()));
+
+    if (undoManager_)
+    {
+        const RobotArmMutationSnapshot snapshot = buildArmMutationSnapshot(arm);
+        RobotArmDeviceRef ref;
+        ref.armId = arm->id();
+        ref.armName = arm->name();
+        RobotUndoManager::InversePublish undoInverse;
+        undoInverse.topic = RobotMessageTopics::armTopic(arm->id(), RobotMessageTopics::ArmRemoved());
+        undoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, ref);
+        RobotUndoManager::InversePublish redoInverse;
+        redoInverse.topic = RobotMessageTopics::armTopic(arm->id(), RobotMessageTopics::ArmReady());
+        redoInverse.payload = RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, snapshot);
+        undoManager_->pushRecord(
+            RobotUndoCommandIds::ArmImport,
+            RobotMessageTopics::armTopic(arm->id(), RobotMessageTopics::ArmReady()),
+            RobotPropertyPayload(),
+            RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, snapshot),
+            QStringLiteral("arm.import|") + arm->id(),
+            tr("导入机械臂"),
+            arm->id(),
+            &undoInverse,
+            &redoInverse);
+    }
+
     notifyDirty();
 }
 
@@ -721,6 +1154,11 @@ void RobotDeviceLibraryModule::syncActiveArmFrameSet(const RobotArmFrameSet& fra
 
 void RobotDeviceLibraryModule::onArmProgramChanged(const RobotArmProgramSet& programSet)
 {
+    if (applicationState_ && activeArm_)
+    {
+        applicationState_->programSetRef(activeArm_->id()) = programSet;
+        applicationState_->setActiveArmId(activeArm_->id());
+    }
     syncActiveArmProgram(programSet);
     scanVirtualSignalsFromPrograms();
     notifyDirty();
@@ -728,6 +1166,11 @@ void RobotDeviceLibraryModule::onArmProgramChanged(const RobotArmProgramSet& pro
 
 void RobotDeviceLibraryModule::onArmFrameSetChanged(const RobotArmFrameSet& frameSet)
 {
+    if (applicationState_ && activeArm_)
+    {
+        applicationState_->frameSetRef(activeArm_->id()) = frameSet;
+        applicationState_->setActiveArmId(activeArm_->id());
+    }
     syncActiveArmFrameSet(frameSet);
     if (activeArm_)
     {
@@ -900,11 +1343,19 @@ void RobotDeviceLibraryModule::clearInstructionSelection()
 
 RobotArmProgramSet RobotDeviceLibraryModule::activeProgramSet() const
 {
+    if (applicationState_ && activeArm_)
+    {
+        return applicationState_->programSet(activeArm_->id());
+    }
     return armParamsPanel_ ? armParamsPanel_->programSet() : RobotArmProgramSet::createDefault();
 }
 
 RobotArmFrameSet RobotDeviceLibraryModule::activeFrameSet() const
 {
+    if (applicationState_ && activeArm_)
+    {
+        return applicationState_->frameSet(activeArm_->id());
+    }
     return armParamsPanel_ ? armParamsPanel_->frameSet() : RobotArmFrameSet::createDefault();
 }
 
@@ -1035,7 +1486,7 @@ bool RobotDeviceLibraryModule::saveToProject(RobotJunProjectWriter& writer, QStr
     QJsonArray devicesArray;
     QJsonArray programsArray;
 
-    for (const auto& device : deviceRegistry_.devices())
+    for (const auto& device : deviceRegistry().devices())
     {
         const auto arm = std::dynamic_pointer_cast<RobotArmDevice>(device);
         if (!arm)
@@ -1044,16 +1495,7 @@ bool RobotDeviceLibraryModule::saveToProject(RobotJunProjectWriter& writer, QStr
         }
 
         const QString safeId = RobotJun::sanitizeEntryName(arm->id());
-        QJsonObject entry;
-        entry.insert(QStringLiteral("id"), arm->id());
-        entry.insert(QStringLiteral("name"), arm->name());
-        entry.insert(QStringLiteral("sourcePath"), arm->sourcePath());
-        entry.insert(QStringLiteral("jointValues"), jointValuesToJson(arm->jointValues()));
-        entry.insert(
-            QStringLiteral("baseTransform"),
-            robotJunTransformToJson(arm->baseTransformInWorld()));
-        entry.insert(QStringLiteral("ikMode"), static_cast<int>(arm->ikMode()));
-        entry.insert(QStringLiteral("handEyeAlignment"), arm->handEyeAlignmentEnabled());
+        QJsonObject entry = arm->toJson();
 
         // URDF 包整包内嵌，重开工程时不依赖原始磁盘路径。
         if (!arm->sourcePath().isEmpty() && QFileInfo::exists(arm->sourcePath()))
@@ -1169,7 +1611,7 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
             RobotArmFrameSet frameSet = RobotArmFrameSet::createDefault();
             const QJsonObject entry = value.toObject();
             const QString deviceId = entry.value(QStringLiteral("deviceId")).toString();
-            const auto arm = deviceRegistry_.armDevice(deviceId);
+            const auto arm = deviceRegistry().armDevice(deviceId);
             if (!arm)
             {
                 continue;
@@ -1200,6 +1642,11 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
             }
 
             RobotDeviceProgramData::syncArmProgramData(dataManager_, deviceId, arm->name(), programSet, frameSet);
+            if (applicationState_)
+            {
+                applicationState_->programSetRef(deviceId) = programSet;
+                applicationState_->frameSetRef(deviceId) = frameSet;
+            }
             emitActiveProgramWaypoints(deviceId);
             Q_EMIT armFrameSetChanged(deviceId, frameSet);
 
@@ -1220,7 +1667,12 @@ bool RobotDeviceLibraryModule::loadFromProject(RobotJunProjectReader& reader, QS
         const QJsonObject commObject = reader.jsonObject(RobotJun::commEntry(), &commOk);
         if (commOk)
         {
-            bindingEngine_->setGraph(RobotSignalGraph::fromJson(commObject));
+            const RobotSignalGraph graph = RobotSignalGraph::fromJson(commObject);
+            bindingEngine_->setGraph(graph);
+            if (applicationState_)
+            {
+                applicationState_->signalGraph() = graph;
+            }
             if (signalPanel_)
             {
                 signalPanel_->refreshFromGraph();
@@ -1255,7 +1707,7 @@ void RobotDeviceLibraryModule::cleanupJunExtractDir() const
 
 void RobotDeviceLibraryModule::resetProjectData()
 {
-    const auto devices = deviceRegistry_.devices();
+    const auto devices = deviceRegistry().devices();
     for (const auto& device : devices)
     {
         if (!device)
@@ -1270,7 +1722,11 @@ void RobotDeviceLibraryModule::resetProjectData()
         Q_EMIT armDeviceRemoved(deviceId);
     }
 
-    deviceRegistry_.clear();
+    deviceRegistry().clear();
+    if (applicationState_)
+    {
+        applicationState_->clear();
+    }
     activeArm_.reset();
     if (armParamsPanel_)
     {
@@ -1336,24 +1792,9 @@ bool RobotDeviceLibraryModule::restoreProjectArm(
     }
 
     arm->setId(deviceId);
-    if (!name.isEmpty())
-    {
-        arm->setName(name);
-    }
-    arm->setBaseTransformInWorld(
-        robotJunTransformFromJson(entry.value(QStringLiteral("baseTransform")).toArray()));
-    arm->setIkMode(static_cast<RobotArmIkMode>(
-        entry.value(QStringLiteral("ikMode")).toInt(static_cast<int>(RobotArmIkMode::AnalyticalFirst))));
-    arm->setHandEyeAlignmentEnabled(entry.value(QStringLiteral("handEyeAlignment")).toBool());
+    arm->applyStateFromJson(entry);
 
-    const std::vector<double> jointValues =
-        jointValuesFromJson(entry.value(QStringLiteral("jointValues")).toArray());
-    if (!jointValues.empty())
-    {
-        arm->setJointValues(jointValues);
-    }
-
-    deviceRegistry_.addDevice(arm);
+    deviceRegistry().addDevice(arm);
     upsertDeviceObject(arm);
     selectArm(arm);
     return true;
@@ -1407,7 +1848,7 @@ void RobotDeviceLibraryModule::scanVirtualSignalsFromPrograms()
     }
 
     QHash<QString, RobotVirtualSignal> discovered;
-    for (const auto& device : deviceRegistry_.devices())
+    for (const auto& device : deviceRegistry().devices())
     {
         const auto arm = std::dynamic_pointer_cast<RobotArmDevice>(device);
         if (!arm)
@@ -1501,7 +1942,7 @@ void RobotDeviceLibraryModule::armCatalog(QStringList* armIds, QStringList* armN
     }
     armIds->clear();
     armNames->clear();
-    for (const auto& device : deviceRegistry_.devices())
+    for (const auto& device : deviceRegistry().devices())
     {
         const auto arm = std::dynamic_pointer_cast<RobotArmDevice>(device);
         if (!arm)
@@ -1612,6 +2053,10 @@ void RobotDeviceLibraryModule::upsertCommSession(const RobotCommSession& session
         graph.sessions.push_back(session);
     }
     bindingEngine_->setGraph(graph);
+    if (applicationState_)
+    {
+        applicationState_->signalGraph() = graph;
+    }
     syncCommDataManager();
     if (signalPanel_)
     {
@@ -1642,6 +2087,10 @@ void RobotDeviceLibraryModule::upsertCommEndpoint(const RobotPhysicalEndpoint& e
     }
     bindingEngine_->setGraph(graph);
     bindingEngine_->refreshSubscriptions();
+    if (applicationState_)
+    {
+        applicationState_->signalGraph() = graph;
+    }
     syncCommDataManager();
     if (signalPanel_)
     {
@@ -1672,6 +2121,10 @@ void RobotDeviceLibraryModule::upsertCommBinding(const RobotSignalBinding& bindi
     }
     bindingEngine_->setGraph(graph);
     bindingEngine_->syncBinding(binding, false, nullptr);
+    if (applicationState_)
+    {
+        applicationState_->signalGraph() = graph;
+    }
     syncCommDataManager();
     if (signalPanel_)
     {
@@ -1705,6 +2158,10 @@ void RobotDeviceLibraryModule::upsertVirtualSignal(const RobotVirtualSignal& sig
         graph.virtualSignals.push_back(signal);
     }
     bindingEngine_->setGraph(graph);
+    if (applicationState_)
+    {
+        applicationState_->signalGraph() = graph;
+    }
     syncCommDataManager();
     if (signalPanel_)
     {
@@ -1753,4 +2210,247 @@ void RobotDeviceLibraryModule::onVirtualSignalEdited(const RobotVirtualSignal& s
 {
     upsertVirtualSignal(signal);
     notifyDirty();
+}
+
+void RobotDeviceLibraryModule::setUndoManager(RobotUndoManager* manager)
+{
+    undoManager_ = manager;
+}
+
+void RobotDeviceLibraryModule::configureSimulationService(RobotSimulationService* simulationService)
+{
+    if (!simulationService)
+    {
+        return;
+    }
+
+    simulationService->setPlayHandler([this]() { onProgramPlayRequested(); });
+    simulationService->setPauseHandler([this]() { onProgramPauseRequested(); });
+    simulationService->setStopHandler([this]() { onProgramStopRequested(); });
+    simulationService->setSpeedHandler([this](double speed) { onProgramPlaybackSpeedChanged(speed); });
+}
+
+void RobotDeviceLibraryModule::refreshCommUiFromState()
+{
+    if (!applicationState_ || !bindingEngine_)
+    {
+        return;
+    }
+
+    bindingEngine_->setGraph(applicationState_->signalGraph());
+    bindingEngine_->refreshSubscriptions();
+    syncCommDataManager();
+    if (signalPanel_)
+    {
+        signalPanel_->refreshFromGraph();
+    }
+    if (canvasDialog_ && canvasDialog_->isVisible())
+    {
+        canvasDialog_->refreshFromGraph();
+    }
+}
+
+void RobotDeviceLibraryModule::bindUndoBusHandlers()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus)
+    {
+        return;
+    }
+
+    bus->subscribe(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmRemoved()),
+        [this](const RobotMessageEnvelope& envelope) {
+            if (!robotIsUndoRedoSource(envelope.sourceModuleId))
+            {
+                return;
+            }
+            RobotArmDeviceRef ref;
+            if (envelope.payload.tryGet(ref) && !ref.armId.isEmpty())
+            {
+                removeArmDeviceLocal(ref.armId);
+            }
+        });
+    bus->subscribe(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmReady()),
+        [this](const RobotMessageEnvelope& envelope) {
+            if (!robotIsUndoRedoSource(envelope.sourceModuleId))
+            {
+                return;
+            }
+            RobotArmMutationSnapshot snapshot;
+            if (envelope.payload.tryGet(snapshot))
+            {
+                restoreArmFromMutationSnapshot(snapshot, envelope.sourceModuleId);
+            }
+        });
+    bus->subscribe(
+        RobotMessageTopics::PoseWaypointAdded(),
+        [this](const RobotMessageEnvelope& envelope) {
+            if (!robotIsUndoRedoSource(envelope.sourceModuleId))
+            {
+                return;
+            }
+            RobotPoseWaypointData data;
+            if (envelope.payload.tryGet(data))
+            {
+                armParamsPanel_->reinstatePoseWaypoint(data);
+            }
+        });
+    bus->subscribe(
+        RobotMessageTopics::PoseWaypointRemoved(),
+        [this](const RobotMessageEnvelope& envelope) {
+            if (!robotIsUndoRedoSource(envelope.sourceModuleId))
+            {
+                return;
+            }
+            QString id;
+            if (envelope.payload.tryGet(id))
+            {
+                armParamsPanel_->removePoseWaypointBySceneId(id);
+            }
+        });
+}
+
+RobotArmMutationSnapshot RobotDeviceLibraryModule::buildArmMutationSnapshot(
+    const std::shared_ptr<RobotArmDevice>& arm) const
+{
+    RobotArmMutationSnapshot snapshot;
+    if (!arm)
+    {
+        return snapshot;
+    }
+
+    snapshot.armId = arm->id();
+    snapshot.armStateJson = arm->toJson();
+    if (activeArm_ && activeArm_->id() == arm->id())
+    {
+        snapshot.programBundleJson =
+            RobotDeviceProgramData::armProgramBundleToJson(
+                armParamsPanel_->programSet(),
+                armParamsPanel_->frameSet());
+    }
+    else if (dataManager_)
+    {
+        RobotArmProgramSet programSet;
+        RobotArmFrameSet frameSet;
+        if (RobotDeviceProgramData::loadArmProgramDataFromDataManager(
+                dataManager_,
+                arm->id(),
+                programSet,
+                frameSet,
+                nullptr))
+        {
+            snapshot.programBundleJson =
+                RobotDeviceProgramData::armProgramBundleToJson(programSet, frameSet);
+        }
+    }
+    return snapshot;
+}
+
+void RobotDeviceLibraryModule::removeArmDeviceLocal(const QString& deviceId)
+{
+    if (deviceId.isEmpty())
+    {
+        return;
+    }
+    deviceRegistry().removeDevice(deviceId);
+    if (activeArm_ && activeArm_->id() == deviceId)
+    {
+        activeArm_.reset();
+        armParamsPanel_->clearArm();
+    }
+    if (dataManager_)
+    {
+        dataManager_->removeObject(armObjectIdFromDeviceId(deviceId));
+    }
+    if (applicationState_)
+    {
+        applicationState_->removeArmData(deviceId);
+    }
+}
+
+bool RobotDeviceLibraryModule::restoreArmFromMutationSnapshot(
+    const RobotArmMutationSnapshot& snapshot,
+    const QString& sourceModuleId)
+{
+    if (!snapshot.isValid())
+    {
+        return false;
+    }
+
+    if (deviceRegistry().armDevice(snapshot.armId))
+    {
+        publishArmDeviceStateMessage(deviceRegistry().armDevice(snapshot.armId), RobotMessageTopics::ArmReady(), sourceModuleId);
+        return true;
+    }
+
+    const QString urdfPath = snapshot.armStateJson.value(QStringLiteral("sourcePath")).toString();
+    if (urdfPath.isEmpty() || !QFileInfo::exists(urdfPath))
+    {
+        RV_LOG_ERROR(tr("撤销恢复机械臂失败：URDF 不可用 (%1)").arg(snapshot.armId));
+        return false;
+    }
+
+    std::shared_ptr<RobotArmDevice> arm;
+    QString importError;
+    if (!RobotArmImporter::importFromUrdfFile(urdfPath, arm, &importError) || !arm)
+    {
+        RV_LOG_ERROR(tr("撤销恢复机械臂失败：%1").arg(importError));
+        return false;
+    }
+
+    arm->setId(snapshot.armId);
+    arm->applyStateFromJson(snapshot.armStateJson);
+    deviceRegistry().addDevice(arm);
+    upsertDeviceObject(arm);
+    selectArm(arm);
+
+    if (!snapshot.programBundleJson.isEmpty() && dataManager_)
+    {
+        RobotArmProgramSet programSet;
+        RobotArmFrameSet frameSet;
+        QString loadError;
+        if (RobotDeviceProgramData::armProgramBundleFromJson(
+                snapshot.programBundleJson,
+                programSet,
+                frameSet,
+                &loadError))
+        {
+            RobotDeviceProgramData::migrateArmProgramBundle(programSet, frameSet, arm->endEffectorPose());
+            armParamsPanel_->restoreProgramSet(programSet);
+            armParamsPanel_->restoreFrameSet(frameSet);
+            syncActiveArmProgramData(programSet, frameSet);
+        }
+    }
+
+    publishArmDeviceStateMessage(arm, RobotMessageTopics::ArmReady(), sourceModuleId);
+    notifyDirty();
+    return true;
+}
+
+void RobotDeviceLibraryModule::publishArmDeviceStateMessage(
+    const std::shared_ptr<RobotArmDevice>& arm,
+    const QLatin1String& action,
+    const QString& sourceModuleId)
+{
+    if (!arm || !messageBus())
+    {
+        return;
+    }
+
+    RobotArmDeviceState state;
+    state.arm = armRef(arm, false);
+    state.frameSet = (activeArm_ && activeArm_->id() == arm->id())
+        ? activeFrameSet()
+        : RobotArmFrameSet{};
+    messageBus()->publish(
+        RobotMessageTopics::armTopic(state.arm.armId, action),
+        sourceModuleId,
+        RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state));
+}
+
+RobotPoseWaypointData RobotDeviceLibraryModule::waypointDataForId(const QString& id) const
+{
+    return armParamsPanel_ ? armParamsPanel_->waypointDataForSceneId(id) : RobotPoseWaypointData{};
 }

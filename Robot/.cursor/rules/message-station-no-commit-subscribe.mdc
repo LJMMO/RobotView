@@ -1,0 +1,26 @@
+---
+description: 禁止功能库订阅 property/commit/*；业务突变须经信息站 dispatch
+globs:
+  - Robot/RobotModelViewer/**/*
+  - Robot/RobotDeviceLibrary/**/*
+  - Robot/RobotHandEyeCalibration/**/*
+  - Robot/RobotPointCloudProcessing/**/*
+  - Robot/RobotTpStrategyModule/**/*
+alwaysApply: false
+---
+
+# 信息站：禁止 property/commit 订阅
+
+## 规则
+
+- **禁止**在 `RobotModelViewer`、`RobotDeviceLibrary`、`RobotHandEyeCalibration`、`RobotPointCloudProcessing`、`RobotTpStrategyModule` 中：
+  - `subscribe(... propertyCommit(` / `subscribeTyped<...>(RobotMessageTopics::propertyCommit(`
+  - 对 `property/commit/*` 的任何 `subscribe` / `subscribeTyped`
+- 属性页提交：只 `publish` 到 `property/commit/{pageId}`（ModelViewer 属性宿主）或 scene/command topic。
+- UI 刷新：只订阅 `*/updated`、`*/ready`、允许的 `device/arm/*` / `scene/*` / `command/*/result`（见 `docs/message-station-handlers.md`）。
+- 业务突变：由 `RobotApplicationServices` 在 `RobotRegisterApplicationHandlers` 中消费 commit/command，再 publish 确认事件。
+
+## 允许例外
+
+- `property/select/*`：仅 ModelViewer 属性宿主切换属性页。
+- `RobotPropertyFrameworkTest` 可订阅 commit topic 做集成测试。

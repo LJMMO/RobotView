@@ -6,32 +6,38 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>D139A19B-30AF-4772-9313-9571ADA5FAF8</UniqueIdentifier>
+      <UniqueIdentifier>42C3FFFB-BE77-499C-B3CC-B067C81BBA50</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\msg">
+      <UniqueIdentifier>B1AB7DBB-2B49-4316-A431-DCA0DFE8D894</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>F120F130-4C06-4121-9D55-F69247EB067A</UniqueIdentifier>
+      <UniqueIdentifier>64BF23A9-13A3-4A07-A008-330DA291D040</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\osg">
-      <UniqueIdentifier>C7D2C9EA-A0A9-49DC-B163-8841F349CBD0</UniqueIdentifier>
+      <UniqueIdentifier>9BBF136C-56CF-4733-AD8E-ECAE06B8FC82</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\properties">
-      <UniqueIdentifier>7DA4818B-209D-48CD-9160-FBF5FED1701A</UniqueIdentifier>
+      <UniqueIdentifier>F04CBC84-1B36-4314-ACAB-9853713C194C</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>C9AA3589-F5FC-4397-A85E-E29E2C32E6DD</UniqueIdentifier>
+      <UniqueIdentifier>48522E91-84B5-444F-A83C-828A0B64F094</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\msg">
+      <UniqueIdentifier>46BEAB64-E7CB-46C7-9602-1D7764353741</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>26D631CC-289E-44E8-A953-9EEB7AF62CCC</UniqueIdentifier>
+      <UniqueIdentifier>5DF9F4EB-37B2-4408-94E5-BAE7B8D982ED</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui\osg">
-      <UniqueIdentifier>13E65400-C79B-4849-AC72-84EACE09A0D3</UniqueIdentifier>
+      <UniqueIdentifier>42B1A16D-24C0-4DC0-9309-609E8FB9B0E7</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui\properties">
-      <UniqueIdentifier>17BC589C-7B17-450F-926F-AF18F7C18854</UniqueIdentifier>
+      <UniqueIdentifier>C7E7CCBA-3694-48CC-8E75-FF1DE98AADE0</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -40,6 +46,9 @@
     </ClInclude>
     <ClInclude Include="inc\io\RobotPlyPointCloudWriter.h">
       <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\msg\RobotUndoKeyHelper.h">
+      <Filter>Header Files\msg</Filter>
     </ClInclude>
     <ClInclude Include="inc\ui\osg\RobotOsgArticulatedArmBuilder.h">
       <Filter>Header Files\ui\osg</Filter>
@@ -84,6 +93,9 @@
       <Filter>Header Files\ui\osg</Filter>
     </ClInclude>
     <ClInclude Include="inc\ui\osg\RobotOsgWorldFloorGridFactory.h">
+      <Filter>Header Files\ui\osg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\osg\RobotViewportState.h">
       <Filter>Header Files\ui\osg</Filter>
     </ClInclude>
     <QtMoc Include="inc\ui\properties\RobotArmBasicPropertyPage.h">
@@ -183,6 +195,9 @@
     </ClCompile>
     <ClCompile Include="src\io\RobotPlyPointCloudWriter.cpp">
       <Filter>Source Files\io</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotUndoKeyHelper.cpp">
+      <Filter>Source Files\msg</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\osg\RobotOsgArticulatedArmBuilder.cpp">
       <Filter>Source Files\ui\osg</Filter>

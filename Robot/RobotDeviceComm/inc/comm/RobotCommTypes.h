@@ -10,26 +10,39 @@
 #include <QVariant>
 #include <QVector>
 
-enum class ROBOTDEVICECOMM_API RobotCommRunMode
+#if defined(Server)
+#undef Server
+#endif
+#if defined(Client)
+#undef Client
+#endif
+#if defined(Auto)
+#undef Auto
+#endif
+#if defined(Manual)
+#undef Manual
+#endif
+
+enum class RobotCommRunMode
 {
     Simulate = 0,
     Shadow = 1,
     Live = 2
 };
 
-enum class ROBOTDEVICECOMM_API RobotCommRole
+enum class RobotCommRole
 {
     Client = 0,
     Server = 1
 };
 
-enum class ROBOTDEVICECOMM_API RobotCommDataType
+enum class RobotCommDataType
 {
     Bool = 0,
     Int = 1
 };
 
-enum class ROBOTDEVICECOMM_API RobotCommModbusArea
+enum class RobotCommModbusArea
 {
     Auto = 0,
     Coil = 1,
@@ -38,26 +51,26 @@ enum class ROBOTDEVICECOMM_API RobotCommModbusArea
     InputRegister = 4
 };
 
-enum class ROBOTDEVICECOMM_API RobotSignalDirection
+enum class RobotSignalDirection
 {
     VirtualToPhysical = 0,
     PhysicalToVirtual = 1,
     Bidirectional = 2
 };
 
-enum class ROBOTDEVICECOMM_API RobotVirtualSignalOrigin
+enum class RobotVirtualSignalOrigin
 {
     Program = 0,
     Manual = 1
 };
 
-enum class ROBOTDEVICECOMM_API RobotVirtualSignalSyncMode
+enum class RobotVirtualSignalSyncMode
 {
     Manual = 0,
     Auto = 1
 };
 
-struct ROBOTDEVICECOMM_API RobotCommSession
+struct RobotCommSession
 {
     QString id;
     QString name;
@@ -69,11 +82,11 @@ struct ROBOTDEVICECOMM_API RobotCommSession
     QString plcType = QStringLiteral("S1200");
     bool enabled = true;
 
-    QJsonObject toJson() const;
-    static RobotCommSession fromJson(const QJsonObject& object);
+    ROBOTDEVICECOMM_API QJsonObject toJson() const;
+    ROBOTDEVICECOMM_API static RobotCommSession fromJson(const QJsonObject& object);
 };
 
-struct ROBOTDEVICECOMM_API RobotPhysicalEndpoint
+struct RobotPhysicalEndpoint
 {
     QString id;
     QString sessionId;
@@ -88,11 +101,11 @@ struct ROBOTDEVICECOMM_API RobotPhysicalEndpoint
     int quantity() const;
     bool isBatch() const;
 
-    QJsonObject toJson() const;
-    static RobotPhysicalEndpoint fromJson(const QJsonObject& object);
+    ROBOTDEVICECOMM_API QJsonObject toJson() const;
+    ROBOTDEVICECOMM_API static RobotPhysicalEndpoint fromJson(const QJsonObject& object);
 };
 
-struct ROBOTDEVICECOMM_API RobotVirtualSignal
+struct RobotVirtualSignal
 {
     QString id;
     QString name;
@@ -108,22 +121,22 @@ struct ROBOTDEVICECOMM_API RobotVirtualSignal
     int quantity() const;
     bool isBatch() const;
 
-    QJsonObject toJson() const;
-    static RobotVirtualSignal fromJson(const QJsonObject& object);
+    ROBOTDEVICECOMM_API QJsonObject toJson() const;
+    ROBOTDEVICECOMM_API static RobotVirtualSignal fromJson(const QJsonObject& object);
 };
 
-struct ROBOTDEVICECOMM_API RobotSignalBinding
+struct RobotSignalBinding
 {
     QString id;
     QString sourceId;
     QString targetId;
     bool invert = false;
 
-    QJsonObject toJson() const;
-    static RobotSignalBinding fromJson(const QJsonObject& object);
+    ROBOTDEVICECOMM_API QJsonObject toJson() const;
+    ROBOTDEVICECOMM_API static RobotSignalBinding fromJson(const QJsonObject& object);
 };
 
-struct ROBOTDEVICECOMM_API RobotSignalCanvasNodeLayout
+struct RobotSignalCanvasNodeLayout
 {
     QString objectId;
     QString kind;
@@ -157,25 +170,45 @@ public:
     QString objectDisplayName(const QString& objectId) const;
 };
 
-QString ROBOTDEVICECOMM_API robotCommDataTypeToString(RobotCommDataType type);
-RobotCommDataType ROBOTDEVICECOMM_API robotCommDataTypeFromString(const QString& text);
-QString ROBOTDEVICECOMM_API robotCommModbusAreaToString(RobotCommModbusArea area);
-RobotCommModbusArea ROBOTDEVICECOMM_API robotCommModbusAreaFromString(const QString& text);
-QString ROBOTDEVICECOMM_API robotCommRoleToString(RobotCommRole role);
-RobotCommRole ROBOTDEVICECOMM_API robotCommRoleFromString(const QString& text);
-QString ROBOTDEVICECOMM_API robotVirtualSignalOriginToString(RobotVirtualSignalOrigin origin);
-RobotVirtualSignalOrigin ROBOTDEVICECOMM_API robotVirtualSignalOriginFromString(const QString& text);
-QString ROBOTDEVICECOMM_API robotVirtualSignalSyncModeToString(RobotVirtualSignalSyncMode mode);
-RobotVirtualSignalSyncMode ROBOTDEVICECOMM_API robotVirtualSignalSyncModeFromString(const QString& text);
+ROBOTDEVICECOMM_API QString robotCommDataTypeToString(RobotCommDataType type);
+ROBOTDEVICECOMM_API RobotCommDataType robotCommDataTypeFromString(const QString& text);
+ROBOTDEVICECOMM_API QString robotCommModbusAreaToString(RobotCommModbusArea area);
+ROBOTDEVICECOMM_API RobotCommModbusArea robotCommModbusAreaFromString(const QString& text);
+ROBOTDEVICECOMM_API QString robotCommRoleToString(RobotCommRole role);
+ROBOTDEVICECOMM_API RobotCommRole robotCommRoleFromString(const QString& text);
+ROBOTDEVICECOMM_API QString robotVirtualSignalOriginToString(RobotVirtualSignalOrigin origin);
+ROBOTDEVICECOMM_API RobotVirtualSignalOrigin robotVirtualSignalOriginFromString(const QString& text);
+ROBOTDEVICECOMM_API QString robotVirtualSignalSyncModeToString(RobotVirtualSignalSyncMode mode);
+ROBOTDEVICECOMM_API RobotVirtualSignalSyncMode robotVirtualSignalSyncModeFromString(const QString& text);
 
-int ROBOTDEVICECOMM_API robotCommParseOffset(const QString& address);
-int ROBOTDEVICECOMM_API robotCommRangeCount(const QString& startAddress, const QString& endAddress);
-QString ROBOTDEVICECOMM_API robotCommFormatValue(const QVariant& value);
-QVariant ROBOTDEVICECOMM_API robotCommFillValue(
+ROBOTDEVICECOMM_API int robotCommParseOffset(const QString& address);
+ROBOTDEVICECOMM_API int robotCommRangeCount(const QString& startAddress, const QString& endAddress);
+ROBOTDEVICECOMM_API QString robotCommFormatValue(const QVariant& value);
+ROBOTDEVICECOMM_API QVariant robotCommFillValue(
     RobotCommDataType type,
     int quantity,
     const QVariant& scalar);
-QVariant ROBOTDEVICECOMM_API robotCommParseJsonValue(const QJsonValue& json);
+ROBOTDEVICECOMM_API QVariant robotCommParseJsonValue(const QJsonValue& json);
+
+inline int RobotPhysicalEndpoint::quantity() const
+{
+    return robotCommRangeCount(address, addressEnd);
+}
+
+inline bool RobotPhysicalEndpoint::isBatch() const
+{
+    return quantity() > 1;
+}
+
+inline int RobotVirtualSignal::quantity() const
+{
+    return robotCommRangeCount(address, addressEnd);
+}
+
+inline bool RobotVirtualSignal::isBatch() const
+{
+    return quantity() > 1;
+}
 
 Q_DECLARE_METATYPE(RobotCommSession)
 Q_DECLARE_METATYPE(RobotPhysicalEndpoint)

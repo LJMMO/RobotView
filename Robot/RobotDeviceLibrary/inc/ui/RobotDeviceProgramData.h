@@ -79,6 +79,10 @@ bool ROBOTDEVICELIBRARY_API loadProgramFromDataManager(
     RobotRobotProgram& outProgram,
     QString* errorMessage = nullptr);
 
+/// 单条指令的 JSON 表示。总线载荷编解码（阶段 3 录制、阶段 5 跨进程）需要它。
+QJsonObject ROBOTDEVICELIBRARY_API instructionToJson(const RobotMotionInstruction& instruction);
+RobotMotionInstruction ROBOTDEVICELIBRARY_API instructionFromJson(const QJsonObject& object);
+
 QJsonArray ROBOTDEVICELIBRARY_API programToJson(const RobotRobotProgram& program);
 bool ROBOTDEVICELIBRARY_API programFromJson(
     const QJsonArray& array,

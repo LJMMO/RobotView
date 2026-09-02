@@ -8,8 +8,8 @@ namespace RobotCommGateway
 {
     internal sealed class GatewayHost : IDisposable
     {
-        private readonly int rpcPort_;
-        private readonly int pushPort_;
+        private readonly string rpcUrl_;
+        private readonly string pushUrl_;
         private readonly ConcurrentDictionary<string, DeviceSession> sessions_ =
             new ConcurrentDictionary<string, DeviceSession>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, EndpointState> endpoints_ =
@@ -18,21 +18,21 @@ namespace RobotCommGateway
         private RpcServer rpcServer_;
         private PushPublisher pushPublisher_;
 
-        public GatewayHost(int rpcPort, int pushPort)
+        public GatewayHost(string rpcUrl, string pushUrl)
         {
-            rpcPort_ = rpcPort;
-            pushPort_ = pushPort;
+            rpcUrl_ = rpcUrl;
+            pushUrl_ = pushUrl;
         }
 
         public bool IsRunning { get; private set; }
 
         public void Start()
         {
-            pushPublisher_ = new PushPublisher(pushPort_, endpoints_);
+            pushPublisher_ = new PushPublisher(pushUrl_, endpoints_);
             pushPublisher_.AttachSessions(sessions_);
             pushPublisher_.Start();
 
-            rpcServer_ = new RpcServer(rpcPort_, HandleRequest);
+            rpcServer_ = new RpcServer(rpcUrl_, HandleRequest);
             rpcServer_.Start();
             IsRunning = true;
         }

@@ -40,11 +40,11 @@ enum class RobotWaitMode
     RegisterEqual = 2
 };
 
-QString ROBOTKINEMATICS_API robotInstructionCategoryLabel(RobotInstructionCategory category);
-QString ROBOTKINEMATICS_API robotMotionInstructionTypeLabel(RobotMotionInstructionType type);
-RobotInstructionCategory ROBOTKINEMATICS_API robotInstructionCategoryOf(RobotMotionInstructionType type);
-bool ROBOTKINEMATICS_API robotInstructionIsMotion(RobotMotionInstructionType type);
-bool ROBOTKINEMATICS_API robotInstructionIsLogic(RobotMotionInstructionType type);
-bool ROBOTKINEMATICS_API robotInstructionIsGeneral(RobotMotionInstructionType type);
+ROBOTKINEMATICS_API QString robotInstructionCategoryLabel(RobotInstructionCategory category);
+ROBOTKINEMATICS_API QString robotMotionInstructionTypeLabel(RobotMotionInstructionType type);
+ROBOTKINEMATICS_API RobotInstructionCategory robotInstructionCategoryOf(RobotMotionInstructionType type);
+ROBOTKINEMATICS_API bool robotInstructionIsMotion(RobotMotionInstructionType type);
+ROBOTKINEMATICS_API bool robotInstructionIsLogic(RobotMotionInstructionType type);
+ROBOTKINEMATICS_API bool robotInstructionIsGeneral(RobotMotionInstructionType type);
 
 #endif // _ROBOTKINEMATICS_MOTION_INSTRUCTION_TYPE_H_

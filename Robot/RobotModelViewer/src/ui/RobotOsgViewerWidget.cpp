@@ -19,6 +19,7 @@
 #include <QShowEvent>
 
 #include <algorithm>
+#include <functional>
 #include <osg/Node>
 
 RobotOsgViewerWidget::RobotOsgViewerWidget(QWidget* parent)
@@ -45,10 +46,17 @@ RobotOsgViewerWidget::RobotOsgViewerWidget(QWidget* parent)
     connect(canvas_, &RobotOsgGlCanvas::modelSelectionCleared, this, &RobotOsgViewerWidget::modelSelectionCleared);
     connect(canvas_, &RobotOsgGlCanvas::modelTransformChanged, this, &RobotOsgViewerWidget::modelTransformChanged);
     connect(canvas_, &RobotOsgGlCanvas::poseWaypointTransformed, this, &RobotOsgViewerWidget::poseWaypointTransformed);
+    connect(
+        canvas_,
+        &RobotOsgGlCanvas::poseWaypointTransformGestureEnded,
+        this,
+        &RobotOsgViewerWidget::poseWaypointTransformGestureEnded);
     connect(canvas_, &RobotOsgGlCanvas::armJointsEdited, this, &RobotOsgViewerWidget::armJointsEdited);
+    connect(canvas_, &RobotOsgGlCanvas::armJointsGestureEnded, this, &RobotOsgViewerWidget::armJointsGestureEnded);
     connect(canvas_, &RobotOsgGlCanvas::sceneModelsChanged, this, &RobotOsgViewerWidget::sceneModelsChanged);
     connect(canvas_, &RobotOsgGlCanvas::cadFeatureEdgePicked, this, &RobotOsgViewerWidget::cadFeatureEdgePicked);
     connect(canvas_, &RobotOsgGlCanvas::cadFeatureFacePicked, this, &RobotOsgViewerWidget::cadFeatureFacePicked);
+    connect(canvas_, &RobotOsgGlCanvas::viewportGestureEnded, this, &RobotOsgViewerWidget::viewportGestureEnded);
 
     QShortcut* escShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     escShortcut->setContext(Qt::WidgetWithChildrenShortcut);
@@ -59,43 +67,87 @@ RobotOsgViewerWidget::RobotOsgViewerWidget(QWidget* parent)
 
 RobotOsgViewerWidget::~RobotOsgViewerWidget() = default;
 
+void RobotOsgViewerWidget::performViewportEdit(const std::function<void()>& edit)
+{
+    if (!canvas_ || !edit)
+    {
+        return;
+    }
+
+    const RobotViewportState before = canvas_->captureViewportState();
+    edit();
+    const RobotViewportState after = canvas_->captureViewportState();
+    if (!RobotOsgGlCanvas::viewportStatesEqual(before, after))
+    {
+        Q_EMIT viewportGestureEnded(before, after, RobotViewportUndoMerge::Discrete);
+    }
+}
+
+void RobotOsgViewerWidget::applyViewportState(const RobotViewportState& state)
+{
+    if (canvas_)
+    {
+        canvas_->applyViewportState(state);
+    }
+}
+
+void RobotOsgViewerWidget::setUndoRedoState(
+    bool canUndo,
+    bool canRedo,
+    const QString& undoText,
+    const QString& redoText)
+{
+    if (!toolbar_)
+    {
+        return;
+    }
+
+    toolbar_->setUndoEnabled(canUndo);
+    toolbar_->setRedoEnabled(canRedo);
+    toolbar_->setUndoToolTip(undoText.isEmpty() ? tr("撤销") : undoText);
+    toolbar_->setRedoToolTip(redoText.isEmpty() ? tr("重做") : redoText);
+}
+
 void RobotOsgViewerWidget::setupToolbar()
 {
     toolbar_ = new RobotOsgViewToolbar(this);
     toolbar_->raise();
 
+    connect(toolbar_, &RobotOsgViewToolbar::undoRequested, this, &RobotOsgViewerWidget::undoRequested);
+    connect(toolbar_, &RobotOsgViewToolbar::redoRequested, this, &RobotOsgViewerWidget::redoRequested);
+
     connect(toolbar_, &RobotOsgViewToolbar::viewFrontRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Front);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Front); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewBackRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Back);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Back); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewLeftRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Left);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Left); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewRightRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Right);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Right); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewTopRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Top);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Top); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewBottomRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Bottom);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::Bottom); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewIsoFrontRightRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::IsoFrontRight);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::IsoFrontRight); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::viewIsoBackLeftRequested, this, [this]() {
-        canvas_->setStandardView(RobotOsgGlCanvas::StandardView::IsoBackLeft);
+        performViewportEdit([this]() { canvas_->setStandardView(RobotOsgGlCanvas::StandardView::IsoBackLeft); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::zoomInRequested, this, [this]() {
-        canvas_->zoomView(1.25);
+        performViewportEdit([this]() { canvas_->zoomView(1.25); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::zoomOutRequested, this, [this]() {
-        canvas_->zoomView(1.0 / 1.25);
+        performViewportEdit([this]() { canvas_->zoomView(1.0 / 1.25); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::frameContentRequested, this, [this]() {
-        canvas_->frameContent();
+        performViewportEdit([this]() { canvas_->frameContent(); });
     });
     connect(toolbar_, &RobotOsgViewToolbar::renderRequested, this, [this]() {
         openModelRenderDialog();

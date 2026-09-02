@@ -61,12 +61,12 @@ void RobotArmBasicPropertyPage::setupUi()
 
 bool RobotArmBasicPropertyPage::load(const RobotPropertyPayload& payload)
 {
-    std::shared_ptr<RobotArmDevice> arm;
-    if (!payload.tryGet(arm) || !arm)
+    RobotArmDeviceRef arm;
+    if (!payload.tryGet(arm) || !arm.isValid())
     {
         return false;
     }
-    nameValue_->setText(arm->name());
+    nameValue_->setText(arm.armName);
     return true;
 }
 

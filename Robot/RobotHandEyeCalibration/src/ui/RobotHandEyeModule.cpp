@@ -17,6 +17,12 @@
 #include "io/RobotCalibrationSettingsStore.h"
 #include "io/RobotJunProject.h"
 
+#include "events/RobotCommandEvents.h"
+#include "events/RobotDataEvents.h"
+#include "msg/RobotMessageTopics.h"
+#include "msg/RobotPropertyPayload.h"
+#include "model/RobotPointCloudModel.h"
+
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QButtonGroup>
@@ -222,6 +228,7 @@ bool RobotHandEyeModule::isImagePreviewAvailable() const
 QList<RobotWorkspaceModule::DockSpec> RobotHandEyeModule::docks() const
 {
     DockSpec calibration;
+    calibration.dockId = QStringLiteral("handeye.calibration");
     calibration.title = tr("手眼标定");
     calibration.widget = calibrationPanel_;
     calibration.area = Qt::LeftDockWidgetArea;
@@ -229,6 +236,7 @@ QList<RobotWorkspaceModule::DockSpec> RobotHandEyeModule::docks() const
     calibration.tabGroup = QStringLiteral("viewerLeft");
 
     DockSpec yoloSeg;
+    yoloSeg.dockId = QStringLiteral("handeye.yolo");
     yoloSeg.title = tr("YOLO 分割");
     yoloSeg.widget = yoloSegPanel_;
     yoloSeg.area = Qt::LeftDockWidgetArea;
@@ -243,6 +251,46 @@ void RobotHandEyeModule::setDataManager(RobotDataManager* manager)
     refreshDataManagerState();
 }
 
+void RobotHandEyeModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    if (!messageBus())
+    {
+        return;
+    }
+
+    connect(this, &RobotHandEyeModule::yoloPointCloudClearRequested, this, [this]() {
+        RobotCommandHandEyeClearPointCloudRequest request;
+        request.clearAll = true;
+        publishMessage(
+            RobotMessageTopics::CommandHandEyeClearPointCloudRequest(),
+            RobotPropertyPayload::make(QStringLiteral("handEyeClearPointCloud"), request));
+        publishMessage(
+            RobotMessageTopics::DataPointCloudRemoved(),
+            RobotPropertyPayload::make(QStringLiteral("pointCloudRemoved"), QString()));
+    });
+    connect(this, &RobotHandEyeModule::yoloPointCloudModelReady, this,
+        [this](const std::shared_ptr<RobotPointCloudModel>& model) {
+            if (!model || !dataManager_ || !messageBus())
+            {
+                return;
+            }
+            const QString modelId = dataManager_->registerPointCloudModel(
+                model,
+                QStringLiteral("__backend_scene__"),
+                true);
+            if (modelId.isEmpty())
+            {
+                return;
+            }
+            RobotDataPointCloudReadyEvent event;
+            event.modelId = modelId;
+            publishMessage(
+                RobotMessageTopics::DataPointCloudReady(),
+                RobotPropertyPayload::make(QStringLiteral("pointCloudReady"), event));
+        });
+}
+
 void RobotHandEyeModule::activate()
 {
     if (imagePage_)
@@ -255,6 +303,11 @@ void RobotHandEyeModule::activate()
 }
 
 void RobotHandEyeModule::initialize()
+{
+    initializeModule();
+}
+
+void RobotHandEyeModule::initializeModule()
 {
     loadSettings();
     loadGlobalImagePoseBindings();
@@ -2941,7 +2994,29 @@ void RobotHandEyeModule::loadSettings()
 
 void RobotHandEyeModule::saveSettings()
 {
+    saveModuleSettings();
+}
+
+void RobotHandEyeModule::saveModuleSettings()
+{
     RobotCalibrationSettingsStore::save(collectSettingsFromUi());
+}
+
+void RobotHandEyeModule::onDockActivated(const QString& dockId, bool active)
+{
+    if (dockId == QStringLiteral("handeye.calibration"))
+    {
+        setCalibrationDockActive(active);
+    }
+    else if (dockId == QStringLiteral("handeye.yolo"))
+    {
+        setYoloDockActive(active);
+    }
+}
+
+void RobotHandEyeModule::onDockDeactivated(const QString& dockId)
+{
+    onDockActivated(dockId, false);
 }
 
 void RobotHandEyeModule::applyThemeToModule()

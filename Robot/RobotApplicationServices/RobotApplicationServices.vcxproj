@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}</ProjectGuid>
+    <Keyword>QtVS_v304</Keyword>
+    <RootNamespace>RobotApplicationServices</RootNamespace>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">10.0</WindowsTargetPlatformVersion>
+    <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(LOCALAPPDATA)\QtMsBuild</QtMsBuild>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v142</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RobotDllExportDefine>ROBOTAPPLICATIONSERVICES_EXPORTS</RobotDllExportDefine>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
+    <Import Project="$(QtMsBuild)\qt_defaults.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core</QtModules>
+    <QtBuildConfig>debug</QtBuildConfig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
+    <QtInstall>5.14.2_msvc2017_64</QtInstall>
+    <QtModules>core</QtModules>
+    <QtBuildConfig>release</QtBuildConfig>
+  </PropertyGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+    <Import Project="$(RobotSdkRoot)RobotBin.props" />
+    <Import Project="$(RobotSdkRoot)RobotDll.props" />
+  </ImportGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
+      <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotMessageBus\RobotMessageBus.vcxproj">
+      <Project>{A9C8E7F6-D5E4-4321-B0A9-876543210FED}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotKinematics\RobotKinematics.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotDeviceComm\RobotDeviceComm.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F12345678901}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutDir>$(RobotOutDir)</OutDir>
+    <IntDir>$(RobotIntDir)</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotDeviceComm\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(RobotOutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>RobotBackend.lib;RobotMessageBus.lib;RobotKinematics.lib;RobotDeviceComm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotDeviceComm\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(RobotOutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>RobotBackend.lib;RobotMessageBus.lib;RobotKinematics.lib;RobotDeviceComm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\RobotExport.h" />
+    <ClInclude Include="inc\RobotApplicationState.h" />
+    <ClInclude Include="inc\RobotRegisterApplicationHandlers.h" />
+    <ClInclude Include="inc\services\RobotArmService.h" />
+    <ClInclude Include="inc\services\RobotProgramService.h" />
+    <ClInclude Include="inc\services\RobotProgramMutation.h" />
+    <ClInclude Include="inc\services\RobotFrameService.h" />
+    <ClInclude Include="inc\services\RobotWaypointService.h" />
+    <ClInclude Include="inc\services\RobotCommService.h" />
+    <ClInclude Include="inc\services\RobotSimulationService.h" />
+    <ClInclude Include="inc\services\RobotSceneService.h" />
+    <ClInclude Include="inc\services\RobotViewportService.h" />
+    <ClInclude Include="inc\services\RobotTpStrategyService.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\RobotDllMain.cpp" />
+    <ClCompile Include="src\RobotApplicationState.cpp" />
+    <ClCompile Include="src\RobotRegisterApplicationHandlers.cpp" />
+    <ClCompile Include="src\services\RobotArmService.cpp" />
+    <ClCompile Include="src\services\RobotProgramService.cpp" />
+    <ClCompile Include="src\services\RobotProgramMutation.cpp" />
+    <ClCompile Include="src\services\RobotFrameService.cpp" />
+    <ClCompile Include="src\services\RobotCommService.cpp" />
+    <ClCompile Include="src\services\RobotSimulationService.cpp" />
+    <ClCompile Include="src\services\RobotSceneService.cpp" />
+    <ClCompile Include="src\services\RobotViewportService.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
+    <Import Project="$(QtMsBuild)\qt.targets" />
+  </ImportGroup>
+</Project>

@@ -10,9 +10,11 @@
 #include "model/RobotArmLinkVisual.h"
 
 #include <memory>
+#include <mutex>
 #include <vector>
 
 #include <QHash>
+#include <QJsonObject>
 
 class RobotRobWorkArmModel;
 
@@ -106,6 +108,11 @@ public:
 
     static std::shared_ptr<RobotArmDevice> createDemoSixAxis();
 
+    /// 运行时状态 JSON（id/name/sourcePath/关节/基座/IK 等），供 .jun 与消息录制复用。
+    QJsonObject toJson() const;
+    /// 把 JSON 中的运行时字段写回已导入的模型；不含 URDF 几何，调用方须先完成导入。
+    void applyStateFromJson(const QJsonObject& object);
+
 private:
     void rebuildRobWorkModel();
 
@@ -131,6 +138,7 @@ private:
     RobotArmKinematicsModel kinematicsModel_ = RobotArmKinematicsModel::Dh;
     RobotArmIkMode ikMode_ = RobotArmIkMode::AnalyticalFirst;
     bool handEyeAlignmentEnabled_ = false;
+    mutable std::mutex jointMutex_;
     std::shared_ptr<RobotRobWorkArmModel> robWorkModel_;
     QString robWorkModelStatus_;
 };

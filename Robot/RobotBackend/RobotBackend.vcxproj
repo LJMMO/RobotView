@@ -36,6 +36,7 @@
     <RobotDllExportDefine>ROBOTBACKEND_EXPORTS</RobotDllExportDefine>
     <!-- QZipWriter/QZipReader 属于 QtGui 私有 API，需要显式加入版本化的私有头目录。 -->
     <QtPrivateHeaderVersion>5.14.2</QtPrivateHeaderVersion>
+    <QtGuiPrivateIncludeDir Condition="'$(QtGuiPrivateIncludeDir)'==''">D:\Qt\Qt5.14.2\5.14.2\msvc2017_64\include\QtGui\5.14.2</QtGuiPrivateIncludeDir>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
@@ -83,9 +84,12 @@
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(QTDIR)\include\QtGui\$(QtPrivateHeaderVersion);$(QTDIR)\include\QtCore\$(QtPrivateHeaderVersion);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(RobotSdkRoot)concurrentqueue\include;D:\Qt\Qt5.14.2\5.14.2\msvc2017_64\include\QtGui\5.14.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(RobotOutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <ClCompile>
@@ -96,9 +100,12 @@
       <ConformanceMode>true</ConformanceMode>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(QTDIR)\include\QtGui\$(QtPrivateHeaderVersion);$(QTDIR)\include\QtCore\$(QtPrivateHeaderVersion);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(RobotSdkRoot)concurrentqueue\include;D:\Qt\Qt5.14.2\5.14.2\msvc2017_64\include\QtGui\5.14.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(RobotOutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="inc\RobotExport.h" />

@@ -28,7 +28,7 @@ enum class RobotEulerType
     RotationVector
 };
 
-struct ROBOTBACKEND_API BoardParams
+struct BoardParams
 {
     int cols = 10;
     int rows = 7;
@@ -39,7 +39,7 @@ struct ROBOTBACKEND_API BoardParams
     int innerCornerCount() const { return innerCornerCols() * innerCornerRows(); }
 };
 
-struct ROBOTBACKEND_API Pose6d
+struct Pose6d
 {
     double x = 0.0;
     double y = 0.0;
@@ -49,24 +49,24 @@ struct ROBOTBACKEND_API Pose6d
     double rz = 0.0;
 };
 
-struct ROBOTBACKEND_API Point2d
+struct Point2d
 {
     double x = 0.0;
     double y = 0.0;
 };
 
-struct ROBOTBACKEND_API Point3d
+struct Point3d
 {
     double x = 0.0;
     double y = 0.0;
     double z = 0.0;
 };
 
-QString ROBOTBACKEND_API calibrationTypeToString(CalibrationType type);
-CalibrationType ROBOTBACKEND_API calibrationTypeFromString(const QString& text);
+ROBOTBACKEND_API QString calibrationTypeToString(CalibrationType type);
+ROBOTBACKEND_API CalibrationType calibrationTypeFromString(const QString& text);
 
-QString ROBOTBACKEND_API robotEulerTypeToString(RobotEulerType type);
-RobotEulerType ROBOTBACKEND_API robotEulerTypeFromString(const QString& text);
-QString ROBOTBACKEND_API robotEulerTypeDisplayName(RobotEulerType type);
+ROBOTBACKEND_API QString robotEulerTypeToString(RobotEulerType type);
+ROBOTBACKEND_API RobotEulerType robotEulerTypeFromString(const QString& text);
+ROBOTBACKEND_API QString robotEulerTypeDisplayName(RobotEulerType type);
 
 #endif // _ROBOTBACKEND_TYPES_H_

@@ -24,28 +24,29 @@
 | 组件 | 路径 | 职责 |
 |------|------|------|
 | `RobotPropertyPageIds` | RobotFrontendBase | pageId 常量 |
-| `RobotPropertyPayload` | RobotFrontendBase | `pageId + QVariant` 载体 |
+| `RobotSharedPropertyPayloadTypes` | RobotFrontendBase | 跨模块共享的载荷 DTO |
+| `RobotPropertyPayload` | RobotBackend `inc/msg` | `pageId + QVariant` 载体 |
+| `RobotMessageBus` | RobotBackend `inc/msg` | topic 寻址的消息总线，按 topic 分发选中与提交 |
 | `RobotPropertyPageRegistry` | inc/ui/properties | 页面工厂注册表 |
 | `RobotOsgModelPropertiesPanel` | inc/ui | 薄壳：`showSelection` / `updateSelection` / `clearSelection` |
-| `RobotPropertyRouter` | RobotView | 按 pageId 分发 `propertyCommitted` |
 
 ### 新增属性页流程
 
 1. 新建 `RobotXxxPropertyPage`，继承 `RobotPropertyPage`，实现 `load` / `clear`
 2. cpp 末尾：`ROBOT_REGISTER_PROPERTY_PAGE("xxx", RobotXxxPropertyPage)`
-3. `RobotPropertyPageIds.h` 增加常量；多参页在 `RobotPropertyPayloadTypes.h` 增加 DTO
+3. `RobotPropertyPageIds.h` 增加常量；多参页增加 DTO：跨模块共享的放 `RobotSharedPropertyPayloadTypes.h`（FrontendBase），依赖 OSG 的放 `RobotPropertyPayloadTypes.h`
 4. `RobotPropertyMetaTypes.cpp` 注册 `qRegisterMetaType`
-5. 选中来源构造 `RobotPropertyPayload::make(pageId, data)` 并调用 `showPropertySelection`
-6. `RobotDocument::connectPropertyRouter()` 增加一行 `bind`
+5. 选中来源发布 `RobotMessageTopics::propertySelect(pageId)`，载荷为 `RobotPropertyPayload::make(pageId, data)`
+6. 拥有该对象的模块在自己的 `setMessageBus` 里 `subscribeTyped<T>(RobotMessageTopics::propertyCommit(pageId), ...)` 接收回写
 
 **无需修改** `RobotOsgModelPropertiesPanel`。
 
 ### 信号语义
 
-- `previewChanged`：拖动预览（如场景位姿 SpinBox）
-- `committed`：确认写回（经 Router 分发到各模块）
+- `previewChanged`：拖动预览（如场景位姿 SpinBox），发布到 `property/preview/{pageId}`
+- `committed`：确认写回，发布到 `property/commit/{pageId}`，由拥有该对象的模块订阅
 
-跨模块选中经 `RobotSelectionBroker`（FrontendBase）发布 `RobotPropertySelection`，由 `RobotDocument` 订阅并调用 `showPropertySelection`。
+跨模块选中发布到 `property/select/{pageId}`；本模块作为属性宿主订阅 `property/select/*` 并调用 `showPropertySelection`。外壳 `RobotDocument` 只负责创建总线并注入各模块，不再参与转发。
 
 ## 依赖
 

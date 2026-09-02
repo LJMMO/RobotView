@@ -11,13 +11,18 @@
 
 网关可执行文件与 HSL 依赖位于 `E:\Robot\bin\resource\comm_gateway\`，由 `RobotAppPaths::bundledCommGatewayDir()` 解析。
 
+`nng.dll` 只允许放在 `E:\Robot\bin\x64(d)\`，网关目录不放动态库，因此客户端启动网关时通过
+`--native-dir=<本进程目录>` 告知加载位置。
+
 ## 主要类型
 
 - `RobotSignalGraph` — 会话、物理点、虚拟信号、绑定、`canvasLayout`（JSON 序列化）
 - `RobotCommSession` — 通讯会话；Modbus 含 `RobotCommRole`（Client / Server）
 - `RobotVirtualSignal` — 虚拟信号；含 `RobotVirtualSignalOrigin`（Program / Manual）、`dataType`、`description`
 - `RobotSignalCanvasNodeLayout` — 画板节点坐标（`objectId`、`kind`、`position`）
-- `RobotCommGatewayClient` — 启动 Sidecar、`QProcess` 守护、JSON RPC（17840）+ 单路 Push（17841，订阅 `*` 接收全部点）
+- `RobotCommGatewayClient` — 启动 Sidecar、`QProcess` 守护、NNG req/rep RPC + NNG pub/sub Push
+- `RobotCommRpcChannel` — NNG `req0` 同步请求响应通道（`ipc://robot-comm-gateway-rpc`）
+- `RobotCommPushReader` — NNG `sub0` 接收线程（`ipc://robot-comm-gateway-push`），收包与 JSON 解析不占 GUI 线程
 - `RobotSignalBindingEngine` — 仿真 / 影子 / 联控模式 IO 调度
 
 ## 数据模型（JSON）
@@ -62,12 +67,15 @@
 
 `kind`：`virtual` | `endpoint` | `session`
 
-## 网关 RPC（首版）
+## 网关 RPC
 
-行分隔 JSON：`ping`、`connect`、`disconnect`、`read`、`write`、`subscribe`、`syncSubscriptions`、`unsubscribe`。
+传输：NNG。RPC 为 `req0` ↔ `rep0`，一帧一个 JSON 对象（不再是行分隔流）；Push 为 `pub0` → `sub0`，
+订阅前缀为空即收全部点。方法集不变：`ping`、`connect`、`disconnect`、`read`、`write`、`subscribe`、
+`syncSubscriptions`、`unsubscribe`。
 
+- **URL**：同机默认 `ipc://`（Windows 上映射为命名管道），换成 `tcp://host:port` 即可跨机。
 - **syncSubscriptions**：一次 RPC 同步全部物理点订阅，并返回初始快照；轮询侧对 int16/线圈做块读，按会话并行。
-- **Push**：客户端发送 `*` 订阅全部变化；批量变化时 payload 含 `batch` 数组。
+- **Push**：批量变化时 payload 含 `batch` 数组；客户端在 worker 线程收包入无锁队列，主线程一次取空。
 
 ### connect（含 role）
 
@@ -85,7 +93,7 @@
 
 `role`: `"client"` | `"server"`。Server 时 `host` 可省略，`port` 为监听端口。
 
-Push payload：`{"endpointId":"...","value":...,"ts":"..."}`
+Push payload：`{"endpointId":"...","value":...,"ts":"..."}`；批量为 `{"batch":[ ... ]}`
 
 ## 集成点
 

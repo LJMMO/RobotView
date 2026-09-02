@@ -21,20 +21,88 @@ private slots:
     void showSelectionLoadsRegisteredPage();
 };
 
-class TestPropertyRouter : public QObject
+class TestMessageBus : public QObject
 {
     Q_OBJECT
 
 private slots:
-    void dispatchCommittedInvokesHandler();
+    void typedSubscribeInvokesHandler();
+    void typedSubscribeIgnoresMismatchedPayload();
+    void publishFillsEnvelopeMetadata();
+    void topicWildcardMatching();
+    void unsubscribeStopsDelivery();
+    void crossThreadDeliveryReachesSubscriberThread();
+    void newerSchemaVersionIsRejected();
+};
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void bridgeForwardsAcrossTransport();
+    void bridgeDoesNotEchoRemoteMessages();
+    void bridgeForwardsOverNngIpc();
 };
 
-class TestSelectionBroker : public QObject
+class TestUndoManager : public QObject
 {
     Q_OBJECT
 
 private slots:
-    void publishEmitsSelectionRequested();
+    void undoPropertyCommitCoalesce();
+    void undoRedoRoundTrip();
+    void undoSkipsReentrantPush();
+    void undoStackMaxDepth();
+};
+
+class TestMessageHandlerRegistry : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void dispatchInvokesBoundHandler();
+    void handlerIdsForTopic();
+};
+
+class TestProgramServiceCommit : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void logicInstructionMutation();
+    void registryRoundTrip();
+};
+
+class TestSceneServiceFloorGrid : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void registryPublishesUpdated();
+};
+
+class TestWaypointServiceCrud : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void addedPublishesUpdated();
+};
+
+class TestArmServiceImportRemove : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void jointEditHandlerRegistered();
+};
+
+class TestTpStrategyCommand : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void previewPathPublishesResult();
 };
 
 #endif

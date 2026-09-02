@@ -12,7 +12,9 @@ alwaysApply: true
 
 | 层 | 项目 | 类型 | 职责 |
 |----|------|------|------|
-| 后端基础 | `RobotBackend` | DynamicLibrary (DLL) | 所有公用后端：核心类型、数学、数据管理器、日志、设置、路径等中立服务。不依赖 QtWidgets / OSG。 |
+| 后端基础 | `RobotBackend` | DynamicLibrary (DLL) | 所有公用后端：核心类型、数学、数据管理器、日志、设置、路径等中立服务。不依赖 QtWidgets / OSG。**不含 msg/**。 |
+| 消息基础设施 | `RobotMessageBus` | DynamicLibrary (DLL) | 消息总线、撤销栈、录制/回放、信息站（Registry/Station/TrafficPolicy）。依赖 `RobotBackend`。 |
+| 应用后端服务 | `RobotApplicationServices` | DynamicLibrary (DLL) | 纯后端 Service 与 `robotRegisterApplicationHandlers`；处理 `property/commit/*` 与 `program/playback/*`。依赖 `RobotMessageBus` + 领域库。**禁止** QtWidgets / OSG。 |
 | 后端领域 | `RobotCameraCalibration` | DynamicLibrary (DLL) | 手眼标定算法等领域后端。依赖 `RobotBackend`。 |
 | 后端领域 | `RobotOCC` | DynamicLibrary (DLL) | OCCT 模型导入等领域后端。依赖 `RobotBackend`。 |
 | 后端领域 | `RobotPcl` | DynamicLibrary (DLL) | PCL 点云数据、深度反投影等领域后端。依赖 `RobotBackend` + SDK/pcl。 |
@@ -29,11 +31,22 @@ alwaysApply: true
 
 ```
 RobotView -> 功能库 -> RobotFrontendBase -> RobotBackend
+RobotView -> RobotApplicationServices -> RobotMessageBus -> RobotBackend
+功能库 -> RobotMessageBus（publish + 订阅 view 事件）
+功能库 -> RobotApplicationServices（仅 configure*Service 注入，不直接 mutate 业务状态）
 功能库 -> 对应后端领域库 -> RobotBackend
 RobotCameraCalibration / RobotModelViewer -> RobotPcl -> RobotBackend
 RobotKinematics -> RobotRobWork -> RobotBackend   （可选；RobWork 适配）
 RobotDeviceLibrary -> RobotDeviceComm -> RobotBackend
 ```
+
+## 1.1 信息站与前后端分离
+
+- 功能库 **只 publish** 用户意图（`property/commit/*`、`command/*`、`device/*` 生命周期等）。
+- **`property/commit/*` 禁止**在功能库内 `subscribe`；消费者必须在 `RobotApplicationServices`，经 `RobotMessageStation` dispatch。
+- 功能库 **允许 subscribe** 的白名单：`property/select/*`（属性宿主）、`*/updated` / `*/ready`、`device/arm/*` 视图同步、`scene/poseWaypoint/*`、`data/pointcloud/ready`。
+- 功能库 **禁止**直接 mutate `RobotDeviceRegistry`、programSet、signalGraph（经 Service + 消息回写刷新 UI）。
+- Handler 对照表见 [`docs/message-station-handlers.md`](../../docs/message-station-handlers.md)。
 
 ## 2. 新增功能 = 新增功能库项目
 

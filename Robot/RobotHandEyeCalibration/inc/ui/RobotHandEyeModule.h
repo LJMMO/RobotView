@@ -61,7 +61,12 @@ public:
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
     void setDataManager(RobotDataManager* manager) override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void activate() override;
+    void initializeModule() override;
+    void saveModuleSettings() override;
+    void onDockActivated(const QString& dockId, bool active) override;
+    void onDockDeactivated(const QString& dockId) override;
     void applyThemeToModule() override;
     bool saveToProject(RobotJunProjectWriter& writer, QString& errorMessage) override;
     bool loadFromProject(RobotJunProjectReader& reader, QString& errorMessage) override;

@@ -4,6 +4,12 @@
 #include "ui/RobotPointCloudMatchPanel.h"
 #include "ui/RobotPointCloudSegmentPanel.h"
 
+#include "events/RobotDataEvents.h"
+#include "data/RobotDataManager.h"
+#include "model/RobotPointCloudModel.h"
+#include "msg/RobotMessageTopics.h"
+#include "msg/RobotPropertyPayload.h"
+
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -82,6 +88,36 @@ void RobotPointCloudProcessingModule::setDataManager(RobotDataManager* manager)
     {
         segmentPanel_->setDataManager(manager);
     }
+}
+
+void RobotPointCloudProcessingModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    if (!messageBus())
+    {
+        return;
+    }
+
+    connect(this, &RobotPointCloudProcessingModule::processedCloudReady, this,
+        [this](const std::shared_ptr<RobotPointCloudModel>& model) {
+            if (!model || !dataManager_ || !messageBus())
+            {
+                return;
+            }
+            const QString modelId = dataManager_->registerPointCloudModel(
+                model,
+                QStringLiteral("__backend_scene__"),
+                true);
+            if (modelId.isEmpty())
+            {
+                return;
+            }
+            RobotDataPointCloudReadyEvent event;
+            event.modelId = modelId;
+            publishMessage(
+                RobotMessageTopics::DataPointCloudReady(),
+                RobotPropertyPayload::make(QStringLiteral("pointCloudReady"), event));
+        });
 }
 
 void RobotPointCloudProcessingModule::activate()

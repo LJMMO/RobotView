@@ -1,0 +1,8 @@
+********* Start testing of TestMessageBridge *********
+Config: Using QtTest library 5.14.2, Qt 5.14.2 (x86_64-little_endian-llp64 shared (dynamic) debug build; by MSVC 2017)
+PASS   : TestMessageBridge::initTestCase()
+PASS   : TestMessageBridge::bridgeForwardsAcrossTransport()
+PASS   : TestMessageBridge::bridgeDoesNotEchoRemoteMessages()
+PASS   : TestMessageBridge::cleanupTestCase()
+Totals: 4 passed, 0 failed, 0 skipped, 0 blacklisted, 4ms
+********* Finished testing of TestMessageBridge *********

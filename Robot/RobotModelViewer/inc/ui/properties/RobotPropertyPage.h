@@ -2,7 +2,7 @@
 #define _ROBOTVIEW_PROPERTY_PAGE_H_
 #include "RobotExport.h"
 
-#include "ui/RobotPropertyPayload.h"
+#include "msg/RobotPropertyPayload.h"
 
 #include <QWidget>
 
@@ -22,7 +22,10 @@ public:
 
     virtual bool load(const RobotPropertyPayload& payload);
     virtual bool refresh(const RobotPropertyPayload& payload) { return load(payload); }
-    virtual void clear() {}
+    virtual void clear();
+
+    const RobotPropertyPayload& baselinePayload() const { return baselinePayload_; }
+    void setBaselinePayload(const RobotPropertyPayload& payload);
 
 signals:
     void committed(const RobotPropertyPayload& payload);
@@ -34,6 +37,7 @@ protected:
 private:
     QString pageId_;
     QString title_;
+    RobotPropertyPayload baselinePayload_;
 };
 
 #endif

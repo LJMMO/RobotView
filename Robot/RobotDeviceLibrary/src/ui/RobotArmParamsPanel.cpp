@@ -631,6 +631,99 @@ void RobotArmParamsPanel::applyPoseWaypointTransform(
     notifyProgramChanged();
 }
 
+RobotPoseWaypointData RobotArmParamsPanel::waypointDataForSceneId(const QString& id) const
+{
+    RobotPoseWaypointData data;
+    if (!arm_ || id.isEmpty())
+    {
+        return data;
+    }
+
+    currentProgram().forEachInstructionNode([&](const RobotMotionInstruction& instruction, const QVector<int>&) {
+        if (!data.id.isEmpty())
+        {
+            return;
+        }
+        if (instruction.sceneObjectId == id)
+        {
+            data.id = id;
+            data.name = instruction.name;
+            data.poseMeters = waypointDisplayPose(instruction, instruction.target);
+            data.armId = arm_->id();
+        }
+        else if (instruction.viaSceneObjectId == id)
+        {
+            data.id = id;
+            data.name = instruction.name + QStringLiteral("_via");
+            data.poseMeters = waypointDisplayPose(instruction, instruction.via);
+            data.armId = arm_->id();
+        }
+    });
+    return data;
+}
+
+void RobotArmParamsPanel::reinstatePoseWaypoint(const RobotPoseWaypointData& data)
+{
+    if (!arm_ || data.id.isEmpty())
+    {
+        return;
+    }
+
+    bool updated = false;
+    currentProgram().forEachInstructionNode([&](RobotMotionInstruction& instruction, const QVector<int>&) {
+        if (instruction.sceneObjectId == data.id)
+        {
+            instruction.target = instruction.targetInUserFrame
+                ? waypointStoredPoseFromDisplay(data.poseMeters)
+                : data.poseMeters;
+            updated = true;
+        }
+        else if (instruction.viaSceneObjectId == data.id)
+        {
+            instruction.via = instruction.targetInUserFrame
+                ? waypointStoredPoseFromDisplay(data.poseMeters)
+                : data.poseMeters;
+            updated = true;
+        }
+    });
+
+    if (updated)
+    {
+        syncProgramToSimulator();
+        refreshInstructionLists();
+        notifyProgramChanged();
+    }
+}
+
+void RobotArmParamsPanel::removePoseWaypointBySceneId(const QString& id)
+{
+    if (!arm_ || id.isEmpty())
+    {
+        return;
+    }
+
+    bool changed = false;
+    currentProgram().forEachInstructionNode([&](RobotMotionInstruction& instruction, const QVector<int>&) {
+        if (instruction.sceneObjectId == id)
+        {
+            instruction.sceneObjectId.clear();
+            changed = true;
+        }
+        if (instruction.viaSceneObjectId == id)
+        {
+            instruction.viaSceneObjectId.clear();
+            changed = true;
+        }
+    });
+
+    if (changed)
+    {
+        syncProgramToSimulator();
+        refreshInstructionLists();
+        notifyProgramChanged();
+    }
+}
+
 void RobotArmParamsPanel::clearArm()
 {
     onClearInstructions();

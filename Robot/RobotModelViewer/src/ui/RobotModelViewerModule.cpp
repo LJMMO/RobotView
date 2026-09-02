@@ -5,6 +5,7 @@
 
 #include "ui/RobotOsgViewerWidget.h"
 #include "ui/RobotOsgModelPropertiesPanel.h"
+#include "ui/properties/RobotPropertyPage.h"
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/RobotPropertyPagesInit.h"
 #include "ui/properties/RobotPropertyPayloadTypes.h"
@@ -22,6 +23,8 @@
 #include "app/RobotAppSettings.h"
 #include "app/RobotAppPaths.h"
 #include "ui/osg/RobotOsgModelInfo.h"
+#include "ui/osg/RobotViewportState.h"
+#include "ui/RobotOsgGlCanvas.h"
 #include "data/RobotDataManager.h"
 #include "data/RobotDataObject.h"
 #include "model/RobotPointCloudModel.h"
@@ -36,6 +39,13 @@
 #include "solid/RobotOcctSolidStore.h"
 #include "ui/RobotImportProgressDialog.h"
 
+#include "msg/RobotMessageBus.h"
+#include "msg/RobotMessageTopics.h"
+#include "events/RobotCommandEvents.h"
+#include "events/RobotDataEvents.h"
+#include "events/RobotFrameEvents.h"
+#include "events/RobotSceneEvents.h"
+#include "msg/RobotUndoTypes.h"
 #include <TopoDS_Shape.hxx>
 
 #include <QFileDialog>
@@ -334,8 +344,14 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
         modelPropertiesPanel_->updateSelection(RobotPropertyPayload::make(pageId, info));
     });
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointTransformed, this, &RobotModelViewerModule::poseWaypointTransformed);
+    connect(
+        osgViewer_,
+        &RobotOsgViewerWidget::poseWaypointTransformGestureEnded,
+        this,
+        &RobotModelViewerModule::recordPoseWaypointTransformUndo);
     connect(osgViewer_, &RobotOsgViewerWidget::poseWaypointSelected, this, &RobotModelViewerModule::poseWaypointSelected);
     connect(osgViewer_, &RobotOsgViewerWidget::armJointsEdited, this, &RobotModelViewerModule::armJointsEdited);
+    connect(osgViewer_, &RobotOsgViewerWidget::armJointsGestureEnded, this, &RobotModelViewerModule::recordArmJointsUndo);
     connect(osgViewer_, &RobotOsgViewerWidget::armJointsEdited, this, [this](const std::shared_ptr<RobotArmDevice>& arm) {
         refreshArmFrameOverlays(arm);
     });
@@ -668,6 +684,499 @@ void RobotModelViewerModule::setEmbeddedImagePreview(QWidget* imagePreviewWidget
     }
 }
 
+void RobotModelViewerModule::setUndoManager(RobotUndoManager* manager)
+{
+    undoManager_ = manager;
+    bindUndoManager();
+}
+
+void RobotModelViewerModule::setActiveArmIdProvider(std::function<QString()> provider)
+{
+    activeArmIdProvider_ = std::move(provider);
+}
+
+RobotPropertyPayload RobotModelViewerModule::propertyCommitBaseline(const QString& pageId) const
+{
+    if (!modelPropertiesPanel_)
+    {
+        return RobotPropertyPayload();
+    }
+
+    RobotPropertyPage* page = modelPropertiesPanel_->pageForId(pageId);
+    if (!page || page->baselinePayload().isNull())
+    {
+        return RobotPropertyPayload();
+    }
+
+    return page->baselinePayload();
+}
+
+void RobotModelViewerModule::bindUndoManager()
+{
+    if (!undoManager_ || undoManagerBound_)
+    {
+        return;
+    }
+    undoManagerBound_ = true;
+    connect(
+        undoManager_,
+        &RobotUndoManager::mutationApplied,
+        this,
+        &RobotModelViewerModule::onUndoMutationApplied);
+    connect(undoManager_, &RobotUndoManager::undoRedoChanged, this, [this]() {
+        syncViewportUndoRedoToolbar();
+    });
+
+    if (!osgViewer_)
+    {
+        return;
+    }
+
+    connect(
+        osgViewer_,
+        &RobotOsgViewerWidget::viewportGestureEnded,
+        this,
+        &RobotModelViewerModule::recordViewportUndo);
+    connect(osgViewer_, &RobotOsgViewerWidget::undoRequested, this, [this]() {
+        if (undoManager_ && messageBus())
+        {
+            undoManager_->undo(messageBus());
+        }
+    });
+    connect(osgViewer_, &RobotOsgViewerWidget::redoRequested, this, [this]() {
+        if (undoManager_ && messageBus())
+        {
+            undoManager_->redo(messageBus());
+        }
+    });
+    syncViewportUndoRedoToolbar();
+}
+
+void RobotModelViewerModule::syncViewportUndoRedoToolbar()
+{
+    if (!osgViewer_ || !undoManager_)
+    {
+        return;
+    }
+
+    const QString undoText = undoManager_->canUndo()
+        ? tr("撤销: %1").arg(undoManager_->undoDescription())
+        : QString();
+    const QString redoText = undoManager_->canRedo()
+        ? tr("重做: %1").arg(undoManager_->redoDescription())
+        : QString();
+    osgViewer_->setUndoRedoState(
+        undoManager_->canUndo(),
+        undoManager_->canRedo(),
+        undoText,
+        redoText);
+}
+
+void RobotModelViewerModule::onPropertyPayloadCommitted(const RobotPropertyPayload& payload)
+{
+    publishMessage(RobotMessageTopics::propertyCommit(payload.pageId()), payload);
+}
+
+void RobotModelViewerModule::onUndoMutationApplied(
+    const QString& topic,
+    const RobotPropertyPayload& payload)
+{
+    if (topic == RobotMessageTopics::ViewportChanged())
+    {
+        RobotViewportState state;
+        if (payload.tryGet(state) && osgViewer_)
+        {
+            osgViewer_->applyViewportState(state);
+        }
+        return;
+    }
+
+    if (!topic.startsWith(QLatin1String("property/commit/")) || !modelPropertiesPanel_)
+    {
+        return;
+    }
+
+    modelPropertiesPanel_->applyPropertyMutation(payload);
+}
+
+void RobotModelViewerModule::recordPoseWaypointTransformUndo(
+    const QString& id,
+    const Pose6d& beforePose,
+    const Pose6d& afterPose,
+    const QString& armId)
+{
+    if (!undoManager_)
+    {
+        return;
+    }
+
+    RobotPoseWaypointData before;
+    before.id = id;
+    before.poseMeters = beforePose;
+    before.armId = armId;
+    RobotPoseWaypointData after = before;
+    after.poseMeters = afterPose;
+
+    undoManager_->pushAndPublish(
+        messageBus(),
+        RobotUndoCommandIds::WaypointTransform,
+        RobotMessageTopics::PoseWaypointTransformed(),
+        moduleId(),
+        RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, before),
+        RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, after),
+        QStringLiteral("waypoint.transform|") + id,
+        tr("移动运动点位"),
+        id);
+}
+
+void RobotModelViewerModule::recordArmJointsUndo(
+    const QString& armId,
+    const std::vector<double>& beforeJoints,
+    const std::vector<double>& afterJoints)
+{
+    if (!undoManager_ || armId.isEmpty())
+    {
+        return;
+    }
+
+    RobotArmJointState before;
+    before.arm.armId = armId;
+    before.jointValues = beforeJoints;
+    if (activeFrameSetProvider_)
+    {
+        before.frameSet = activeFrameSetProvider_();
+    }
+
+    RobotArmJointState after = before;
+    after.jointValues = afterJoints;
+
+    undoManager_->pushAndPublish(
+        messageBus(),
+        RobotUndoCommandIds::JointsEdit,
+        RobotMessageTopics::armTopic(armId, RobotMessageTopics::ArmJointsEdited()),
+        moduleId(),
+        RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, before),
+        RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, after),
+        QStringLiteral("joints.edit|") + armId,
+        tr("编辑关节"),
+        armId);
+}
+
+void RobotModelViewerModule::recordViewportUndo(
+    const RobotViewportState& before,
+    const RobotViewportState& after,
+    RobotViewportUndoMerge merge)
+{
+    if (!undoManager_ || !before.valid || !after.valid)
+    {
+        return;
+    }
+    if (RobotOsgGlCanvas::viewportStatesEqual(before, after))
+    {
+        return;
+    }
+
+    const QString mergeKey = merge == RobotViewportUndoMerge::Continuous
+        ? QStringLiteral("viewport.view.wheel")
+        : QString();
+
+    undoManager_->pushRecord(
+        RobotUndoCommandIds::ViewportView,
+        RobotMessageTopics::ViewportChanged(),
+        RobotPropertyPayload::make(RobotPropertyPageIds::Viewport, before),
+        RobotPropertyPayload::make(RobotPropertyPageIds::Viewport, after),
+        mergeKey,
+        tr("调整视场"));
+}
+
+void RobotModelViewerModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    bindMessageBus();
+}
+
+void RobotModelViewerModule::bindMessageBus()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus || messageBusBound_)
+    {
+        return;
+    }
+    messageBusBound_ = true;
+
+    // 属性宿主：任何模块发布的选中都落到左侧「属性」停靠框。
+    bus->subscribe(
+        RobotMessageTopics::propertySelectAny(),
+        [this](const RobotMessageEnvelope& envelope) { showPropertySelection(envelope.payload); });
+
+    // 属性页提交与预览转成总线消息，由拥有该对象的模块订阅回写。
+    connect(this, &RobotModelViewerModule::propertyCommitted, this,
+        &RobotModelViewerModule::onPropertyPayloadCommitted);
+    connect(this, &RobotModelViewerModule::propertyPreviewChanged, this,
+        [this](const RobotPropertyPayload& payload) {
+            publishMessage(RobotMessageTopics::propertyPreview(payload.pageId()), payload);
+        });
+
+    // 本模块自有对象经 Service 确认后的 view 事件刷新，不再订阅 property/commit。
+    bus->subscribeTyped<RobotSceneFloorGridUpdatedEvent>(
+        RobotMessageTopics::SceneFloorGridUpdated(),
+        [this](const RobotSceneFloorGridUpdatedEvent& event) {
+            applyWorldFloorGridParams(event.params);
+            notifyDirty();
+        });
+    bus->subscribeTyped<RobotSceneCadModelUpdatedEvent>(
+        RobotMessageTopics::SceneCadModelUpdated(),
+        [this](const RobotSceneCadModelUpdatedEvent&) { notifyDirty(); });
+    bus->subscribe(
+        RobotMessageTopics::ScenePoseWaypointPropsUpdated(),
+        [this](const RobotMessageEnvelope&) { notifyDirty(); });
+    bus->subscribeTyped<RobotArmFrameUpdatedEvent>(
+        RobotMessageTopics::ProgramFrameUpdated(),
+        [this](const RobotArmFrameUpdatedEvent& event) {
+            const std::shared_ptr<RobotArmDevice> arm =
+                deviceRegistry_ ? deviceRegistry_->armDevice(event.armId) : nullptr;
+            const RobotArmFrameSet frameSet =
+                activeFrameSetProvider_ ? activeFrameSetProvider_() : RobotArmFrameSet::createDefault();
+            syncArmFrameAxes(event.armId, arm, frameSet);
+            if (arm && arm->id() == event.armId)
+            {
+                updateArmDevice(arm);
+            }
+        });
+
+    bindDeviceMessageBus();
+
+    bus->subscribeTyped<RobotDataPointCloudReadyEvent>(
+        RobotMessageTopics::DataPointCloudReady(),
+        [this](const RobotDataPointCloudReadyEvent& event) {
+            displayPointCloudById(event.modelId);
+        });
+
+    bus->subscribeTyped<RobotCommandTpPreviewPathResult>(
+        RobotMessageTopics::CommandTpPreviewPathResult(),
+        [this](const RobotCommandTpPreviewPathResult& result) {
+            setPolishingPathPreview(result.posesMeters);
+        });
+    bus->subscribeTyped<RobotCommandTpCadFeaturePickRequest>(
+        RobotMessageTopics::CommandTpCadFeaturePickRequest(),
+        [this](const RobotCommandTpCadFeaturePickRequest& request) {
+            setCadFeaturePickMode(request.pickKind, QString(), request.continuous);
+        });
+    bus->subscribe(
+        RobotMessageTopics::CommandTpCadFeaturePickStop(),
+        [this](const RobotMessageEnvelope&) { setCadFeaturePickMode(0, QString()); });
+    bus->subscribe(
+        RobotMessageTopics::CommandHandEyeClearPointCloudRequest(),
+        [this](const RobotMessageEnvelope&) { clearPointCloudModels(); });
+    bus->subscribe(
+        RobotMessageTopics::DataPointCloudRemoved(),
+        [this](const RobotMessageEnvelope&) { clearPointCloudModels(); });
+
+    bus->subscribe(
+        RobotMessageTopics::CommandImportPointCloudRequest(),
+        [this](const RobotMessageEnvelope&) { importPointCloud(); });
+    bus->subscribe(
+        RobotMessageTopics::CommandImportCadModelRequest(),
+        [this](const RobotMessageEnvelope&) { importCadModel(); });
+    bus->subscribe(
+        RobotMessageTopics::CommandExportPointCloudRequest(),
+        [this](const RobotMessageEnvelope&) { exportPointCloud(); });
+
+    connect(this, &RobotModelViewerModule::cadFeatureEdgePicked, this,
+        [this](const QString& modelId, int edgeIndex) {
+            RobotCommandTpCadFeaturePicked picked;
+            picked.modelId = modelId;
+            picked.edgeIndex = edgeIndex;
+            publishMessage(
+                RobotMessageTopics::CommandTpCadFeaturePicked(),
+                RobotPropertyPayload::make(QStringLiteral("cadFeaturePicked"), picked));
+        });
+    connect(this, &RobotModelViewerModule::cadFeatureFacePicked, this,
+        [this](const QString& modelId, int faceIndex) {
+            RobotCommandTpCadFeaturePicked picked;
+            picked.modelId = modelId;
+            picked.faceIndex = faceIndex;
+            publishMessage(
+                RobotMessageTopics::CommandTpCadFeaturePicked(),
+                RobotPropertyPayload::make(QStringLiteral("cadFeaturePicked"), picked));
+        });
+}
+
+void RobotModelViewerModule::bindDeviceMessageBus()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus)
+    {
+        return;
+    }
+
+    // 载荷只带 armId，真对象在此按 ID 解析，故设备句柄从不上总线。
+    const auto resolveArm = [this](const RobotArmDeviceRef& ref) {
+        return deviceRegistry_ ? deviceRegistry_->armDevice(ref.armId) : nullptr;
+    };
+
+    const auto publishEndEffector = [this](const std::shared_ptr<RobotArmDevice>& arm, const RobotArmFrameSet& frameSet) {
+        RobotArmBasicEndEffectorUpdate update;
+        update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+        updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
+    };
+
+    bus->subscribeTyped<RobotArmDeviceState>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmReady()),
+        [this, resolveArm, publishEndEffector](const RobotArmDeviceState& state) {
+            const std::shared_ptr<RobotArmDevice> arm = resolveArm(state.arm);
+            if (!arm)
+            {
+                return;
+            }
+            displayArmDevice(arm);
+            showPropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state.arm));
+            syncArmFrameAxes(state.arm.armId, arm, state.frameSet);
+            publishEndEffector(arm, state.frameSet);
+        });
+    bus->subscribeTyped<RobotArmDeviceState>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmUpdated()),
+        [this, resolveArm, publishEndEffector](const RobotArmDeviceState& state) {
+            const std::shared_ptr<RobotArmDevice> arm = resolveArm(state.arm);
+            if (!arm)
+            {
+                return;
+            }
+            updateArmDevice(arm);
+            publishEndEffector(arm, state.frameSet);
+            syncArmFrameAxes(state.arm.armId, arm, state.frameSet);
+        });
+    bus->subscribeTyped<RobotArmDeviceRef>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmRemoved()),
+        [this](const RobotArmDeviceRef& ref) {
+            clearArmFrameAxes(ref.armId);
+            removeArmDevice(ref.armId);
+        });
+    bus->subscribeTyped<RobotArmJointState>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmSimulationPose()),
+        [this, resolveArm](const RobotArmJointState& state) {
+            const std::shared_ptr<RobotArmDevice> arm = resolveArm(state.arm);
+            if (!arm)
+            {
+                return;
+            }
+            updateArmSimulationPose(arm, state.frameSet);
+        });
+    bus->subscribeTyped<RobotArmDeviceState>(
+        RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmFrameSetChanged()),
+        [this, resolveArm, publishEndEffector](const RobotArmDeviceState& state) {
+            const std::shared_ptr<RobotArmDevice> arm = resolveArm(state.arm);
+            syncArmFrameAxes(state.arm.armId, arm, state.frameSet);
+            if (arm && arm->id() == state.arm.armId)
+            {
+                updateArmDevice(arm);
+                publishEndEffector(arm, state.frameSet);
+            }
+        });
+
+    bus->subscribe(
+        RobotMessageTopics::ScenePoseWaypointUpdated(),
+        [this](const RobotMessageEnvelope& envelope) {
+            RobotPoseWaypointData data;
+            if (envelope.payload.tryGet(data))
+            {
+                if (!data.name.isEmpty())
+                {
+                    displayPoseWaypoint(data.id, data.name, data.poseMeters, data.armId);
+                }
+                else if (!data.id.isEmpty())
+                {
+                    displayPoseWaypoint(data.id, data.id, data.poseMeters, data.armId);
+                }
+                return;
+            }
+            QString id;
+            if (envelope.payload.tryGet(id))
+            {
+                removePoseWaypoint(id);
+            }
+        });
+    bus->subscribeTyped<QString>(
+        RobotMessageTopics::PoseWaypointActivated(),
+        [this](const QString& id) { selectPoseWaypoint(id); });
+    bus->subscribe(
+        RobotMessageTopics::InstructionSelectionCleared(),
+        [this](const RobotMessageEnvelope&) { onInstructionSelectionCleared(); });
+    bus->subscribeTyped<bool>(
+        RobotMessageTopics::ProgramTrajectoryRecording(),
+        [this](const bool& enabled) { setProgramTrajectoryRecording(enabled); });
+    bus->subscribe(
+        RobotMessageTopics::ProgramTrajectoryCleared(),
+        [this](const RobotMessageEnvelope&) { clearProgramTrajectory(); });
+
+    // 发布侧：视口里的编辑与播放控制。
+    connect(this, &RobotModelViewerModule::poseWaypointTransformed, this,
+        [this](const QString& id, const Pose6d& poseMeters, const QString& armId) {
+            RobotPoseWaypointData data;
+            data.id = id;
+            data.poseMeters = poseMeters;
+            data.armId = armId;
+            publishMessage(
+                RobotMessageTopics::PoseWaypointTransformed(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, data));
+        });
+    connect(this, &RobotModelViewerModule::poseWaypointSelected, this,
+        [this](const QString& id) {
+            publishMessage(
+                RobotMessageTopics::PoseWaypointSelected(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, id));
+        });
+    connect(this, &RobotModelViewerModule::viewportSelectionCleared, this,
+        [this]() {
+            publishMessage(
+                RobotMessageTopics::ViewportSelectionCleared(),
+                RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+        });
+    connect(this, &RobotModelViewerModule::armJointsEdited, this,
+        [this](const std::shared_ptr<RobotArmDevice>& arm) {
+            if (!arm)
+            {
+                return;
+            }
+            RobotArmJointState state;
+            state.arm.armId = arm->id();
+            state.arm.armName = arm->name();
+            state.jointValues = arm->jointValues();
+            publishMessage(
+                RobotMessageTopics::armTopic(state.arm.armId, RobotMessageTopics::ArmJointsEdited()),
+                RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, state));
+        });
+    connect(this, &RobotModelViewerModule::programPlayRequested, this, [this]() {
+        publishMessage(RobotMessageTopics::ProgramPlay(), RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+    });
+    connect(this, &RobotModelViewerModule::programPauseRequested, this, [this]() {
+        publishMessage(RobotMessageTopics::ProgramPause(), RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+    });
+    connect(this, &RobotModelViewerModule::programStopRequested, this, [this]() {
+        publishMessage(RobotMessageTopics::ProgramStop(), RobotPropertyPayload::make(RobotPropertyPageIds::Empty, QString()));
+    });
+    connect(this, &RobotModelViewerModule::programPlaybackSpeedChanged, this, [this](double speed) {
+        publishMessage(RobotMessageTopics::ProgramSpeed(), RobotPropertyPayload::make(RobotPropertyPageIds::Empty, speed));
+    });
+
+    // 数据管理器面板由本模块持有，其设备操作转成总线消息供设备库消费。
+    if (dataManagerWidget_)
+    {
+        connect(dataManagerWidget_, &RobotDataManagerWidget::deviceObjectActivated, this,
+            [this](const QString& objectId) {
+                publishMessage(
+                    RobotMessageTopics::DataDeviceActivated(),
+                    RobotPropertyPayload::make(RobotPropertyPageIds::Empty, objectId));
+            });
+        connect(dataManagerWidget_, &RobotDataManagerWidget::deviceObjectDeleteRequested, this,
+            [this](const QString& objectId) {
+                publishMessage(
+                    RobotMessageTopics::DataDeviceDeleteRequested(),
+                    RobotPropertyPayload::make(RobotPropertyPageIds::Empty, objectId));
+            });
+    }
+}
+
 void RobotModelViewerModule::setDataManager(RobotDataManager* manager)
 {
     dataManager_ = manager;
@@ -710,6 +1219,7 @@ void RobotModelViewerModule::setDataManager(RobotDataManager* manager)
 
 void RobotModelViewerModule::setDeviceRegistry(RobotDeviceRegistry* registry)
 {
+    deviceRegistry_ = registry;
     if (osgViewer_)
     {
         osgViewer_->setDeviceRegistry(registry);
@@ -1053,6 +1563,18 @@ bool RobotModelViewerModule::showPointCloudModel(
 
     refreshSceneObjects();
     return true;
+}
+
+void RobotModelViewerModule::displayPointCloudById(const QString& modelId)
+{
+    if (modelId.isEmpty() || !dataManager_)
+    {
+        return;
+    }
+
+    const std::shared_ptr<RobotPointCloudModel> model =
+        std::dynamic_pointer_cast<RobotPointCloudModel>(dataManager_->pointCloudModel(modelId));
+    displayPointCloudModel(model);
 }
 
 void RobotModelViewerModule::displayPointCloudModel(const std::shared_ptr<RobotPointCloudModel>& model)

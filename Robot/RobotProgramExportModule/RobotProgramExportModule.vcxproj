@@ -67,6 +67,9 @@
     <ProjectReference Include="..\RobotFrontendBase\RobotFrontendBase.vcxproj">
       <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000001}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\RobotMessageBus\RobotMessageBus.vcxproj">
+      <Project>{A9C8E7F6-D5E4-4321-B0A9-876543210FED}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\RobotKinematics\RobotKinematics.vcxproj">
       <Project>{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}</Project>
     </ProjectReference>
@@ -86,7 +89,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotProgramExport\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotProgramExport\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -95,7 +98,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotProgramExport\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotProgramExport\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

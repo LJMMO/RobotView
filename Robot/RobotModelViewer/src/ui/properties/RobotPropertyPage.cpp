@@ -22,3 +22,13 @@ bool RobotPropertyPage::load(const RobotPropertyPayload& payload)
     Q_UNUSED(payload);
     return false;
 }
+
+void RobotPropertyPage::clear()
+{
+    baselinePayload_ = RobotPropertyPayload();
+}
+
+void RobotPropertyPage::setBaselinePayload(const RobotPropertyPayload& payload)
+{
+    baselinePayload_ = payload;
+}

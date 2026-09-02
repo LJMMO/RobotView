@@ -8,15 +8,15 @@
 #include <QMetaType>
 #include <QVector>
 
-enum class ROBOTKINEMATICS_API RobotArmFrameKind
+enum class RobotArmFrameKind
 {
     User = 0,
     Tool = 1,
 };
 
-QString ROBOTKINEMATICS_API robotArmFrameKindLabel(RobotArmFrameKind kind);
+ROBOTKINEMATICS_API QString robotArmFrameKindLabel(RobotArmFrameKind kind);
 
-struct ROBOTKINEMATICS_API RobotArmFrameEntry
+struct RobotArmFrameEntry
 {
     QString id;
     QString name;

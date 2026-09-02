@@ -1,0 +1,4 @@
+Unknown test function: 'duplicateRegistrationRejected'. Possible matches:
+
+E:\Robot\bin\x64d\RobotPropertyFrameworkTest.exe -functions
+lists all available test functions.

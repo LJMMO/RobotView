@@ -153,15 +153,13 @@ void RobotSignalPanelWidget::onAddSession()
         return;
     }
 
-    RobotSignalGraph graph = engine_->graph();
+    const RobotSignalGraph graph = engine_->graph();
     RobotCommSession session;
     session.id = newId();
     session.name = tr("PLC-%1").arg(graph.sessions.size() + 1);
     session.driver = QStringLiteral("ModbusTcp");
     session.host = QStringLiteral("127.0.0.1");
     session.port = 502;
-    graph.sessions.push_back(session);
-    engine_->setGraph(graph);
     editSession(session);
 }
 
@@ -185,8 +183,6 @@ void RobotSignalPanelWidget::onAddEndpoint()
     endpoint.name = tr("点-%1").arg(graph.endpoints.size() + 1);
     endpoint.address = QStringLiteral("100");
     endpoint.pushKey = endpoint.id;
-    graph.endpoints.push_back(endpoint);
-    engine_->setGraph(graph);
     editEndpoint(endpoint);
 }
 
@@ -197,15 +193,13 @@ void RobotSignalPanelWidget::onAddVirtual()
         return;
     }
 
-    RobotSignalGraph graph = engine_->graph();
+    const RobotSignalGraph graph = engine_->graph();
     RobotVirtualSignal signal;
     signal.id = newId();
     signal.name = tr("SIG-%1").arg(graph.virtualSignals.size() + 1);
     signal.origin = RobotVirtualSignalOrigin::Manual;
     signal.syncMode = RobotVirtualSignalSyncMode::Manual;
     signal.dataType = RobotCommDataType::Bool;
-    graph.virtualSignals.push_back(signal);
-    engine_->setGraph(graph);
     editVirtualSignal(signal);
 }
 

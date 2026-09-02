@@ -6,15 +6,15 @@
 #include "model/RobotWorldFloorGrid.h"
 #include "simulation/RobotArmFrameSet.h"
 #include "simulation/RobotMotionInstruction.h"
-#include "ui/RobotPropertyPayload.h"
-#include "ui/RobotPropertySelection.h"
+#include "msg/RobotPropertyPayload.h"
+#include "msg/RobotPropertySelection.h"
 #include "ui/osg/RobotOsgModelInfo.h"
+#include "ui/osg/RobotViewportState.h"
 #include "ui/properties/RobotPropertyPayloadTypes.h"
 
 void robotRegisterPropertyMetaTypes()
 {
-    qRegisterMetaType<RobotPropertyPayload>("RobotPropertyPayload");
-    qRegisterMetaType<RobotPropertySelection>("RobotPropertySelection");
+    // RobotPropertyPayload / RobotPropertySelection 由 RobotMessageBus 构造时注册。
     qRegisterMetaType<RobotWorldFloorGridParams>("RobotWorldFloorGridParams");
     qRegisterMetaType<RobotOsgModelInfo>("RobotOsgModelInfo");
     qRegisterMetaType<RobotOsgModelPreviewData>("RobotOsgModelPreviewData");
@@ -32,5 +32,10 @@ void robotRegisterPropertyMetaTypes()
     qRegisterMetaType<RobotSignalBindingData>("RobotSignalBindingData");
     qRegisterMetaType<RobotVirtualSignalData>("RobotVirtualSignalData");
     qRegisterMetaType<RobotArmBasicEndEffectorUpdate>("RobotArmBasicEndEffectorUpdate");
+    qRegisterMetaType<RobotArmDeviceRef>("RobotArmDeviceRef");
+    qRegisterMetaType<RobotArmDeviceState>("RobotArmDeviceState");
+    qRegisterMetaType<RobotArmJointState>("RobotArmJointState");
+    qRegisterMetaType<RobotPoseWaypointData>("RobotPoseWaypointData");
+    qRegisterMetaType<RobotViewportState>("RobotViewportState");
     qRegisterMetaType<std::shared_ptr<RobotArmDevice>>("std::shared_ptr<RobotArmDevice>");
 }

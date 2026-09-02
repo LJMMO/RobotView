@@ -6,25 +6,31 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>7ACC3024-5984-475A-8998-F0B41E775B34</UniqueIdentifier>
+      <UniqueIdentifier>8651137D-2BBA-4605-B485-B30BE982B807</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>1406D145-3FC1-4EEE-8301-F5E4575BF609</UniqueIdentifier>
+      <UniqueIdentifier>CE7ABCC8-DFDB-49C6-8429-4994307CFA54</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\ui\properties">
+      <UniqueIdentifier>1304D09B-80F7-45C9-8A2F-5594F2511EA9</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>F90E686B-19CE-479E-A7F5-0B37A51550C6</UniqueIdentifier>
+      <UniqueIdentifier>AD296BF7-437A-4D74-98B2-152422116A2D</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>19A0B450-EBAE-4445-9F88-8EA9C12CBB44</UniqueIdentifier>
+      <UniqueIdentifier>71595D85-9986-47DF-84FF-9CA47DCB93A9</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="inc\io\RobotAppLogger.h">
       <Filter>Header Files\io</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\ui\properties\RobotSharedPropertyPayloadTypes.h">
+      <Filter>Header Files\ui\properties</Filter>
     </ClInclude>
     <QtMoc Include="inc\ui\RobotAppSettingsDialog.h">
       <Filter>Header Files\ui</Filter>
@@ -50,15 +56,6 @@
     <ClInclude Include="inc\ui\RobotPropertyPageIds.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
-    <ClInclude Include="inc\ui\RobotPropertyPayload.h">
-      <Filter>Header Files\ui</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\ui\RobotPropertySelection.h">
-      <Filter>Header Files\ui</Filter>
-    </ClInclude>
-    <QtMoc Include="inc\ui\RobotSelectionBroker.h">
-      <Filter>Header Files\ui</Filter>
-    </QtMoc>
     <ClInclude Include="inc\ui\RobotWorkspaceModule.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
@@ -89,9 +86,6 @@
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotMenuBar.cpp">
-      <Filter>Source Files\ui</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotSelectionBroker.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotWorkspaceModule.cpp">

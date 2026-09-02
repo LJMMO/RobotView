@@ -1,0 +1,3 @@
+duplicateRegistrationRejected()
+unknownPageReturnsNull()
+emptyPageRegisteredAfterInit()

@@ -1,0 +1,2 @@
+********* Start testing of TestPropertyPageRegistry *********
+Config: Using QtTest library 5.14.2, Qt 5.14.2 (x86_64-little_endian-llp64 shared (dynamic) debug build; by MSVC 2017)

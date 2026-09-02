@@ -65,6 +65,36 @@ RobotOsgViewToolbar::RobotOsgViewToolbar(QWidget* parent)
         layout->addWidget(button);
     };
 
+    auto* undoRedoSeparator = new QWidget;
+    undoRedoSeparator->setFixedWidth(8);
+    layout->addWidget(undoRedoSeparator);
+
+    undoButton_ = new QToolButton;
+    undoButton_->setIcon(QIcon(QString::fromUtf8(kResourcePrefix) + QStringLiteral("osg_undo.svg")));
+    undoButton_->setIconSize(kIconSize);
+    undoButton_->setToolTip(tr("撤销"));
+    undoButton_->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    undoButton_->setAutoRaise(false);
+    undoButton_->setEnabled(false);
+    undoButton_->setCursor(Qt::PointingHandCursor);
+    connect(undoButton_, &QToolButton::clicked, this, &RobotOsgViewToolbar::undoRequested);
+    layout->addWidget(undoButton_);
+
+    redoButton_ = new QToolButton;
+    redoButton_->setIcon(QIcon(QString::fromUtf8(kResourcePrefix) + QStringLiteral("osg_redo.svg")));
+    redoButton_->setIconSize(kIconSize);
+    redoButton_->setToolTip(tr("重做"));
+    redoButton_->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    redoButton_->setAutoRaise(false);
+    redoButton_->setEnabled(false);
+    redoButton_->setCursor(Qt::PointingHandCursor);
+    connect(redoButton_, &QToolButton::clicked, this, &RobotOsgViewToolbar::redoRequested);
+    layout->addWidget(redoButton_);
+
+    auto* viewSeparator = new QWidget;
+    viewSeparator->setFixedWidth(8);
+    layout->addWidget(viewSeparator);
+
     addButton("osg_view_front.svg", tr("前视"), &RobotOsgViewToolbar::viewFrontRequested);
     addButton("osg_view_back.svg", tr("后视"), &RobotOsgViewToolbar::viewBackRequested);
     addButton("osg_view_left.svg", tr("左视"), &RobotOsgViewToolbar::viewLeftRequested);
@@ -94,4 +124,36 @@ RobotOsgViewToolbar::RobotOsgViewToolbar(QWidget* parent)
 void RobotOsgViewToolbar::applyTheme()
 {
     setStyleSheet(toolbarStyleSheet(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme())));
+}
+
+void RobotOsgViewToolbar::setUndoEnabled(bool enabled)
+{
+    if (undoButton_)
+    {
+        undoButton_->setEnabled(enabled);
+    }
+}
+
+void RobotOsgViewToolbar::setRedoEnabled(bool enabled)
+{
+    if (redoButton_)
+    {
+        redoButton_->setEnabled(enabled);
+    }
+}
+
+void RobotOsgViewToolbar::setUndoToolTip(const QString& text)
+{
+    if (undoButton_)
+    {
+        undoButton_->setToolTip(text);
+    }
+}
+
+void RobotOsgViewToolbar::setRedoToolTip(const QString& text)
+{
+    if (redoButton_)
+    {
+        redoButton_->setToolTip(text);
+    }
 }

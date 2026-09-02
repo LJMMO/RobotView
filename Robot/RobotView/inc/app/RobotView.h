@@ -9,6 +9,7 @@
 #include <QList>
 #include <QString>
 
+class QAction;
 class QCloseEvent;
 class QDockWidget;
 class QTabWidget;
@@ -36,7 +37,8 @@ private:
     bool promptSaveDocumentIfNeeded(RobotDocument* document);
     bool saveDocument(RobotDocument* document, const QString& filePath);
     void refreshDocumentTabTitle(RobotDocument* document);
-    void setupModules();
+    void createInitialDocument();
+    void activateDocumentAt(int index);
     void onDocumentTabChanged(int index);
     void onThemeSelected(RobotAppTheme::ThemeId theme);
     void onOpenSettings();
@@ -53,12 +55,16 @@ private:
     void updateWindowTitleForProject();
     void bindDocumentSignals(RobotDocument* document);
     void attachLogPanelToDocument(RobotDocument* document);
+    void setupEditMenu();
+    void updateUndoActionsForCurrentDocument();
 
     Ui::RobotViewClass ui;
 
     RobotLogPanelWidget* logPanel_ = nullptr;
     RobotMenuBar* pageMenuBar_ = nullptr;
     QTabWidget* documentTabs_ = nullptr;
+    QAction* undoAction_ = nullptr;
+    QAction* redoAction_ = nullptr;
     QList<RobotDocument*> documents_;
 };
 

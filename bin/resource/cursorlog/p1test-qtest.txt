@@ -1,0 +1,11 @@
+********* Start testing of TestMessageBus *********
+Config: Using QtTest library 5.14.2, Qt 5.14.2 (x86_64-little_endian-llp64 shared (dynamic) debug build; by MSVC 2017)
+PASS   : TestMessageBus::initTestCase()
+PASS   : TestMessageBus::typedSubscribeInvokesHandler()
+PASS   : TestMessageBus::typedSubscribeIgnoresMismatchedPayload()
+PASS   : TestMessageBus::publishFillsEnvelopeMetadata()
+PASS   : TestMessageBus::topicWildcardMatching()
+PASS   : TestMessageBus::unsubscribeStopsDelivery()
+PASS   : TestMessageBus::cleanupTestCase()
+Totals: 7 passed, 0 failed, 0 skipped, 0 blacklisted, 2ms
+********* Finished testing of TestMessageBus *********

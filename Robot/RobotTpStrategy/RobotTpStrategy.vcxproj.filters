@@ -6,17 +6,17 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\planning">
-      <UniqueIdentifier>E6979003-DE81-4FC8-8409-FFB4B329CD7E</UniqueIdentifier>
+      <UniqueIdentifier>3E81CB73-4EF5-4CD9-A606-BB60E5FC8CEB</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\planning">
-      <UniqueIdentifier>95842AEA-E5E6-45B2-A373-27B31B5C9194</UniqueIdentifier>
+      <UniqueIdentifier>BAE921E0-7324-4C53-8E9A-777983B38378</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\planning\strategies">
-      <UniqueIdentifier>1FEB1EA9-867E-432C-8CAB-A8DA24CD72B6</UniqueIdentifier>
+      <UniqueIdentifier>A4AAAC31-A53E-49D6-9294-189E78315D17</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

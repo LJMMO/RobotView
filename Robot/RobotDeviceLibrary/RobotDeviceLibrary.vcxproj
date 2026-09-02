@@ -65,6 +65,12 @@
     <ProjectReference Include="..\RobotBackend\RobotBackend.vcxproj">
       <Project>{D1454F1E-7F1A-4EE2-9B52-50B32A7F6A11}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\RobotMessageBus\RobotMessageBus.vcxproj">
+      <Project>{A9C8E7F6-D5E4-4321-B0A9-876543210FED}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\RobotApplicationServices\RobotApplicationServices.vcxproj">
+      <Project>{B7E6D5C4-A3B2-4012-9F8E-76543210ABCD}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\RobotFrontendBase\RobotFrontendBase.vcxproj">
       <Project>{C2E5A1F0-1111-4A2B-8C3D-000000000001}</Project>
     </ProjectReference>
@@ -94,7 +100,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -103,7 +109,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

@@ -2,6 +2,9 @@
 
 #include "comm/RobotCommGatewayClient.h"
 
+#include <QCoreApplication>
+#include <QtConcurrentRun>
+
 RobotSignalBindingEngine::RobotSignalBindingEngine(
     RobotCommGatewayClient* gatewayClient,
     QObject* parent)
@@ -10,11 +13,6 @@ RobotSignalBindingEngine::RobotSignalBindingEngine(
 {
     if (gatewayClient_)
     {
-        connect(
-            gatewayClient_,
-            &RobotCommGatewayClient::endpointValueChanged,
-            this,
-            &RobotSignalBindingEngine::onGatewayEndpointValueChanged);
         connect(
             gatewayClient_,
             &RobotCommGatewayClient::endpointValuesBatchChanged,
@@ -475,15 +473,6 @@ QVariant RobotSignalBindingEngine::cachedObjectValue(const QString& objectId) co
     return QVariant();
 }
 
-void RobotSignalBindingEngine::onGatewayEndpointValueChanged(
-    const QString& endpointId,
-    const QVariant& value)
-{
-    virtualValues_.insert(endpointId, value);
-    emit endpointValueChanged(endpointId, value);
-    applyPhysicalAutoSync(endpointId, value);
-}
-
 void RobotSignalBindingEngine::onGatewayEndpointValuesBatchChanged(
     const QHash<QString, QVariant>& values)
 {
@@ -676,9 +665,42 @@ bool RobotSignalBindingEngine::writePhysicalLive(
     {
         return false;
     }
-    virtualValues_.insert(endpoint.id, filled);
+    {
+        std::lock_guard<std::mutex> guard(virtualValuesMutex_);
+        virtualValues_.insert(endpoint.id, filled);
+    }
     emit endpointValueChanged(endpoint.id, filled);
     return true;
+}
+
+void RobotSignalBindingEngine::readPhysicalLiveAsync(
+    const RobotPhysicalEndpoint& endpoint,
+    const std::function<void(bool ok, const QVariant& value, const QString& error)>& callback)
+{
+    QtConcurrent::run([this, endpoint, callback]() {
+        QVariant value;
+        QString error;
+        const bool ok = readPhysicalLive(endpoint, &value, &error);
+        QMetaObject::invokeMethod(
+            qApp,
+            [callback, ok, value, error]() { callback(ok, value, error); },
+            Qt::QueuedConnection);
+    });
+}
+
+void RobotSignalBindingEngine::writePhysicalLiveAsync(
+    const RobotPhysicalEndpoint& endpoint,
+    const QVariant& value,
+    const std::function<void(bool ok, const QString& error)>& callback)
+{
+    QtConcurrent::run([this, endpoint, value, callback]() {
+        QString error;
+        const bool ok = writePhysicalLive(endpoint, value, &error);
+        QMetaObject::invokeMethod(
+            qApp,
+            [callback, ok, error]() { callback(ok, error); },
+            Qt::QueuedConnection);
+    });
 }
 
 bool RobotSignalBindingEngine::readPhysicalEndpoint(

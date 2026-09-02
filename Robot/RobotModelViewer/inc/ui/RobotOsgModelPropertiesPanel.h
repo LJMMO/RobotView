@@ -2,7 +2,7 @@
 #define _ROBOTVIEW_OSG_MODEL_PROPERTIES_PANEL_H_
 #include "RobotExport.h"
 
-#include "ui/RobotPropertyPayload.h"
+#include "msg/RobotPropertyPayload.h"
 
 #include <QHash>
 #include <QWidget>
@@ -23,6 +23,9 @@ public slots:
     void showSelection(const RobotPropertyPayload& payload);
     void updateSelection(const RobotPropertyPayload& payload);
     void clearSelection();
+    void applyPropertyMutation(const RobotPropertyPayload& payload);
+
+    RobotPropertyPage* pageForId(const QString& pageId) const;
 
 signals:
     void propertyCommitted(const RobotPropertyPayload& payload);

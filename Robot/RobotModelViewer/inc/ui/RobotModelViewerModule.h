@@ -10,9 +10,11 @@
 #include "simulation/RobotMotionInstruction.h"
 #include "simulation/RobotArmFrameSet.h"
 #include "comm/RobotCommTypes.h"
-#include "ui/RobotPropertyPayload.h"
-#include "ui/RobotPropertySelection.h"
+#include "msg/RobotPropertyPayload.h"
+#include "msg/RobotPropertySelection.h"
+#include "msg/RobotUndoManager.h"
 #include "ui/RobotWorkspaceModule.h"
+#include "ui/osg/RobotViewportState.h"
 #include "workspace/RobotOcctWorkspace.h"
 
 #include <QString>
@@ -36,6 +38,7 @@ class ROBOTMODELVIEWER_API RobotTrajectoryPlanningPanel;
 class ROBOTPCL_API RobotPointCloudModel;
 class QShortcut;
 struct ROBOTMODELVIEWER_API RobotOsgModelInfo;
+struct ROBOTMODELVIEWER_API RobotViewportState;
 
 // 三维预览功能模块：提供 OSG 三维中心页面，以及「属性」「数据管理器」停靠面板。
 class ROBOTMODELVIEWER_API RobotModelViewerModule : public QWidget, public RobotWorkspaceModule
@@ -58,6 +61,7 @@ public:
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
     void setDataManager(RobotDataManager* manager) override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void activate() override;
     void deactivate() override;
     void applyThemeToModule() override;
@@ -72,6 +76,7 @@ public:
     void setViewportDisplayMode(ViewportDisplayMode mode);
     void setImagePreviewAvailable(bool available);
     void displayPointCloudModel(const std::shared_ptr<RobotPointCloudModel>& model);
+    void displayPointCloudById(const QString& modelId);
     void displayArmDevice(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
     void updateArmDevice(const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm);
     void removeArmDevice(const QString& deviceId);
@@ -108,6 +113,9 @@ public:
     const RobotOcctWorkspace& occtWorkspace() const { return occtWorkspace_; }
     void syncSceneModelsToBackend();
     void setDeviceRegistry(class ROBOTKINEMATICS_API RobotDeviceRegistry* registry);
+    void setUndoManager(RobotUndoManager* manager);
+    void setActiveArmIdProvider(std::function<QString()> provider);
+    RobotPropertyPayload propertyCommitBaseline(const QString& pageId) const;
 
 signals:
     void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
@@ -138,6 +146,21 @@ private slots:
     void onClearSceneRequested();
     void onViewportModelSelected(const RobotOsgModelInfo& info);
     void onViewportModelSelectionCleared();
+    void onPropertyPayloadCommitted(const RobotPropertyPayload& payload);
+    void onUndoMutationApplied(const QString& topic, const RobotPropertyPayload& payload);
+    void recordPoseWaypointTransformUndo(
+        const QString& id,
+        const Pose6d& beforePose,
+        const Pose6d& afterPose,
+        const QString& armId);
+    void recordArmJointsUndo(
+        const QString& armId,
+        const std::vector<double>& beforeJoints,
+        const std::vector<double>& afterJoints);
+    void recordViewportUndo(
+        const RobotViewportState& before,
+        const RobotViewportState& after,
+        RobotViewportUndoMerge merge = RobotViewportUndoMerge::Discrete);
     void onComputeNormalsRequested(
         const QString& cloudModelId,
         int blockIndex,
@@ -156,6 +179,11 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    /// 订阅属性选中并把属性页提交发布回总线；属性宿主由本模块持有，故订阅落在这里。
+    void bindMessageBus();
+    void bindDeviceMessageBus();
+    void bindUndoManager();
+    void syncViewportUndoRedoToolbar();
     void setupViewportModeBar(QVBoxLayout* pageLayout);
     void applyViewportDisplayMode();
     void applyViewportPageTheme();
@@ -198,6 +226,12 @@ private:
     RobotOcctWorkspace occtWorkspace_;
     QMap<QString, QStringList> armFrameAxisIds_;
     std::function<RobotArmFrameSet()> activeFrameSetProvider_;
+    // Tier 2 载荷只带 armId，按 ID 解析设备对象靠这份注册表。
+    class ROBOTKINEMATICS_API RobotDeviceRegistry* deviceRegistry_ = nullptr;
+    RobotUndoManager* undoManager_ = nullptr;
+    std::function<QString()> activeArmIdProvider_;
+    bool messageBusBound_ = false;
+    bool undoManagerBound_ = false;
 };
 
 #endif // _ROBOTMODELVIEWER_MODULE_H_

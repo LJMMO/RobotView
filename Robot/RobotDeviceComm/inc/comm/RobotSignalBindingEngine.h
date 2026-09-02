@@ -9,6 +9,9 @@
 #include <QSet>
 #include <QVariant>
 
+#include <functional>
+#include <mutex>
+
 class RobotCommGatewayClient;
 
 class ROBOTDEVICECOMM_API RobotSignalBindingEngine : public QObject
@@ -46,7 +49,14 @@ public:
     bool setObjectValue(const QString& objectId, const QVariant& value, QString* errorMessage = nullptr);
     bool readLiveValue(const QString& objectId, QVariant* value, QString* errorMessage = nullptr);
     bool readPhysicalLive(const RobotPhysicalEndpoint& endpoint, QVariant* value, QString* errorMessage = nullptr);
+    void readPhysicalLiveAsync(
+        const RobotPhysicalEndpoint& endpoint,
+        const std::function<void(bool ok, const QVariant& value, const QString& error)>& callback);
     bool writePhysicalLive(const RobotPhysicalEndpoint& endpoint, const QVariant& value, QString* errorMessage = nullptr);
+    void writePhysicalLiveAsync(
+        const RobotPhysicalEndpoint& endpoint,
+        const QVariant& value,
+        const std::function<void(bool ok, const QString& error)>& callback);
     bool readVirtualSignal(const QString& signalName, QVariant* value, QString* errorMessage = nullptr);
     bool waitConditionMet(const QString& signalName, bool expectedValue, QString* errorMessage = nullptr);
     bool waitRegisterEqual(const QString& signalName, int expectedValue, QString* errorMessage = nullptr);
@@ -64,7 +74,6 @@ signals:
     void statusMessage(const QString& message);
 
 private slots:
-    void onGatewayEndpointValueChanged(const QString& endpointId, const QVariant& value);
     void onGatewayEndpointValuesBatchChanged(const QHash<QString, QVariant>& values);
 
 private:
@@ -93,6 +102,7 @@ private:
 
     RobotCommGatewayClient* gatewayClient_ = nullptr;
     RobotSignalGraph graph_;
+    mutable std::mutex virtualValuesMutex_;
     QHash<QString, QVariant> virtualValues_;
 };
 

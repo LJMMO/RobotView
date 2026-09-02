@@ -6,20 +6,26 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\comm">
-      <UniqueIdentifier>56D64BCF-DA40-469D-9480-7F30F0CD8634</UniqueIdentifier>
+      <UniqueIdentifier>C866E000-D955-4F93-9DB2-BF29AC9ED9B0</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\comm">
-      <UniqueIdentifier>B3BC5015-31DF-4717-ACF9-3648F7F37F12</UniqueIdentifier>
+      <UniqueIdentifier>0FB1788E-5413-4B6E-B14E-BCE6D5FE1893</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="inc\comm\RobotCommGatewayClient.h">
       <Filter>Header Files\comm</Filter>
     </QtMoc>
+    <QtMoc Include="inc\comm\RobotCommPushReader.h">
+      <Filter>Header Files\comm</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\comm\RobotCommRpcChannel.h">
+      <Filter>Header Files\comm</Filter>
+    </ClInclude>
     <ClInclude Include="inc\comm\RobotCommTypes.h">
       <Filter>Header Files\comm</Filter>
     </ClInclude>
@@ -32,6 +38,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\comm\RobotCommGatewayClient.cpp">
+      <Filter>Source Files\comm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\comm\RobotCommPushReader.cpp">
+      <Filter>Source Files\comm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\comm\RobotCommRpcChannel.cpp">
       <Filter>Source Files\comm</Filter>
     </ClCompile>
     <ClCompile Include="src\comm\RobotCommTypes.cpp">

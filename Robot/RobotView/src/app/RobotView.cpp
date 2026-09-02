@@ -1,12 +1,17 @@
 #include "app/RobotView.h"
 
 #include "app/RobotDocument.h"
+#include "app/RobotProjectFileHelper.h"
+#include "msg/RobotMessageBus.h"
+#include "msg/RobotMessageTopics.h"
+#include "msg/RobotPropertyPayload.h"
+#include "msg/RobotUndoManager.h"
+#include "events/RobotCommandEvents.h"
 #include "ui/RobotMenuBar.h"
 #include "ui/RobotLogPanelWidget.h"
 #include "app/RobotAppSettings.h"
 #include "ui/RobotAppSettingsDialog.h"
 #include "ui/RobotAppTheme.h"
-#include "ui/RobotModelViewerModule.h"
 #include "io/RobotAppLogger.h"
 
 #include <QActionGroup>
@@ -16,6 +21,8 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMenu>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QPointer>
 #include <QStatusBar>
@@ -74,7 +81,7 @@ RobotView::RobotView(QWidget* parent)
     // 工作区固定为三维预览，不在菜单栏显示「三维预览」切换项。
     pageMenuBar_->installOn(ui.menuBar, false);
 
-    setupModules();
+    createInitialDocument();
 
     connect(ui.actionExit, &QAction::triggered, this, &QWidget::close);
     connect(ui.actionNewProject, &QAction::triggered, this, &RobotView::onNewProject);
@@ -116,6 +123,7 @@ RobotView::RobotView(QWidget* parent)
     connect(ui.actionThemeBlack, &QAction::triggered, this, [this]() {
         onThemeSelected(RobotAppTheme::ThemeId::Black);
     });
+    setupEditMenu();
     connect(ui.actionOpenSettings, &QAction::triggered, this, &RobotView::onOpenSettings);
     connect(
         &RobotAppSettings::instance(),
@@ -181,6 +189,13 @@ void RobotView::bindDocumentSignals(RobotDocument* document)
             }
         },
         Qt::QueuedConnection);
+
+    if (RobotUndoManager* undo = document->undoManager())
+    {
+        connect(undo, &RobotUndoManager::undoRedoChanged, this, [this]() {
+            updateUndoActionsForCurrentDocument();
+        });
+    }
 }
 
 RobotDocument* RobotView::createDocument()
@@ -224,32 +239,64 @@ void RobotView::attachLogPanelToDocument(RobotDocument* document)
     document->attachSharedLogPanel(logPanel_);
 }
 
-void RobotView::setCurrentDocument(RobotDocument* document)
+void RobotView::setupEditMenu()
 {
-    if (!documentTabs_ || !document)
-    {
-        return;
-    }
-
-    const int index = documents_.indexOf(document);
-    if (index < 0)
-    {
-        return;
-    }
-
-    if (documentTabs_->currentIndex() != index)
-    {
-        documentTabs_->setCurrentIndex(index);
-        return;
-    }
-
-    pageMenuBar_->setDockWindow(document->window());
-    attachLogPanelToDocument(document);
-    document->activate();
-    updateWindowTitleForProject();
+    QMenu* editMenu = ui.menuBar->addMenu(tr("编辑"));
+    undoAction_ = editMenu->addAction(tr("撤销"));
+    undoAction_->setShortcut(QKeySequence::Undo);
+    redoAction_ = editMenu->addAction(tr("重做"));
+    redoAction_->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Y));
+    connect(undoAction_, &QAction::triggered, this, [this]() {
+        if (RobotDocument* document = currentDocument())
+        {
+            if (RobotUndoManager* undo = document->undoManager())
+            {
+                undo->undo(document->messageBus());
+            }
+        }
+    });
+    connect(redoAction_, &QAction::triggered, this, [this]() {
+        if (RobotDocument* document = currentDocument())
+        {
+            if (RobotUndoManager* undo = document->undoManager())
+            {
+                undo->redo(document->messageBus());
+            }
+        }
+    });
+    updateUndoActionsForCurrentDocument();
 }
 
-void RobotView::onDocumentTabChanged(int index)
+void RobotView::updateUndoActionsForCurrentDocument()
+{
+    RobotUndoManager* undo = currentDocument() ? currentDocument()->undoManager() : nullptr;
+    if (undoAction_)
+    {
+        undoAction_->setEnabled(undo && undo->canUndo());
+        if (undo && undo->canUndo())
+        {
+            undoAction_->setText(tr("撤销 %1").arg(undo->undoDescription()));
+        }
+        else
+        {
+            undoAction_->setText(tr("撤销"));
+        }
+    }
+    if (redoAction_)
+    {
+        redoAction_->setEnabled(undo && undo->canRedo());
+        if (undo && undo->canRedo())
+        {
+            redoAction_->setText(tr("重做 %1").arg(undo->redoDescription()));
+        }
+        else
+        {
+            redoAction_->setText(tr("重做"));
+        }
+    }
+}
+
+void RobotView::activateDocumentAt(int index)
 {
     if (index < 0 || index >= documents_.size())
     {
@@ -274,39 +321,79 @@ void RobotView::onDocumentTabChanged(int index)
     }
 
     updateWindowTitleForProject();
+    updateUndoActionsForCurrentDocument();
+}
+
+void RobotView::setCurrentDocument(RobotDocument* document)
+{
+    if (!documentTabs_ || !document)
+    {
+        return;
+    }
+
+    const int index = documents_.indexOf(document);
+    if (index < 0)
+    {
+        return;
+    }
+
+    if (documentTabs_->currentIndex() != index)
+    {
+        documentTabs_->setCurrentIndex(index);
+        return;
+    }
+
+    activateDocumentAt(index);
+}
+
+void RobotView::onDocumentTabChanged(int index)
+{
+    activateDocumentAt(index);
 }
 
 void RobotView::onImportPointCloud()
 {
-    if (RobotDocument* document = currentDocument())
+    RobotDocument* document = currentDocument();
+    if (!document || !document->messageBus())
     {
-        if (RobotModelViewerModule* viewer = document->modelViewerModule())
-        {
-            viewer->importPointCloud();
-        }
+        return;
     }
+    document->messageBus()->publish(
+        RobotMessageTopics::CommandImportPointCloudRequest(),
+        QStringLiteral("robotview"),
+        RobotPropertyPayload::make(
+            QStringLiteral("importPointCloud"),
+            RobotCommandImportPointCloudRequest{}));
 }
 
 void RobotView::onImportCadModel()
 {
-    if (RobotDocument* document = currentDocument())
+    RobotDocument* document = currentDocument();
+    if (!document || !document->messageBus())
     {
-        if (RobotModelViewerModule* viewer = document->modelViewerModule())
-        {
-            viewer->importCadModel();
-        }
+        return;
     }
+    document->messageBus()->publish(
+        RobotMessageTopics::CommandImportCadModelRequest(),
+        QStringLiteral("robotview"),
+        RobotPropertyPayload::make(
+            QStringLiteral("importCadModel"),
+            RobotCommandImportCadModelRequest{}));
 }
 
 void RobotView::onExportPointCloud()
 {
-    if (RobotDocument* document = currentDocument())
+    RobotDocument* document = currentDocument();
+    if (!document || !document->messageBus())
     {
-        if (RobotModelViewerModule* viewer = document->modelViewerModule())
-        {
-            viewer->exportPointCloud();
-        }
+        return;
     }
+    document->messageBus()->publish(
+        RobotMessageTopics::CommandExportPointCloudRequest(),
+        QStringLiteral("robotview"),
+        RobotPropertyPayload::make(
+            QStringLiteral("exportPointCloud"),
+            RobotCommandExportPointCloudRequest{}));
 }
 
 void RobotView::refreshDocumentTabTitle(RobotDocument* document)
@@ -340,9 +427,9 @@ bool RobotView::promptSaveDocumentIfNeeded(RobotDocument* document)
         return true;
     }
 
-    if (document->junDocument().hasPath())
+    if (document->hasProjectPath())
     {
-        return saveDocument(document, document->junDocument().currentPath());
+        return saveDocument(document, document->currentProjectPath());
     }
 
     QString defaultPath = QDir(QCoreApplication::applicationDirPath())
@@ -357,11 +444,7 @@ bool RobotView::promptSaveDocumentIfNeeded(RobotDocument* document)
         return false;
     }
 
-    QString normalizedPath = filePath;
-    if (!normalizedPath.endsWith(QStringLiteral(".jun"), Qt::CaseInsensitive))
-    {
-        normalizedPath += QStringLiteral(".jun");
-    }
+    QString normalizedPath = RobotProjectFileHelper::ensureJunSuffix(filePath);
     return saveDocument(document, normalizedPath);
 }
 
@@ -373,7 +456,7 @@ bool RobotView::saveDocument(RobotDocument* document, const QString& filePath)
     }
 
     QString errorMessage;
-    if (!document->junDocument().saveAs(filePath, errorMessage))
+    if (!document->saveProjectAs(filePath, errorMessage))
     {
         RobotAppLogger::instance().error(tr("保存工程失败：%1").arg(errorMessage));
         QMessageBox::critical(this, tr("保存工程"), errorMessage);
@@ -434,7 +517,7 @@ bool RobotView::closeDocument(RobotDocument* document)
     return true;
 }
 
-void RobotView::setupModules()
+void RobotView::createInitialDocument()
 {
     RobotDocument* document = createDocument();
     documentTabs_->setCurrentIndex(0);
@@ -530,9 +613,9 @@ void RobotView::onOpenProject()
     QString defaultDir = QCoreApplication::applicationDirPath();
     if (RobotDocument* current = currentDocument())
     {
-        if (current->junDocument().hasPath())
+        if (current->hasProjectPath())
         {
-            defaultDir = QFileInfo(current->junDocument().currentPath()).absolutePath();
+            defaultDir = QFileInfo(current->currentProjectPath()).absolutePath();
         }
     }
 
@@ -546,32 +629,17 @@ void RobotView::onOpenProject()
         return;
     }
 
-    const QString canonicalPath = QFileInfo(filePath).canonicalFilePath();
-    const QString normalizedPath = canonicalPath.isEmpty()
-        ? QFileInfo(filePath).absoluteFilePath()
-        : canonicalPath;
-    for (RobotDocument* existing : documents_)
+    if (RobotDocument* existing = RobotProjectFileHelper::findOpenDocumentByPath(documents_, filePath))
     {
-        if (!existing || !existing->junDocument().hasPath())
-        {
-            continue;
-        }
-        const QString existingCanonical = QFileInfo(existing->junDocument().currentPath()).canonicalFilePath();
-        const QString existingNormalized = existingCanonical.isEmpty()
-            ? QFileInfo(existing->junDocument().currentPath()).absoluteFilePath()
-            : existingCanonical;
-        if (QString::compare(existingNormalized, normalizedPath, Qt::CaseInsensitive) == 0)
-        {
-            setCurrentDocument(existing);
-            pageMenuBar_->switchToPage(0);
-            statusBar()->showMessage(tr("工程已打开，已切换到对应标签：%1").arg(existing->displayName()), 5000);
-            return;
-        }
+        setCurrentDocument(existing);
+        pageMenuBar_->switchToPage(0);
+        statusBar()->showMessage(tr("工程已打开，已切换到对应标签：%1").arg(existing->displayName()), 5000);
+        return;
     }
 
     RobotDocument* document = createDocument();
     QString errorMessage;
-    if (!document->junDocument().open(filePath, errorMessage))
+    if (!document->openProject(filePath, errorMessage))
     {
         RobotAppLogger::instance().error(tr("打开工程失败：%1").arg(errorMessage));
         QMessageBox::critical(this, tr("打开工程"), errorMessage);
@@ -596,9 +664,9 @@ void RobotView::onSaveProject()
         return;
     }
 
-    if (document->junDocument().hasPath())
+    if (document->hasProjectPath())
     {
-        saveDocument(document, document->junDocument().currentPath());
+        saveDocument(document, document->currentProjectPath());
         return;
     }
 
@@ -613,7 +681,7 @@ void RobotView::onSaveProjectAs()
         return;
     }
 
-    QString defaultPath = document->junDocument().currentPath();
+    QString defaultPath = document->currentProjectPath();
     if (defaultPath.isEmpty())
     {
         defaultPath = QDir(QCoreApplication::applicationDirPath())
@@ -629,12 +697,7 @@ void RobotView::onSaveProjectAs()
     {
         return;
     }
-    if (!filePath.endsWith(QStringLiteral(".jun"), Qt::CaseInsensitive))
-    {
-        filePath += QStringLiteral(".jun");
-    }
-
-    saveDocument(document, filePath);
+    saveDocument(document, RobotProjectFileHelper::ensureJunSuffix(filePath));
 }
 
 void RobotView::onCloseProject()
@@ -654,7 +717,7 @@ void RobotView::updateWindowTitleForProject()
         return;
     }
 
-    if (!document->junDocument().hasPath())
+    if (!document->hasProjectPath())
     {
         QString title = tr("RobotView - %1").arg(document->displayName());
         if (document->isDirty())
@@ -665,7 +728,7 @@ void RobotView::updateWindowTitleForProject()
         return;
     }
 
-    QString title = tr("RobotView - %1").arg(QDir::toNativeSeparators(document->junDocument().currentPath()));
+    QString title = tr("RobotView - %1").arg(QDir::toNativeSeparators(document->currentProjectPath()));
     if (document->isDirty())
     {
         title += QStringLiteral(" *");

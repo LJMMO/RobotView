@@ -1,0 +1,10 @@
+********* Start testing of TestPropertyPageRegistry *********
+Config: Using QtTest library 5.14.2, Qt 5.14.2 (x86_64-little_endian-llp64 shared (dynamic) debug build; by MSVC 2017)
+PASS   : TestPropertyPageRegistry::initTestCase()
+QWARN  : TestPropertyPageRegistry::duplicateRegistrationRejected() [PropertyPanel] duplicate page id rejected: "__test_page__"
+PASS   : TestPropertyPageRegistry::duplicateRegistrationRejected()
+PASS   : TestPropertyPageRegistry::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 302ms
+********* Finished testing of TestPropertyPageRegistry *********
+********* Start testing of TestPropertiesPanel *********
+Config: Using QtTest library 5.14.2, Qt 5.14.2 (x86_64-little_endian-llp64 shared (dynamic) debug build; by MSVC 2017)

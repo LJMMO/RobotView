@@ -6,10 +6,15 @@
 #include "simulation/RobotArmFrameSet.h"
 #include "simulation/RobotArmProgramSet.h"
 #include "simulation/RobotMotionInstruction.h"
+#include "ui/RobotDeviceProgramData.h"
 #include "ui/RobotWorkspaceModule.h"
 #include "device/RobotDeviceRegistry.h"
 #include "comm/RobotCommTypes.h"
+#include "msg/RobotUndoManager.h"
 
+#include "ui/properties/RobotSharedPropertyPayloadTypes.h"
+
+#include <QHash>
 #include <QWidget>
 #include <memory>
 #include <vector>
@@ -24,6 +29,11 @@ class ROBOTDEVICELIBRARY_API RobotArmParamsPanel;
 class ROBOTDEVICELIBRARY_API RobotArmDevice;
 class ROBOTDEVICELIBRARY_API RobotDataManager;
 class ROBOTDEVICELIBRARY_API RobotDeviceTreePanel;
+class RobotProgramService;
+class RobotFrameService;
+class RobotCommService;
+class RobotSimulationService;
+class RobotApplicationState;
 
 class ROBOTDEVICELIBRARY_API RobotDeviceLibraryModule : public QWidget, public RobotWorkspaceModule
 {
@@ -37,6 +47,7 @@ public:
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
     void setDataManager(RobotDataManager* manager) override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void activate() override;
     void applyThemeToModule() override;
     bool saveToProject(RobotJunProjectWriter& writer, QString& errorMessage) override;
@@ -48,9 +59,13 @@ public:
     std::shared_ptr<RobotArmDevice> activeArm() const { return activeArm_; }
     RobotArmProgramSet activeProgramSet() const;
     RobotArmFrameSet activeFrameSet() const;
-    RobotDeviceRegistry& deviceRegistry() { return deviceRegistry_; }
-    const RobotDeviceRegistry& deviceRegistry() const { return deviceRegistry_; }
+    RobotDeviceRegistry& deviceRegistry();
+    const RobotDeviceRegistry& deviceRegistry() const;
+    void setApplicationState(RobotApplicationState* state) { applicationState_ = state; }
+    RobotApplicationState* applicationState() const { return applicationState_; }
     void setJunExtractPrefix(const QString& prefix) { junExtractPrefix_ = prefix; }
+    void setUndoManager(RobotUndoManager* manager);
+    void configureSimulationService(RobotSimulationService* simulationService);
     void cleanupJunExtractDir() const;
     /// 向当前活动臂程序批量追加 LIN + 场景轨迹点。成功返回条数，失败返回 -1。
     int appendLinearPoses(const std::vector<Pose6d>& posesMeters, QString* errorMessage = nullptr);
@@ -74,17 +89,6 @@ signals:
         const QString& armId);
     void poseWaypointRemoved(const QString& id);
     void poseWaypointActivateRequested(const QString& id);
-    void logicInstructionActivateRequested(int index, const RobotMotionInstruction& instruction);
-    void callInstructionActivateRequested(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const QStringList& programIds,
-        const QStringList& programNames);
-    void frameInstructionActivateRequested(
-        int index,
-        const RobotMotionInstruction& instruction,
-        const RobotArmFrameSet& frameSet);
-    void armFrameActivateRequested(const RobotArmFrameEntry& entry);
     void armFrameSetChanged(const QString& deviceId, const RobotArmFrameSet& frameSet);
     void instructionSelectionCleared();
     void programTrajectoryRecordingChanged(bool enabled);
@@ -157,12 +161,29 @@ private:
     void emitProgramWaypoints(const QString& armId, const RobotRobotProgram& program);
     void emitActiveProgramWaypoints(const QString& armId);
     QString junExtractRoot() const;
+    /// 把自身的 *ActivateRequested 信号接到总线发布，并订阅对应的属性提交回写。
+    void bindMessageBus();
+    /// 设备与程序事件的总线接线，载荷一律为 ID 引用而非 shared_ptr。
+    void bindDeviceMessageBus();
+    void bindUndoBusHandlers();
+    RobotArmMutationSnapshot buildArmMutationSnapshot(const std::shared_ptr<RobotArmDevice>& arm) const;
+    bool restoreArmFromMutationSnapshot(
+        const RobotArmMutationSnapshot& snapshot,
+        const QString& sourceModuleId);
+    void removeArmDeviceLocal(const QString& deviceId);
+    RobotPoseWaypointData waypointDataForId(const QString& id) const;
+    void publishArmDeviceStateMessage(
+        const std::shared_ptr<RobotArmDevice>& arm,
+        const QLatin1String& action,
+        const QString& sourceModuleId);
+    RobotArmDeviceRef armRef(const std::shared_ptr<RobotArmDevice>& arm, bool bump);
     void scanVirtualSignalsFromPrograms();
     void syncCommDataManager();
     void upsertCommSession(const RobotCommSession& session);
     void upsertCommEndpoint(const RobotPhysicalEndpoint& endpoint);
     void upsertCommBinding(const RobotSignalBinding& binding);
     void upsertVirtualSignal(const RobotVirtualSignal& signal);
+    void refreshCommUiFromState();
     void openSignalCanvas();
 
     QWidget* centralPlaceholder_ = nullptr;
@@ -174,8 +195,10 @@ private:
     RobotSignalBindingEngine* bindingEngine_ = nullptr;
     RobotDataManager* dataManager_ = nullptr;
     std::shared_ptr<RobotArmDevice> activeArm_;
-    RobotDeviceRegistry deviceRegistry_;
+    RobotApplicationState* applicationState_ = nullptr;
     QString junExtractPrefix_;
+    RobotUndoManager* undoManager_ = nullptr;
+    bool messageBusBound_ = false;
 };
 
 #endif // _ROBOTDEVICELIBRARY_MODULE_H_

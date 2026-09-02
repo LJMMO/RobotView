@@ -2,9 +2,12 @@
 
 #include "device/RobotArmDevice.h"
 
+#include <vector>
+
 void RobotDeviceRegistry::clear()
 {
-    devices_.clear();
+    devicesById_.clear();
+    revisions_.clear();
 }
 
 void RobotDeviceRegistry::addDevice(const std::shared_ptr<RobotDevice>& device)
@@ -13,45 +16,42 @@ void RobotDeviceRegistry::addDevice(const std::shared_ptr<RobotDevice>& device)
     {
         return;
     }
-    for (auto& existing : devices_)
+    const bool replaced = devicesById_.contains(device->id());
+    devicesById_.insert(device->id(), device);
+    if (!replaced)
     {
-        if (existing && existing->id() == device->id())
-        {
-            existing = device;
-            return;
-        }
+        revisions_.insert(device->id(), 0);
     }
-    devices_.push_back(device);
+    else
+    {
+        bumpRevision(device->id());
+    }
 }
 
 bool RobotDeviceRegistry::removeDevice(const QString& deviceId)
 {
-    for (auto iterator = devices_.begin(); iterator != devices_.end(); ++iterator)
+    if (!devicesById_.remove(deviceId))
     {
-        if (*iterator && (*iterator)->id() == deviceId)
-        {
-            devices_.erase(iterator);
-            return true;
-        }
+        return false;
     }
-    return false;
+    revisions_.remove(deviceId);
+    return true;
 }
 
 std::shared_ptr<RobotDevice> RobotDeviceRegistry::device(const QString& deviceId) const
 {
-    for (const auto& existing : devices_)
-    {
-        if (existing && existing->id() == deviceId)
-        {
-            return existing;
-        }
-    }
-    return nullptr;
+    return devicesById_.value(deviceId);
 }
 
 std::vector<std::shared_ptr<RobotDevice>> RobotDeviceRegistry::devices() const
 {
-    return devices_;
+    std::vector<std::shared_ptr<RobotDevice>> result;
+    result.reserve(static_cast<size_t>(devicesById_.size()));
+    for (auto iterator = devicesById_.constBegin(); iterator != devicesById_.constEnd(); ++iterator)
+    {
+        result.push_back(iterator.value());
+    }
+    return result;
 }
 
 std::shared_ptr<RobotArmDevice> RobotDeviceRegistry::armDevice(const QString& deviceId) const
@@ -62,4 +62,24 @@ std::shared_ptr<RobotArmDevice> RobotDeviceRegistry::armDevice(const QString& de
         return nullptr;
     }
     return std::dynamic_pointer_cast<RobotArmDevice>(found);
+}
+
+quint64 RobotDeviceRegistry::revision(const QString& deviceId) const
+{
+    return revisions_.value(deviceId, 0);
+}
+
+quint64 RobotDeviceRegistry::bumpRevision(const QString& deviceId)
+{
+    if (!devicesById_.contains(deviceId))
+    {
+        return 0;
+    }
+    quint64& revision = revisions_[deviceId];
+    return ++revision;
+}
+
+void RobotDeviceRegistry::clearRevision(const QString& deviceId)
+{
+    revisions_.remove(deviceId);
 }

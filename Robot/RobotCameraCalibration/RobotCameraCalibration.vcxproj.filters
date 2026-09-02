@@ -6,38 +6,38 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\calibration">
-      <UniqueIdentifier>E0DFC830-225C-47B4-B1AA-5A7EA32D9BEE</UniqueIdentifier>
+      <UniqueIdentifier>7BEB6B21-5B00-45F3-9AEB-FC68D75592F4</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\handeye">
-      <UniqueIdentifier>041B11BD-F087-4915-B578-6E23EA0825CE</UniqueIdentifier>
+      <UniqueIdentifier>BD131C76-804B-4C16-999E-C845C5CD8897</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>E58DC5DB-70F6-4525-85BE-5982BBBC1F7D</UniqueIdentifier>
+      <UniqueIdentifier>2B3B9839-B17A-41F0-AF75-0B9FEBBB2977</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\robot">
-      <UniqueIdentifier>8A651E4A-1EF5-45C1-98BE-0F414E284C65</UniqueIdentifier>
+      <UniqueIdentifier>756B6A3A-A495-44F7-8EF3-CC2C11E54AA2</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\vision">
-      <UniqueIdentifier>5BB7D850-9BA1-4EF4-A403-DAA2AEF83309</UniqueIdentifier>
+      <UniqueIdentifier>0167096A-9397-410F-A2FE-1E4123A6F085</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\calibration">
-      <UniqueIdentifier>0D8FB81E-9D4A-414E-AE55-007404AEB739</UniqueIdentifier>
+      <UniqueIdentifier>78E3FE8F-FAB8-41F6-BFE4-4045C7AD6282</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\handeye">
-      <UniqueIdentifier>CD131270-3550-489D-BBF0-B2D65B6CB5C8</UniqueIdentifier>
+      <UniqueIdentifier>C1CCB4DA-9434-450C-854A-32771000D8D2</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>83480E9B-33B5-4092-8348-238660639660</UniqueIdentifier>
+      <UniqueIdentifier>713BD9AC-01B5-4835-9BEF-32FCBFD06E2D</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\robot">
-      <UniqueIdentifier>259B1C6B-73BD-4506-BE8A-2BD6196F09C3</UniqueIdentifier>
+      <UniqueIdentifier>3EB1D8F5-AD53-4427-88E6-2A65C2F381B8</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\vision">
-      <UniqueIdentifier>EA80139F-097B-4930-A876-F4AF521B53A9</UniqueIdentifier>
+      <UniqueIdentifier>F6E82ADA-A122-4FE9-AE76-FC791F670737</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

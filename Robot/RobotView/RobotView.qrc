@@ -19,5 +19,7 @@
         <file>resources/osg_program_play.svg</file>
         <file>resources/osg_program_pause.svg</file>
         <file>resources/osg_program_stop.svg</file>
+        <file>resources/osg_undo.svg</file>
+        <file>resources/osg_redo.svg</file>
     </qresource>
 </RCC>

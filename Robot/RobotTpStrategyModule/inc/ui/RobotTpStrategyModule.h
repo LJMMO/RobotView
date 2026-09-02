@@ -27,10 +27,12 @@ public:
     QWidget* centralWidget() override;
     QList<DockSpec> docks() const override;
     void setDataManager(RobotDataManager* manager) override;
+    void setMessageBus(RobotMessageBus* bus) override;
     void setPlanningEnvironment(const RobotTpStrategyEnvironment& environment);
     void setPlanningEnvironmentRefresh(std::function<void()> refresh);
     void activate() override;
     void deactivate() override;
+    void onDockDeactivated(const QString& dockId) override;
     void stopFeatureSelection();
 
 public slots:

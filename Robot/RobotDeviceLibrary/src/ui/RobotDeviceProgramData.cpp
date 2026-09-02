@@ -619,6 +619,16 @@ namespace
     }
 } // namespace
 
+QJsonObject RobotDeviceProgramData::instructionToJson(const RobotMotionInstruction& instruction)
+{
+    return instructionToJsonObject(instruction);
+}
+
+RobotMotionInstruction RobotDeviceProgramData::instructionFromJson(const QJsonObject& object)
+{
+    return instructionFromJsonObject(object);
+}
+
 QJsonArray RobotDeviceProgramData::programToJson(const RobotRobotProgram& program)
 {
     QJsonArray array;

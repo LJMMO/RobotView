@@ -13,6 +13,8 @@
 
 #include "simulation/RobotProgramSimulator.h"
 
+#include "ui/properties/RobotSharedPropertyPayloadTypes.h"
+
 #include <QPoint>
 #include <QVector>
 #include <QWidget>
@@ -54,11 +56,15 @@ public:
     void setLogicIoHandler(RobotProgramSimulator::LogicIoHandler handler);
     const RobotRobotProgram& program() const;
     const RobotArmProgramSet& programSet() const { return programSet_; }
+    RobotArmFrameSet& frameSet() { return frameSet_; }
     const RobotArmFrameSet& frameSet() const { return frameSet_; }
     void applyPoseWaypointTransform(
         const QString& id,
         const Pose6d& poseMeters,
         const QString& armId);
+    RobotPoseWaypointData waypointDataForSceneId(const QString& id) const;
+    void reinstatePoseWaypoint(const RobotPoseWaypointData& data);
+    void removePoseWaypointBySceneId(const QString& id);
     void highlightPoseWaypoint(const QString& id);
     void applyLogicInstructionEdit(int index, const RobotMotionInstruction& instruction);
     void applyFrameInstructionEdit(int index, const RobotMotionInstruction& instruction);

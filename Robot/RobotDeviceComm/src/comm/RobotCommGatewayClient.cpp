@@ -1,27 +1,26 @@
 #include "comm/RobotCommGatewayClient.h"
 
-#include "app/RobotAppPaths.h"
+#include "comm/RobotCommPushReader.h"
+#include "comm/RobotCommRpcChannel.h"
 
-#include <QProcess>
-#include <QTcpSocket>
+#include "app/RobotAppPaths.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QEventLoop>
-#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QProcess>
 #include <QSet>
-#include <QTcpSocket>
 #include <QThread>
+#include <QtConcurrentRun>
 #include <QVector>
 
 namespace
 {
-    const QString kWildcardPushKeyValue = QStringLiteral("*");
+    constexpr int kRpcTimeoutMs = 5000;
 
     bool responseSucceeded(const QJsonObject& response, QString* errorMessage)
     {
@@ -38,31 +37,35 @@ namespace
     }
 }
 
-const QString RobotCommGatewayClient::kWildcardPushKey = kWildcardPushKeyValue;
-
 RobotCommGatewayClient::RobotCommGatewayClient(QObject* parent)
     : QObject(parent)
     , gatewayProcess_(new QProcess(this))
-    , rpcSocket_(new QTcpSocket(this))
-    , pushSocket_(new QTcpSocket(this))
+    , rpcChannel_(new RobotCommRpcChannel)
+    , pushReader_(new RobotCommPushReader(this))
 {
-    connect(rpcSocket_, &QTcpSocket::readyRead, this, &RobotCommGatewayClient::onRpcReadyRead);
-    connect(pushSocket_, &QTcpSocket::readyRead, this, &RobotCommGatewayClient::onPushReadyRead);
-    connect(pushSocket_, &QTcpSocket::connected, this, [this]() {
-        const QByteArray payload = kWildcardPushKey.toUtf8();
-        pushSocket_->write(payload);
-        pushSocket_->flush();
-    });
+    rpcChannel_->setUrl(rpcUrl_);
+    rpcChannel_->setTimeoutMs(kRpcTimeoutMs);
+
+    // push 流在 RobotCommPushReader 自己的 std::thread；RPC 同步路径仍在本线程，
+    // 但 postRpcRequest 把阻塞操作排队到 QtConcurrent，避免对话框冻结 GUI。
+    connect(
+        pushReader_,
+        &RobotCommPushReader::valuesReady,
+        this,
+        &RobotCommGatewayClient::drainPushedValues);
+    connect(pushReader_, &RobotCommPushReader::streamError, this, &RobotCommGatewayClient::gatewayMessage);
 }
 
 RobotCommGatewayClient::~RobotCommGatewayClient()
 {
     stopGateway();
+    pushReader_->stop();
+    rpcChannel_->close();
 }
 
 bool RobotCommGatewayClient::ensureGatewayRunning(QString* errorMessage)
 {
-    if (rpcSocket_->state() == QAbstractSocket::ConnectedState && ping(errorMessage))
+    if (rpcChannel_->isOpen() && ping(errorMessage))
     {
         return true;
     }
@@ -80,9 +83,12 @@ bool RobotCommGatewayClient::ensureGatewayRunning(QString* errorMessage)
         }
 
         gatewayProcess_->setProgram(executable);
+        // native-dir 指向本进程所在的 bin\x64(d)：nng.dll 只允许放在那里，网关自己
+        // 的目录不放动态库，因此必须由宿主告知位置。
         gatewayProcess_->setArguments(
-            {QStringLiteral("--rpc=%1").arg(rpcPort_),
-             QStringLiteral("--push=%1").arg(pushPort_)});
+            {QStringLiteral("--rpc-url=%1").arg(rpcUrl_),
+             QStringLiteral("--push-url=%1").arg(pushUrl_),
+             QStringLiteral("--native-dir=%1").arg(QCoreApplication::applicationDirPath())});
         gatewayProcess_->setWorkingDirectory(RobotAppPaths::bundledCommGatewayDir());
         gatewayProcess_->start();
         if (!gatewayProcess_->waitForStarted(5000))
@@ -95,16 +101,20 @@ bool RobotCommGatewayClient::ensureGatewayRunning(QString* errorMessage)
         }
     }
 
+    // 启动探测期把 RPC 超时压短：网关还没监听时每次 ping 都会走满超时，
+    // 用业务超时（5 秒）乘 20 次会把界面卡住近两分钟。
+    rpcChannel_->setTimeoutMs(300);
     for (int attempt = 0; attempt < 20; ++attempt)
     {
         if (ping(errorMessage))
         {
+            rpcChannel_->setTimeoutMs(kRpcTimeoutMs);
             emit gatewayMessage(QStringLiteral("通讯网关已就绪"));
             return true;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
         QThread::msleep(100);
     }
+    rpcChannel_->setTimeoutMs(kRpcTimeoutMs);
 
     if (errorMessage && errorMessage->isEmpty())
     {
@@ -123,13 +133,8 @@ void RobotCommGatewayClient::stopGateway()
         emit sessionConnectionChanged(sessionId, false, QString());
     }
 
-    if (pushSocket_)
-    {
-        pushSocket_->disconnectFromHost();
-    }
-    pushBuffer_.clear();
-
-    rpcSocket_->disconnectFromHost();
+    pushReader_->stop();
+    rpcChannel_->close();
     if (gatewayProcess_->state() != QProcess::NotRunning)
     {
         gatewayProcess_->terminate();
@@ -392,18 +397,17 @@ bool RobotCommGatewayClient::unsubscribeEndpoint(const QString& endpointId, QStr
 
 void RobotCommGatewayClient::ensurePushStream()
 {
-    if (pushSocket_->state() == QAbstractSocket::ConnectedState ||
-        pushSocket_->state() == QAbstractSocket::ConnectingState)
+    // 重复调用无害：地址未变且已在跑时直接返回。
+    QString errorMessage;
+    if (!pushReader_->start(pushUrl_, &errorMessage))
     {
-        return;
+        emit gatewayMessage(errorMessage);
     }
-
-    pushBuffer_.clear();
-    pushSocket_->connectToHost(QHostAddress::LocalHost, static_cast<quint16>(pushPort_));
 }
 
 QVariant RobotCommGatewayClient::cachedValue(const QString& endpointId) const
 {
+    std::lock_guard<std::mutex> guard(cacheMutex_);
     return cachedValues_.value(endpointId);
 }
 
@@ -417,155 +421,72 @@ QString RobotCommGatewayClient::sessionConnectionError(const QString& sessionId)
     return sessionConnectionErrors_.value(sessionId);
 }
 
-bool RobotCommGatewayClient::ensureRpcConnected(QString* errorMessage)
-{
-    if (rpcSocket_->state() == QAbstractSocket::ConnectedState)
-    {
-        return true;
-    }
-
-    rpcSocket_->connectToHost(QHostAddress::LocalHost, static_cast<quint16>(rpcPort_));
-    if (!rpcSocket_->waitForConnected(3000))
-    {
-        if (errorMessage)
-        {
-            *errorMessage = QStringLiteral("无法连接 RPC 端口 %1").arg(rpcPort_);
-        }
-        return false;
-    }
-    return true;
-}
-
 bool RobotCommGatewayClient::sendRpcRequest(
     const QJsonObject& request,
     QJsonObject* response,
     QString* errorMessage)
 {
-    if (!ensureRpcConnected(errorMessage))
+    if (!rpcChannel_->open(errorMessage))
     {
         return false;
     }
 
-    const QByteArray payload = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
-    if (rpcSocket_->write(payload) != payload.size() || !rpcSocket_->waitForBytesWritten(3000))
+    QByteArray reply;
+    if (!rpcChannel_->request(
+            QJsonDocument(request).toJson(QJsonDocument::Compact),
+            &reply,
+            errorMessage))
+    {
+        return false;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(reply, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject())
     {
         if (errorMessage)
         {
-            *errorMessage = QStringLiteral("RPC 写入失败");
+            *errorMessage = QStringLiteral("RPC 响应解析失败");
         }
         return false;
     }
-
-    rpcBuffer_.clear();
-    while (rpcSocket_->waitForReadyRead(5000))
+    if (response)
     {
-        rpcBuffer_.append(rpcSocket_->readAll());
-        const int newlineIndex = rpcBuffer_.indexOf('\n');
-        if (newlineIndex < 0)
-        {
-            continue;
-        }
-
-        QJsonParseError parseError;
-        const QJsonDocument document = QJsonDocument::fromJson(
-            rpcBuffer_.left(newlineIndex),
-            &parseError);
-        if (parseError.error != QJsonParseError::NoError || !document.isObject())
-        {
-            if (errorMessage)
-            {
-                *errorMessage = QStringLiteral("RPC 响应解析失败");
-            }
-            return false;
-        }
-        if (response)
-        {
-            *response = document.object();
-        }
-        return true;
+        *response = document.object();
     }
-
-    if (errorMessage)
-    {
-        *errorMessage = QStringLiteral("RPC 响应超时");
-    }
-    return false;
+    return true;
 }
 
-void RobotCommGatewayClient::onPushReadyRead()
+quint64 RobotCommGatewayClient::postRpcRequest(const QJsonObject& request)
 {
-    pushBuffer_.append(pushSocket_->readAll());
-    while (true)
-    {
-        const int newlineIndex = pushBuffer_.indexOf('\n');
-        if (newlineIndex < 0)
-        {
-            break;
-        }
-        handlePushPayload(pushBuffer_.left(newlineIndex));
-        pushBuffer_.remove(0, newlineIndex + 1);
-    }
+    const quint64 requestId = nextRpcRequestId_.fetch_add(1, std::memory_order_relaxed);
+    QtConcurrent::run([this, requestId, request]() {
+        QJsonObject response;
+        QString errorMessage;
+        sendRpcRequest(request, &response, &errorMessage);
+        QMetaObject::invokeMethod(
+            this,
+            "deliverRpcCompleted",
+            Qt::QueuedConnection,
+            Q_ARG(quint64, requestId),
+            Q_ARG(QJsonObject, response),
+            Q_ARG(QString, errorMessage));
+    });
+    return requestId;
 }
 
-void RobotCommGatewayClient::onRpcReadyRead()
+void RobotCommGatewayClient::deliverRpcCompleted(
+    quint64 requestId,
+    QJsonObject response,
+    QString errorMessage)
 {
+    emit rpcCompleted(requestId, std::move(response), std::move(errorMessage));
 }
 
-void RobotCommGatewayClient::handlePushPayload(const QByteArray& line)
+void RobotCommGatewayClient::drainPushedValues()
 {
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(line, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject())
-    {
-        return;
-    }
-
-    const QJsonObject object = document.object();
-    const QJsonArray batch = object.value(QStringLiteral("batch")).toArray();
-    if (!batch.isEmpty())
-    {
-        QHash<QString, QVariant> values;
-        for (const QJsonValue& itemValue : batch)
-        {
-            if (!itemValue.isObject())
-            {
-                continue;
-            }
-            const QJsonObject item = itemValue.toObject();
-            const QString endpointId = item.value(QStringLiteral("endpointId")).toString();
-            if (endpointId.isEmpty())
-            {
-                continue;
-            }
-            values.insert(endpointId, robotCommParseJsonValue(item.value(QStringLiteral("value"))));
-        }
-        applyEndpointValues(values);
-        return;
-    }
-
-    const QString endpointId = object.value(QStringLiteral("endpointId")).toString();
-    if (endpointId.isEmpty())
-    {
-        return;
-    }
-
-    applyEndpointValue(endpointId, robotCommParseJsonValue(object.value(QStringLiteral("value"))), true);
-}
-
-void RobotCommGatewayClient::applyEndpointValue(
-    const QString& endpointId,
-    const QVariant& value,
-    bool emitSingle)
-{
-    if (!shouldAcceptPushedValue(endpointId, value))
-    {
-        return;
-    }
-    cachedValues_.insert(endpointId, value);
-    if (emitSingle)
-    {
-        emit endpointValueChanged(endpointId, value);
-    }
+    // 唤醒信号不带数据，一次把 worker 队列取空，整批只走一次去抖与一次批量信号。
+    applyEndpointValues(pushReader_->takeValues());
 }
 
 void RobotCommGatewayClient::applyEndpointValues(const QHash<QString, QVariant>& values)
@@ -577,7 +498,10 @@ void RobotCommGatewayClient::applyEndpointValues(const QHash<QString, QVariant>&
         {
             continue;
         }
-        cachedValues_.insert(it.key(), it.value());
+        {
+            std::lock_guard<std::mutex> guard(cacheMutex_);
+            cachedValues_.insert(it.key(), it.value());
+        }
         accepted.insert(it.key(), it.value());
     }
     if (accepted.isEmpty())

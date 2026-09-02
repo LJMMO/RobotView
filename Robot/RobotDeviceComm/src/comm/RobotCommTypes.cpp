@@ -430,26 +430,6 @@ RobotVirtualSignalSyncMode robotVirtualSignalSyncModeFromString(const QString& t
                : RobotVirtualSignalSyncMode::Manual;
 }
 
-int RobotPhysicalEndpoint::quantity() const
-{
-    return robotCommRangeCount(address, addressEnd);
-}
-
-bool RobotPhysicalEndpoint::isBatch() const
-{
-    return quantity() > 1;
-}
-
-int RobotVirtualSignal::quantity() const
-{
-    return robotCommRangeCount(address, addressEnd);
-}
-
-bool RobotVirtualSignal::isBatch() const
-{
-    return quantity() > 1;
-}
-
 int robotCommParseOffset(const QString& address)
 {
     const QString trimmed = address.trimmed();

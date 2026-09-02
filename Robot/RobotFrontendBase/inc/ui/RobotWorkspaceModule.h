@@ -10,6 +10,8 @@
 
 class QWidget;
 class ROBOTFRONTENDBASE_API RobotDataManager;
+class RobotMessageBus;
+class RobotPropertyPayload;
 class RobotJunProjectWriter;
 class RobotJunProjectReader;
 
@@ -22,15 +24,21 @@ class RobotJunProjectReader;
 class ROBOTFRONTENDBASE_API RobotWorkspaceModule
 {
 public:
+    enum class DockRole
+    {
+        Normal = 0,
+        ArmProperties = 1,
+    };
+
     struct DockSpec
     {
+        QString dockId;
         QString title;
         QWidget* widget = nullptr;
         Qt::DockWidgetArea area = Qt::LeftDockWidgetArea;
-        // preferredWidth：左侧停靠面板最小宽度（像素）；初始布局也会参考该值，用户可拖大。
         int preferredWidth = 320;
-        // 同一停靠区域内，相同 tabGroup 的面板会被合并为标签页。空表示不合并。
         QString tabGroup;
+        DockRole role = DockRole::Normal;
     };
 
     RobotWorkspaceModule();
@@ -49,9 +57,19 @@ public:
     // 注入全局数据管理器，模块据此注册自己的对象。
     virtual void setDataManager(RobotDataManager* manager);
 
+    // 注入全局消息总线。模块据此发布与订阅跨模块消息，不再经由外壳两两接线。
+    virtual void setMessageBus(RobotMessageBus* bus);
+    RobotMessageBus* messageBus() const { return messageBus_; }
+
     // 页面被激活 / 离开时回调。
     virtual void activate();
     virtual void deactivate();
+
+    virtual void onDockActivated(const QString& dockId, bool active);
+    virtual void onDockDeactivated(const QString& dockId);
+
+    virtual void initializeModule();
+    virtual void saveModuleSettings();
 
     // 主题与应用设置变化时回调。
     virtual void applyThemeToModule();
@@ -71,8 +89,12 @@ public:
 protected:
     void notifyDirty() const;
 
+    /// 便捷发布：自动填入本模块的 moduleId 作为消息来源。总线未注入时静默丢弃。
+    void publishMessage(const QString& topic, const RobotPropertyPayload& payload) const;
+
 private:
     DirtyNotifier dirtyNotifier_;
+    RobotMessageBus* messageBus_ = nullptr;
 };
 
 #endif // _ROBOTFRONTENDBASE_WORKSPACE_MODULE_H_

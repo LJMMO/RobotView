@@ -15,7 +15,14 @@ public:
 
     void applyTheme();
 
+    void setUndoEnabled(bool enabled);
+    void setRedoEnabled(bool enabled);
+    void setUndoToolTip(const QString& text);
+    void setRedoToolTip(const QString& text);
+
 signals:
+    void undoRequested();
+    void redoRequested();
     void viewFrontRequested();
     void viewBackRequested();
     void viewLeftRequested();
@@ -30,6 +37,8 @@ signals:
     void renderRequested();
 
 private:
+    QToolButton* undoButton_ = nullptr;
+    QToolButton* redoButton_ = nullptr;
 };
 
 #endif // _ROBOTVIEW_OSG_VIEW_TOOLBAR_H_

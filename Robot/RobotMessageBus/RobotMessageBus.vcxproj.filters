@@ -1,0 +1,134 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Header Files\events">
+      <UniqueIdentifier>FF83D0B7-6092-4EEB-8B65-1BD166F184F6</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\msg">
+      <UniqueIdentifier>285EDAAB-004F-410C-AC7E-DF53A6B8656B</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\station">
+      <UniqueIdentifier>07D5A8D0-373E-49B7-9CB0-42C238154FF2</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Source Files\msg">
+      <UniqueIdentifier>E9B71A27-38B0-40D5-89FC-6C7C17807500</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\station">
+      <UniqueIdentifier>25D46DA2-88B7-46BE-A272-B8C78E3A77A4</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="inc\events\RobotDataEvents.h">
+      <Filter>Header Files\events</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\events\RobotFrameEvents.h">
+      <Filter>Header Files\events</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\events\RobotProgramEvents.h">
+      <Filter>Header Files\events</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\msg\RobotMessageBridge.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\msg\RobotMessageBus.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\msg\RobotMessageEnvelope.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\msg\RobotMessageMailbox.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\msg\RobotMessageTopics.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\msg\RobotMessageTransport.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <QtMoc Include="inc\msg\RobotNngMessageTransport.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\msg\RobotPayloadCodec.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\msg\RobotPropertyPayload.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\msg\RobotPropertySelection.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\msg\RobotUndoManager.h">
+      <Filter>Header Files\msg</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\msg\RobotUndoTypes.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\RobotExport.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\station\RobotMessageHandlerRegistry.h">
+      <Filter>Header Files\station</Filter>
+    </ClInclude>
+    <QtMoc Include="inc\station\RobotMessageStation.h">
+      <Filter>Header Files\station</Filter>
+    </QtMoc>
+    <ClInclude Include="inc\station\RobotMessageTrafficPolicy.h">
+      <Filter>Header Files\station</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\station\RobotServiceContext.h">
+      <Filter>Header Files\station</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\msg\RobotUndoKeyHelper.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\msg\RobotMessageBridge.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotMessageBus.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotMessageMailbox.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotMessageTransport.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotNngMessageTransport.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotPayloadCodec.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotUndoManager.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\station\RobotMessageHandlerRegistry.cpp">
+      <Filter>Source Files\station</Filter>
+    </ClCompile>
+    <ClCompile Include="src\station\RobotMessageStation.cpp">
+      <Filter>Source Files\station</Filter>
+    </ClCompile>
+    <ClCompile Include="src\station\RobotMessageTrafficPolicy.cpp">
+      <Filter>Source Files\station</Filter>
+    </ClCompile>
+    <ClCompile Include="src\station\RobotServiceContext.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+    <ClCompile Include="src\msg\RobotUndoKeyHelper.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

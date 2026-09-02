@@ -28,6 +28,9 @@
 #include <osg/NodeVisitor>
 #include "ui/osg/RobotOsgSceneUnits.h"
 #include "ui/osg/RobotOsgTrackballManipulator.h"
+#include "ui/osg/RobotViewportState.h"
+
+#include <osgGA/TrackballManipulator>
 #include "ui/osg/RobotOsgWorldAxesFactory.h"
 #include "ui/osg/RobotOsgCadFeaturePickController.h"
 #include "ui/osg/RobotOsgModelSurfacePicker.h"
@@ -922,6 +925,97 @@ void RobotOsgGlCanvas::zoomView(double factor)
     const double distance = manipulator->getDistance();
     manipulator->setDistance(std::max(distance / factor, kMinViewDistanceMm * 0.2));
     update();
+}
+
+namespace
+{
+    RobotViewportState viewportStateFromManipulator(const osgGA::TrackballManipulator* manipulator)
+    {
+        RobotViewportState state;
+        if (!manipulator)
+        {
+            return state;
+        }
+
+        const osg::Vec3d center = manipulator->getCenter();
+        const osg::Quat rotation = manipulator->getRotation();
+        state.centerX = center.x();
+        state.centerY = center.y();
+        state.centerZ = center.z();
+        state.rotationX = rotation.x();
+        state.rotationY = rotation.y();
+        state.rotationZ = rotation.z();
+        state.rotationW = rotation.w();
+        state.distance = manipulator->getDistance();
+        state.valid = true;
+        return state;
+    }
+}
+
+bool RobotOsgGlCanvas::viewportStatesEqual(const RobotViewportState& a, const RobotViewportState& b)
+{
+    if (!a.valid || !b.valid)
+    {
+        return a.valid == b.valid;
+    }
+
+    constexpr double kEps = 1e-6;
+    const auto nearEqual = [kEps](double x, double y) { return std::abs(x - y) <= kEps; };
+    return nearEqual(a.centerX, b.centerX) && nearEqual(a.centerY, b.centerY) && nearEqual(a.centerZ, b.centerZ) &&
+        nearEqual(a.rotationX, b.rotationX) && nearEqual(a.rotationY, b.rotationY) &&
+        nearEqual(a.rotationZ, b.rotationZ) && nearEqual(a.rotationW, b.rotationW) &&
+        nearEqual(a.distance, b.distance);
+}
+
+RobotViewportState RobotOsgGlCanvas::captureViewportState() const
+{
+    if (!viewerReady_ || !viewer_)
+    {
+        return RobotViewportState{};
+    }
+    return viewportStateFromManipulator(
+        dynamic_cast<osgGA::TrackballManipulator*>(viewer_->getCameraManipulator()));
+}
+
+void RobotOsgGlCanvas::applyViewportState(const RobotViewportState& state)
+{
+    if (!state.valid || !viewerReady_ || !viewer_)
+    {
+        return;
+    }
+
+    auto* manipulator = dynamic_cast<osgGA::TrackballManipulator*>(viewer_->getCameraManipulator());
+    if (!manipulator)
+    {
+        return;
+    }
+
+    manipulator->setCenter(osg::Vec3d(state.centerX, state.centerY, state.centerZ));
+    manipulator->setRotation(osg::Quat(state.rotationX, state.rotationY, state.rotationZ, state.rotationW));
+    manipulator->setDistance(std::max(state.distance, kMinViewDistanceMm * 0.2));
+    update();
+}
+
+void RobotOsgGlCanvas::beginViewDrag()
+{
+    viewDragActive_ = true;
+    viewDragStartState_ = captureViewportState();
+}
+
+void RobotOsgGlCanvas::endViewDrag()
+{
+    if (!viewDragActive_)
+    {
+        return;
+    }
+
+    viewDragActive_ = false;
+    const RobotViewportState endState = captureViewportState();
+    if (!viewportStatesEqual(viewDragStartState_, endState))
+    {
+        Q_EMIT viewportGestureEnded(viewDragStartState_, endState, RobotViewportUndoMerge::Discrete);
+    }
+    viewDragStartState_ = RobotViewportState{};
 }
 
 void RobotOsgGlCanvas::frameContent()
@@ -1974,6 +2068,13 @@ void RobotOsgGlCanvas::handleLeftPress(int x, int y)
 
     if (eeDragController_.handleMousePress(x, y, width(), height()))
     {
+        if (const std::shared_ptr<RobotArmDevice> arm =
+                deviceRegistry_ ? deviceRegistry_->armDevice(eeDragController_.activeArmId()) : nullptr)
+        {
+            jointDragActive_ = true;
+            jointDragArmId_ = arm->id();
+            jointDragStartJoints_ = arm->jointValues();
+        }
         lastDragPos_ = QPoint(x, y);
         grabMouse();
         setFocus(Qt::MouseFocusReason);
@@ -1983,6 +2084,18 @@ void RobotOsgGlCanvas::handleLeftPress(int x, int y)
 
     if (selectionManager_.handleCompassMousePress(x, y, width(), height()))
     {
+        const RobotOsgModelInfo info = selectionManager_.selectedModelInfo();
+        if (info.kind == RobotOsgModelKind::PoseWaypoint)
+        {
+            waypointDragActive_ = true;
+            waypointDragId_ = info.id;
+            waypointDragArmId_ = waypointArmIds_.value(info.id);
+            Pose6d startPose;
+            if (tryWaypointPoseInArmBase(info.id, waypointDragArmId_, startPose))
+            {
+                waypointDragStartPose_ = startPose;
+            }
+        }
         lastDragPos_ = QPoint(x, y);
         grabMouse();
         setFocus(Qt::MouseFocusReason);
@@ -2054,6 +2167,21 @@ void RobotOsgGlCanvas::handleLeftRelease(int x, int y)
     if (eeDragController_.isCaptureActive())
     {
         eeDragController_.handleMouseRelease(x, y, width(), height());
+        if (jointDragActive_)
+        {
+            if (const std::shared_ptr<RobotArmDevice> arm =
+                    deviceRegistry_ ? deviceRegistry_->armDevice(jointDragArmId_) : nullptr)
+            {
+                const std::vector<double> afterJoints = arm->jointValues();
+                if (afterJoints != jointDragStartJoints_)
+                {
+                    Q_EMIT armJointsGestureEnded(jointDragArmId_, jointDragStartJoints_, afterJoints);
+                }
+            }
+            jointDragActive_ = false;
+            jointDragArmId_.clear();
+            jointDragStartJoints_.clear();
+        }
         if (mouseGrabber() == this)
         {
             releaseMouse();
@@ -2065,9 +2193,32 @@ void RobotOsgGlCanvas::handleLeftRelease(int x, int y)
     if (selectionManager_.isCompassCaptureActive())
     {
         selectionManager_.handleCompassMouseRelease(x, y, width(), height());
-        // 罗盘松手：提交轨迹点位姿到程序/数据管理器。
         syncSelectedModelToBackend();
         Q_EMIT modelTransformChanged(selectionManager_.selectedModelInfo());
+        if (waypointDragActive_)
+        {
+            Pose6d endPose;
+            if (tryWaypointPoseInArmBase(waypointDragId_, waypointDragArmId_, endPose))
+            {
+                const auto poseChanged = [](const Pose6d& a, const Pose6d& b) {
+                    constexpr double kEps = 1e-9;
+                    return std::abs(a.x - b.x) > kEps || std::abs(a.y - b.y) > kEps ||
+                        std::abs(a.z - b.z) > kEps || std::abs(a.rx - b.rx) > kEps ||
+                        std::abs(a.ry - b.ry) > kEps || std::abs(a.rz - b.rz) > kEps;
+                };
+                if (poseChanged(waypointDragStartPose_, endPose))
+                {
+                    Q_EMIT poseWaypointTransformGestureEnded(
+                        waypointDragId_,
+                        waypointDragStartPose_,
+                        endPose,
+                        waypointDragArmId_);
+                }
+            }
+            waypointDragActive_ = false;
+            waypointDragId_.clear();
+            waypointDragArmId_.clear();
+        }
         if (mouseGrabber() == this)
         {
             releaseMouse();
@@ -2160,6 +2311,7 @@ void RobotOsgGlCanvas::mousePressEvent(QMouseEvent* event)
 
     if (event->button() == Qt::MiddleButton)
     {
+        beginViewDrag();
         middleButtonDown_ = true;
         lastPanPos_ = event->pos();
         grabMouse();
@@ -2171,6 +2323,7 @@ void RobotOsgGlCanvas::mousePressEvent(QMouseEvent* event)
 
     if (event->button() == Qt::RightButton)
     {
+        beginViewDrag();
         rightButtonDown_ = true;
         lastRotatePos_ = event->pos();
         grabMouse();
@@ -2195,6 +2348,7 @@ void RobotOsgGlCanvas::mouseReleaseEvent(QMouseEvent* event)
 
     if (event->button() == Qt::MiddleButton)
     {
+        endViewDrag();
         middleButtonDown_ = false;
         if (!rightButtonDown_)
         {
@@ -2210,6 +2364,7 @@ void RobotOsgGlCanvas::mouseReleaseEvent(QMouseEvent* event)
 
     if (event->button() == Qt::RightButton)
     {
+        endViewDrag();
         rightButtonDown_ = false;
         if (!middleButtonDown_)
         {
@@ -2240,8 +2395,14 @@ void RobotOsgGlCanvas::wheelEvent(QWheelEvent* event)
         return;
     }
 
+    const RobotViewportState beforeState = captureViewportState();
     const int delta = event->angleDelta().y();
     graphicsWindow->getEventQueue()->mouseScroll(
         delta > 0 ? osgGA::GUIEventAdapter::SCROLL_UP : osgGA::GUIEventAdapter::SCROLL_DOWN);
     update();
+    const RobotViewportState afterState = captureViewportState();
+    if (!viewportStatesEqual(beforeState, afterState))
+    {
+        Q_EMIT viewportGestureEnded(beforeState, afterState, RobotViewportUndoMerge::Continuous);
+    }
 }

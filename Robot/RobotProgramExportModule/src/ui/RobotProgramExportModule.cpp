@@ -4,6 +4,12 @@
 
 #include "device/RobotArmDevice.h"
 #include "export/RobotProgramExportService.h"
+#include "events/RobotDataEvents.h"
+#include "msg/RobotMessageBus.h"
+#include "msg/RobotMessageTopics.h"
+#include "msg/RobotPropertyPayload.h"
+#include "simulation/RobotArmFrameSet.h"
+#include "simulation/RobotArmProgramSet.h"
 
 #include <QApplication>
 #include <QLabel>
@@ -42,6 +48,58 @@ QList<RobotWorkspaceModule::DockSpec> RobotProgramExportModule::docks() const
 void RobotProgramExportModule::activate()
 {
     RobotWorkspaceModule::activate();
+}
+
+void RobotProgramExportModule::setMessageBus(RobotMessageBus* bus)
+{
+    RobotWorkspaceModule::setMessageBus(bus);
+    bindExportCommand();
+}
+
+void RobotProgramExportModule::setExportHostWindow(QWidget* hostWindow)
+{
+    exportHostWindow_ = hostWindow;
+}
+
+void RobotProgramExportModule::setExportProviders(
+    std::function<std::shared_ptr<RobotArmDevice>(const QString& armId)> armDevice,
+    std::function<RobotArmProgramSet()> programSet,
+    std::function<RobotArmFrameSet()> frameSet)
+{
+    armDeviceProvider_ = std::move(armDevice);
+    programSetProvider_ = std::move(programSet);
+    frameSetProvider_ = std::move(frameSet);
+}
+
+void RobotProgramExportModule::bindExportCommand()
+{
+    RobotMessageBus* bus = messageBus();
+    if (!bus || messageBusBound_)
+    {
+        return;
+    }
+    messageBusBound_ = true;
+
+    bus->subscribeTyped<RobotCommandExportProgramRequest>(
+        RobotMessageTopics::CommandExportProgramRequest(),
+        [this](const RobotCommandExportProgramRequest& request) {
+            if (!armDeviceProvider_ || !programSetProvider_ || !frameSetProvider_)
+            {
+                return;
+            }
+            const std::shared_ptr<RobotArmDevice> arm = armDeviceProvider_(request.armId);
+            if (!arm)
+            {
+                return;
+            }
+            setExportContext(
+                arm->id(),
+                arm->name(),
+                programSetProvider_(),
+                frameSetProvider_(),
+                arm);
+            showExportDialog(exportHostWindow_);
+        });
 }
 
 void RobotProgramExportModule::setExportContext(

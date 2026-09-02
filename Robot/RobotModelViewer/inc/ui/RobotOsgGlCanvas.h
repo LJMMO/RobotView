@@ -10,6 +10,7 @@
 #include "ui/osg/RobotOsgEeDragController.h"
 #include "ui/osg/RobotOsgModelRenderManager.h"
 #include "ui/osg/RobotOsgModelSelectionManager.h"
+#include "ui/osg/RobotViewportState.h"
 
 #include <QColor>
 #include <QHash>
@@ -95,6 +96,9 @@ public:
     void setStandardView(StandardView view);
     void zoomView(double factor);
     void frameContent();
+    RobotViewportState captureViewportState() const;
+    void applyViewportState(const RobotViewportState& state);
+    static bool viewportStatesEqual(const RobotViewportState& a, const RobotViewportState& b);
     void setViewerBackgroundColor(const QColor& color);
     void setSceneLightingEnabled(bool enabled);
     void setWorldFloorGridParams(const RobotWorldFloorGridParams& params);
@@ -125,8 +129,21 @@ signals:
     void modelTransformChanged(const RobotOsgModelInfo& info);
     /// 轨迹点被罗盘/属性面板改位姿后：pose 为机械臂基座系（m + °）。
     void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
+    void poseWaypointTransformGestureEnded(
+        const QString& id,
+        const Pose6d& beforePoseMeters,
+        const Pose6d& afterPoseMeters,
+        const QString& armId);
     /// 末端执行器拖动 IK 后关节已更新，供设备参数面板刷新。
     void armJointsEdited(const std::shared_ptr<RobotArmDevice>& arm);
+    void armJointsGestureEnded(
+        const QString& armId,
+        const std::vector<double>& beforeJoints,
+        const std::vector<double>& afterJoints);
+    void viewportGestureEnded(
+        const RobotViewportState& before,
+        const RobotViewportState& after,
+        RobotViewportUndoMerge merge = RobotViewportUndoMerge::Discrete);
     void sceneModelsChanged();
     void cadFeatureEdgePicked(const QString& modelId, int edgeIndex);
     void cadFeatureFacePicked(const QString& modelId, int faceIndex);
@@ -179,6 +196,10 @@ private:
         const QString& armId,
         Pose6d& outPoseMeters) const;
     void syncEndEffectorGizmoForSelection(const RobotOsgModelInfo& info);
+    void beginViewDrag();
+    void endViewDrag();
+
+private:
     osg::Matrixd computePoseWaypointSceneMatrix(const Pose6d& poseMeters, const QString& armId) const;
     osg::MatrixTransform* findArmWrapperTransform(const QString& armId) const;
     void ensureEeTrajectoryDrawable();
@@ -223,6 +244,15 @@ private:
     QHash<QString, QString> waypointArmIds_;
     RobotOsgEeDragController eeDragController_;
     RobotOsgEeDragController::ActiveToolFrameLookup activeToolFrameLookup_;
+    bool waypointDragActive_ = false;
+    QString waypointDragId_;
+    QString waypointDragArmId_;
+    Pose6d waypointDragStartPose_;
+    bool jointDragActive_ = false;
+    QString jointDragArmId_;
+    std::vector<double> jointDragStartJoints_;
+    bool viewDragActive_ = false;
+    RobotViewportState viewDragStartState_;
 };
 
 #endif // _ROBOTVIEW_OSG_GL_CANVAS_H_

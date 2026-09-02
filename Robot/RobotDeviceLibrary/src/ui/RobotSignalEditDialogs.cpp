@@ -343,18 +343,24 @@ bool RobotSignalEditDialogs::editPhysicalEndpoint(
             ioHint->setText(QObject::tr("批量读取需要填写终止位。"));
             return;
         }
-        QVariant value;
-        QString error;
-        if (!engine->readPhysicalLive(live, &value, &error))
-        {
-            ioHint->setStyleSheet(QStringLiteral("color: #C62828;"));
-            ioHint->setText(error.isEmpty() ? QObject::tr("读取失败") : error);
-            return;
-        }
-        applyScalarToEditors(value, boolValueCheck, intValueSpin);
-        setValLabel(valLabel, value);
-        ioHint->setStyleSheet(QStringLiteral("color: #2E7D32;"));
-        ioHint->setText(QObject::tr("已读取 %1").arg(valLabel->text()));
+        readButton->setEnabled(false);
+        writeButton->setEnabled(false);
+        ioHint->setStyleSheet(QString());
+        ioHint->setText(QObject::tr("正在读取…"));
+        engine->readPhysicalLiveAsync(live, [&](bool ok, const QVariant& value, const QString& error) {
+            readButton->setEnabled(true);
+            writeButton->setEnabled(true);
+            if (!ok)
+            {
+                ioHint->setStyleSheet(QStringLiteral("color: #C62828;"));
+                ioHint->setText(error.isEmpty() ? QObject::tr("读取失败") : error);
+                return;
+            }
+            applyScalarToEditors(value, boolValueCheck, intValueSpin);
+            setValLabel(valLabel, value);
+            ioHint->setStyleSheet(QStringLiteral("color: #2E7D32;"));
+            ioHint->setText(QObject::tr("已读取 %1").arg(valLabel->text()));
+        });
     });
     QObject::connect(writeButton, &QPushButton::clicked, &dialog, [&]() {
         if (!engine)
@@ -368,18 +374,25 @@ bool RobotSignalEditDialogs::editPhysicalEndpoint(
             ioHint->setText(QObject::tr("批量写入需要填写终止位。"));
             return;
         }
-        QString error;
-        if (!engine->writePhysicalLive(live, currentScalar(), &error))
-        {
-            ioHint->setStyleSheet(QStringLiteral("color: #C62828;"));
-            ioHint->setText(error.isEmpty() ? QObject::tr("写入失败") : error);
-            return;
-        }
-        const QVariant filled = robotCommFillValue(live.dataType, live.quantity(), currentScalar());
-        applyScalarToEditors(filled, boolValueCheck, intValueSpin);
-        setValLabel(valLabel, filled);
-        ioHint->setStyleSheet(QStringLiteral("color: #2E7D32;"));
-        ioHint->setText(QObject::tr("已写入 %1").arg(valLabel->text()));
+        readButton->setEnabled(false);
+        writeButton->setEnabled(false);
+        ioHint->setStyleSheet(QString());
+        ioHint->setText(QObject::tr("正在写入…"));
+        engine->writePhysicalLiveAsync(live, currentScalar(), [&](bool ok, const QString& error) {
+            readButton->setEnabled(true);
+            writeButton->setEnabled(true);
+            if (!ok)
+            {
+                ioHint->setStyleSheet(QStringLiteral("color: #C62828;"));
+                ioHint->setText(error.isEmpty() ? QObject::tr("写入失败") : error);
+                return;
+            }
+            const QVariant filled = robotCommFillValue(live.dataType, live.quantity(), currentScalar());
+            applyScalarToEditors(filled, boolValueCheck, intValueSpin);
+            setValLabel(valLabel, filled);
+            ioHint->setStyleSheet(QStringLiteral("color: #2E7D32;"));
+            ioHint->setText(QObject::tr("已写入 %1").arg(valLabel->text()));
+        });
     });
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
