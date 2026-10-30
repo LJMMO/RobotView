@@ -1,4 +1,4 @@
-#include "data/RobotDataObject.h"
+﻿#include "data/RobotDataObject.h"
 
 #include <QFileInfo>
 

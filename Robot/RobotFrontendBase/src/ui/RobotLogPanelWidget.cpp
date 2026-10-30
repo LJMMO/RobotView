@@ -1,4 +1,4 @@
-#include "ui/RobotLogPanelWidget.h"
+﻿#include "ui/RobotLogPanelWidget.h"
 #include "ui/RobotAppTheme.h"
 
 #include <QComboBox>

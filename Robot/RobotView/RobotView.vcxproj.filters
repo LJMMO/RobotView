@@ -6,14 +6,14 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\app">
-      <UniqueIdentifier>060037EE-FC5F-4331-9AA6-EA35379F4A37</UniqueIdentifier>
+      <UniqueIdentifier>0EBEE57A-DA89-4F5F-A55B-BD489CA41F54</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\app">
-      <UniqueIdentifier>CF9B62B2-F4EB-4983-BA60-9FF6207D186F</UniqueIdentifier>
+      <UniqueIdentifier>6FBA77C7-12A5-4531-B1AE-46CC2D188AE3</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -26,10 +26,10 @@
     <ClInclude Include="inc\app\RobotMessageStationBundle.h">
       <Filter>Header Files\app</Filter>
     </ClInclude>
-    <ClInclude Include="inc\app\RobotProjectFileHelper.h">
+    <ClInclude Include="inc\app\RobotPayloadCodecRegistration.h">
       <Filter>Header Files\app</Filter>
     </ClInclude>
-    <ClInclude Include="inc\app\RobotPayloadCodecRegistration.h">
+    <ClInclude Include="inc\app\RobotProjectFileHelper.h">
       <Filter>Header Files\app</Filter>
     </ClInclude>
     <QtMoc Include="inc\app\RobotView.h">
@@ -52,10 +52,10 @@
     <ClCompile Include="src\app\RobotMessageStationBundle.cpp">
       <Filter>Source Files\app</Filter>
     </ClCompile>
-    <ClCompile Include="src\app\RobotProjectFileHelper.cpp">
+    <ClCompile Include="src\app\RobotPayloadCodecRegistration.cpp">
       <Filter>Source Files\app</Filter>
     </ClCompile>
-    <ClCompile Include="src\app\RobotPayloadCodecRegistration.cpp">
+    <ClCompile Include="src\app\RobotProjectFileHelper.cpp">
       <Filter>Source Files\app</Filter>
     </ClCompile>
     <ClCompile Include="src\app\RobotView.cpp">

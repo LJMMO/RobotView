@@ -1,4 +1,4 @@
-#include "ui/RobotImportProgressDialog.h"
+﻿#include "ui/RobotImportProgressDialog.h"
 
 #include <QApplication>
 #include <QEventLoop>

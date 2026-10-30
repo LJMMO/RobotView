@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_EDITABLE_SOLID_H_
+﻿#ifndef _ROBOTOCC_EDITABLE_SOLID_H_
 #define _ROBOTOCC_EDITABLE_SOLID_H_
 #include "RobotExport.h"
 

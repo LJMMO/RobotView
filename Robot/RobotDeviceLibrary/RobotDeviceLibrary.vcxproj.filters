@@ -6,20 +6,20 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>8CC2D879-2240-4347-9C75-B519A377B31A</UniqueIdentifier>
+      <UniqueIdentifier>9FA24AE2-6736-4697-8C9B-83EC977F7EF0</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\canvas">
-      <UniqueIdentifier>50CF4E71-8BA5-41E6-B6B1-DC4132F59E07</UniqueIdentifier>
+      <UniqueIdentifier>7C7925B0-5F76-4D4F-A59F-6E7788A5F9B4</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>72B3AE40-958F-4AEA-BC1D-97C4F1894EFD</UniqueIdentifier>
+      <UniqueIdentifier>A6CF35C6-472B-46B1-BA48-78153D944BC0</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui\canvas">
-      <UniqueIdentifier>DB0988B7-B86A-47CC-A289-8BD69CA52FF4</UniqueIdentifier>
+      <UniqueIdentifier>5A330467-3CB5-4397-910F-0B7B68991454</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

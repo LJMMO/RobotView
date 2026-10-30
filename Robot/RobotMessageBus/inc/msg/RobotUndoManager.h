@@ -1,4 +1,4 @@
-#ifndef _ROBOTBACKEND_UNDO_MANAGER_H_
+﻿#ifndef _ROBOTBACKEND_UNDO_MANAGER_H_
 #define _ROBOTBACKEND_UNDO_MANAGER_H_
 #include "RobotExport.h"
 
@@ -11,7 +11,7 @@
 
 class ROBOTMESSAGEBUS_API RobotMessageBus;
 
-/// Command �?+ 总线 inverse 发布。模块仍只认 topic + payload，重入时跳过入栈�?
+/// Command 栈+ 总线 inverse 发布。模块仍只认 topic + payload，重入时跳过入栈。
 class ROBOTMESSAGEBUS_API RobotUndoManager : public QObject
 {
     Q_OBJECT
@@ -33,7 +33,7 @@ public:
 
     void clear();
 
-    /// 仅入栈，不发�?forward（forward 已由其它路径发出时）�?
+    /// 仅入栈，不发布forward（forward 已由其它路径发出时）。
     void pushRecord(
         const QString& commandId,
         const QString& topic,
@@ -45,7 +45,7 @@ public:
         const InversePublish* undoInverse = nullptr,
         const InversePublish* redoInverse = nullptr);
 
-    /// 若非 undo/redo 来源：合并或入栈，再 publish forward(after)�?
+    /// 若非 undo/redo 来源：合并或入栈，再 publish forward(after)。
     void recordAndPublish(
         RobotMessageBus* bus,
         const QString& commandId,
@@ -59,7 +59,7 @@ public:
         const InversePublish* undoInverse = nullptr,
         const InversePublish* redoInverse = nullptr);
 
-    /// 仅入栈并发布 after，不触发 merge（gesture-end 等离散步骤）�?
+    /// 仅入栈并发布 after，不触发 merge（gesture-end 等离散步骤）。
     void pushAndPublish(
         RobotMessageBus* bus,
         const QString& commandId,

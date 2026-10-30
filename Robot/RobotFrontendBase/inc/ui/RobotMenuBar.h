@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_ROBOT_MENU_BAR_H_
+﻿#ifndef _ROBOTVIEW_ROBOT_MENU_BAR_H_
 #define _ROBOTVIEW_ROBOT_MENU_BAR_H_
 #include "RobotExport.h"
 

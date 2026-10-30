@@ -6,38 +6,32 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>42C3FFFB-BE77-499C-B3CC-B067C81BBA50</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\msg">
-      <UniqueIdentifier>B1AB7DBB-2B49-4316-A431-DCA0DFE8D894</UniqueIdentifier>
+      <UniqueIdentifier>68D34C4A-45B1-478F-9A2F-88EE85C63282</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>64BF23A9-13A3-4A07-A008-330DA291D040</UniqueIdentifier>
+      <UniqueIdentifier>3C9F416B-EE0C-4FFD-A9F8-7DC03AE6BEA9</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\osg">
-      <UniqueIdentifier>9BBF136C-56CF-4733-AD8E-ECAE06B8FC82</UniqueIdentifier>
+      <UniqueIdentifier>A0BF4364-2BF5-4029-889F-4D9C50109400</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\properties">
-      <UniqueIdentifier>F04CBC84-1B36-4314-ACAB-9853713C194C</UniqueIdentifier>
+      <UniqueIdentifier>BFCDEEA3-11A4-4C5A-B132-218603DC90A6</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>48522E91-84B5-444F-A83C-828A0B64F094</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\msg">
-      <UniqueIdentifier>46BEAB64-E7CB-46C7-9602-1D7764353741</UniqueIdentifier>
+      <UniqueIdentifier>9C729D41-B697-497E-848C-4112A6DFE6FB</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>5DF9F4EB-37B2-4408-94E5-BAE7B8D982ED</UniqueIdentifier>
+      <UniqueIdentifier>C94A5F9D-36F9-4DF3-ABBD-B024133E1E5A</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui\osg">
-      <UniqueIdentifier>42B1A16D-24C0-4DC0-9309-609E8FB9B0E7</UniqueIdentifier>
+      <UniqueIdentifier>22C4C30B-64FC-4BBE-AAB5-B28AEE6678BD</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui\properties">
-      <UniqueIdentifier>C7E7CCBA-3694-48CC-8E75-FF1DE98AADE0</UniqueIdentifier>
+      <UniqueIdentifier>C2243366-31AA-4BAC-9C36-9059B17A4236</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -46,9 +40,6 @@
     </ClInclude>
     <ClInclude Include="inc\io\RobotPlyPointCloudWriter.h">
       <Filter>Header Files\io</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\msg\RobotUndoKeyHelper.h">
-      <Filter>Header Files\msg</Filter>
     </ClInclude>
     <ClInclude Include="inc\ui\osg\RobotOsgArticulatedArmBuilder.h">
       <Filter>Header Files\ui\osg</Filter>
@@ -152,6 +143,9 @@
     <ClInclude Include="inc\ui\RobotArmMeshImportHelper.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
+    <QtMoc Include="inc\ui\RobotFeatureSurfaceFitPanel.h">
+      <Filter>Header Files\ui</Filter>
+    </QtMoc>
     <QtMoc Include="inc\ui\RobotModelViewerModule.h">
       <Filter>Header Files\ui</Filter>
     </QtMoc>
@@ -182,9 +176,6 @@
     <ClInclude Include="inc\ui\RobotPropertyPagesInit.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
-    <QtMoc Include="inc\ui\RobotTrajectoryPlanningPanel.h">
-      <Filter>Header Files\ui</Filter>
-    </QtMoc>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
@@ -195,9 +186,6 @@
     </ClCompile>
     <ClCompile Include="src\io\RobotPlyPointCloudWriter.cpp">
       <Filter>Source Files\io</Filter>
-    </ClCompile>
-    <ClCompile Include="src\msg\RobotUndoKeyHelper.cpp">
-      <Filter>Source Files\msg</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\osg\RobotOsgArticulatedArmBuilder.cpp">
       <Filter>Source Files\ui\osg</Filter>
@@ -292,6 +280,9 @@
     <ClCompile Include="src\ui\RobotArmMeshImportHelper.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\RobotFeatureSurfaceFitPanel.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\RobotModelViewerModule.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
@@ -320,9 +311,6 @@
       <Filter>Source Files\ui</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\RobotPropertyPagesInit.cpp">
-      <Filter>Source Files\ui</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui\RobotTrajectoryPlanningPanel.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
   </ItemGroup>

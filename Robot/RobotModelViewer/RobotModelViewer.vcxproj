@@ -138,7 +138,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <QtMoc Include="inc\ui\RobotModelViewerModule.h" />
-    <QtMoc Include="inc\ui\RobotTrajectoryPlanningPanel.h" />
+    <QtMoc Include="inc\ui\RobotFeatureSurfaceFitPanel.h" />
     <QtMoc Include="inc\ui\RobotOsgViewerWidget.h" />
     <QtMoc Include="inc\ui\RobotOsgGlCanvas.h" />
     <QtMoc Include="inc\ui\RobotOsgModelPropertiesPanel.h" />
@@ -190,7 +190,7 @@
     <ClCompile Include="src\io\RobotPlyPointCloudLoader.cpp" />
     <ClCompile Include="src\io\RobotPlyPointCloudWriter.cpp" />
     <ClCompile Include="src\ui\RobotModelViewerModule.cpp" />
-    <ClCompile Include="src\ui\RobotTrajectoryPlanningPanel.cpp" />
+    <ClCompile Include="src\ui\RobotFeatureSurfaceFitPanel.cpp" />
     <ClCompile Include="src\ui\RobotOsgViewerWidget.cpp" />
     <ClCompile Include="src\ui\RobotOsgGlCanvas.cpp" />
     <ClCompile Include="src\ui\RobotOsgViewToolbar.cpp" />

@@ -1,4 +1,4 @@
-#include "ui/properties/RobotVirtualSignalPropertyPage.h"
+﻿#include "ui/properties/RobotVirtualSignalPropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"

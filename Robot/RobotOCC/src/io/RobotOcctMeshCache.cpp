@@ -1,4 +1,4 @@
-#include "io/RobotOcctMeshCache.h"
+﻿#include "io/RobotOcctMeshCache.h"
 
 #include "io/RobotOcctModelImporter.h"
 
@@ -6,6 +6,7 @@
 #include <cmath>
 #include <filesystem>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 
@@ -13,7 +14,7 @@ namespace
 {
     struct CacheEntry
     {
-        RobotOcctMeshData mesh;
+        std::shared_ptr<RobotOcctMeshData> mesh;
         std::filesystem::file_time_type writeTime{};
         double maxAbsCoordinate = 0.0;
         bool valid = false;
@@ -68,12 +69,13 @@ namespace
         }
 
         CacheEntry loaded;
+        loaded.mesh = std::make_shared<RobotOcctMeshData>();
         loaded.writeTime = writeTime;
-        if (!RobotOcctModelImporter::importFile(filePath, loaded.mesh, errorMessage))
+        if (!RobotOcctModelImporter::importFile(filePath, *loaded.mesh, errorMessage))
         {
             return false;
         }
-        loaded.maxAbsCoordinate = computeMaxAbsCoordinate(loaded.mesh);
+        loaded.maxAbsCoordinate = computeMaxAbsCoordinate(*loaded.mesh);
         loaded.valid = true;
 
         {
@@ -86,17 +88,29 @@ namespace
     }
 }
 
+std::shared_ptr<const RobotOcctMeshData> RobotOcctMeshCache::sharedMeshForPath(
+    const std::string& filePath,
+    std::string& errorMessage)
+{
+    CacheEntry entry;
+    if (!loadEntry(filePath, entry, errorMessage) || !entry.mesh)
+    {
+        return nullptr;
+    }
+    return entry.mesh;
+}
+
 bool RobotOcctMeshCache::getOrLoad(
     const std::string& filePath,
     RobotOcctMeshData& outMesh,
     std::string& errorMessage)
 {
-    CacheEntry entry;
-    if (!loadEntry(filePath, entry, errorMessage))
+    const std::shared_ptr<const RobotOcctMeshData> mesh = sharedMeshForPath(filePath, errorMessage);
+    if (!mesh)
     {
         return false;
     }
-    outMesh = entry.mesh;
+    outMesh = *mesh;
     return true;
 }
 

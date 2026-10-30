@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_ROBOT_VIEW_H_
+﻿#ifndef _ROBOTVIEW_ROBOT_VIEW_H_
 #define _ROBOTVIEW_ROBOT_VIEW_H_
 
 #include <QtWidgets/QMainWindow>

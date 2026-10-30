@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_PART_DOCUMENT_H_
+﻿#ifndef _ROBOTOCC_PART_DOCUMENT_H_
 #define _ROBOTOCC_PART_DOCUMENT_H_
 #include "RobotExport.h"
 

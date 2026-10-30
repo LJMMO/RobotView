@@ -1,4 +1,4 @@
-#include "ui/osg/RobotOsgWorldAxesFactory.h"
+﻿#include "ui/osg/RobotOsgWorldAxesFactory.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,7 +85,7 @@ namespace
     }
 }
 
-osg::ref_ptr<osg::Group> createWorldAxes(float axisLength)
+osg::ref_ptr<osg::Group> createWorldAxes(float axisLength, bool showX, bool showY, bool showZ)
 {
     osg::ref_ptr<osg::TessellationHints> hints = new osg::TessellationHints;
     hints->setDetailRatio(0.55f);
@@ -106,21 +106,30 @@ osg::ref_ptr<osg::Group> createWorldAxes(float axisLength)
     axesGroup->addChild(originGeode);
 
     // 与 osgManipulator / CAD 惯例一致：X 红、Y 绿、Z 蓝。
-    axesGroup->addChild(createAxisArrow(
-        osg::Vec3(1.0f, 0.0f, 0.0f),
-        osg::Vec4(0.92f, 0.18f, 0.18f, 1.0f),
-        axisLength,
-        hints.get()));
-    axesGroup->addChild(createAxisArrow(
-        osg::Vec3(0.0f, 1.0f, 0.0f),
-        osg::Vec4(0.22f, 0.86f, 0.28f, 1.0f),
-        axisLength,
-        hints.get()));
-    axesGroup->addChild(createAxisArrow(
-        osg::Vec3(0.0f, 0.0f, 1.0f),
-        osg::Vec4(0.22f, 0.48f, 0.95f, 1.0f),
-        axisLength,
-        hints.get()));
+    if (showX)
+    {
+        axesGroup->addChild(createAxisArrow(
+            osg::Vec3(1.0f, 0.0f, 0.0f),
+            osg::Vec4(0.92f, 0.18f, 0.18f, 1.0f),
+            axisLength,
+            hints.get()));
+    }
+    if (showY)
+    {
+        axesGroup->addChild(createAxisArrow(
+            osg::Vec3(0.0f, 1.0f, 0.0f),
+            osg::Vec4(0.22f, 0.86f, 0.28f, 1.0f),
+            axisLength,
+            hints.get()));
+    }
+    if (showZ)
+    {
+        axesGroup->addChild(createAxisArrow(
+            osg::Vec3(0.0f, 0.0f, 1.0f),
+            osg::Vec4(0.22f, 0.48f, 0.95f, 1.0f),
+            axisLength,
+            hints.get()));
+    }
 
     return axesGroup;
 }

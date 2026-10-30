@@ -1,13 +1,13 @@
-#ifndef _ROBOTMESSAGEBUS_MESSAGE_TOPICS_H_
+﻿#ifndef _ROBOTMESSAGEBUS_MESSAGE_TOPICS_H_
 #define _ROBOTMESSAGEBUS_MESSAGE_TOPICS_H_
 
 #include <QLatin1String>
 #include <QString>
 
-// ?? topic ?????
+// 总线 topic 常量。
 //
-// ?????<?>/<??>/<??>/<??>????????
-// ????? '*' ?????'#' ????????? RobotMessageBus::topicMatches?
+// 分层形如 <域>/<资源>/<对象>/<动作>。
+// 通配：'*' 匹配任意单段，'#' 匹配剩余全部段。规则同 RobotMessageBus::topicMatches。
 namespace RobotMessageTopics
 {
     inline QString propertySelect(const QString& pageId)
@@ -47,6 +47,8 @@ namespace RobotMessageTopics
 
     inline QString PoseWaypointAdded() { return QStringLiteral("scene/poseWaypoint/added"); }
     inline QString PoseWaypointRemoved() { return QStringLiteral("scene/poseWaypoint/removed"); }
+    inline QString PoseWaypointBatchAdded() { return QStringLiteral("scene/poseWaypoint/batchAdded"); }
+    inline QString PoseWaypointBatchRemoved() { return QStringLiteral("scene/poseWaypoint/batchRemoved"); }
     inline QString PoseWaypointTransformed() { return QStringLiteral("scene/poseWaypoint/transformed"); }
     inline QString PoseWaypointSelected() { return QStringLiteral("scene/poseWaypoint/selected"); }
     inline QString PoseWaypointActivated() { return QStringLiteral("scene/poseWaypoint/activated"); }
@@ -67,6 +69,7 @@ namespace RobotMessageTopics
     inline QString SceneCadModelUpdated() { return QStringLiteral("scene/cadModel/updated"); }
     inline QString ScenePoseWaypointPropsUpdated() { return QStringLiteral("scene/poseWaypoint/props/updated"); }
     inline QString ScenePoseWaypointUpdated() { return QStringLiteral("scene/poseWaypoint/updated"); }
+    inline QString ScenePoseWaypointBatchUpdated() { return QStringLiteral("scene/poseWaypoint/batchUpdated"); }
     inline QString SceneViewportUpdated() { return QStringLiteral("scene/viewport/updated"); }
 
     inline QString CommandTpAppendPolishingTrajectoryRequest()

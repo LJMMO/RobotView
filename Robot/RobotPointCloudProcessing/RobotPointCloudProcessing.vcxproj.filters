@@ -6,14 +6,14 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>33584F4F-DE51-4A05-884A-BFC829E35116</UniqueIdentifier>
+      <UniqueIdentifier>6D259649-03A2-4240-8CDE-46DDD22B9372</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>04F3EA8A-6C34-4DB7-9C79-6593675D1C06</UniqueIdentifier>
+      <UniqueIdentifier>F3389197-F7D5-46FA-A104-2520AC66B886</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

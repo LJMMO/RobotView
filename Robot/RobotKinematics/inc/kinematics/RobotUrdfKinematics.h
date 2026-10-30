@@ -1,4 +1,4 @@
-#ifndef _ROBOTKINEMATICS_URDF_KINEMATICS_H_
+﻿#ifndef _ROBOTKINEMATICS_URDF_KINEMATICS_H_
 #define _ROBOTKINEMATICS_URDF_KINEMATICS_H_
 #include "RobotExport.h"
 
@@ -24,7 +24,7 @@ public:
         std::vector<double>& outJointValues,
         QString* errorMessage = nullptr,
         int maxIterations = 80,
-        double positionToleranceMeters = 1.0e-4,
+        double positionToleranceMm = 0.1,
         double orientationToleranceRad = 1.0e-3);
 };
 

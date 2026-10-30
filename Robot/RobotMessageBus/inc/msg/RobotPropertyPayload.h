@@ -1,4 +1,4 @@
-#ifndef _ROBOTBACKEND_PROPERTY_PAYLOAD_H_
+﻿#ifndef _ROBOTBACKEND_PROPERTY_PAYLOAD_H_
 #define _ROBOTBACKEND_PROPERTY_PAYLOAD_H_
 
 #include <QMetaType>
@@ -7,8 +7,8 @@
 
 #include <type_traits>
 
-// 类型擦除的消息载荷：pageId 标识载荷种类，data_ 持有任意可拷贝的注册元类型�?
-// 位于 RobotBackend 而非前端，使领域后端也能构造载荷并发布到消息总线�?
+// 类型擦除的消息载荷：pageId 标识载荷种类，data_ 持有任意可拷贝的注册元类型。
+// 位于 RobotBackend 而非前端，使领域后端也能构造载荷并发布到消息总线。
 class RobotPropertyPayload
 {
 public:
@@ -24,7 +24,7 @@ public:
         return payload;
     }
 
-    /// 由已解码�?QVariant 还原载荷。回放与跨进程反序列化时使用，业务代码请�?make�?
+    /// 由已解码的QVariant 还原载荷。回放与跨进程反序列化时使用，业务代码请用make。
     static RobotPropertyPayload fromRaw(const QString& pageId, const QVariant& data)
     {
         RobotPropertyPayload payload;
@@ -59,7 +59,7 @@ public:
         return true;
     }
 
-    /// 阶段 3 录制与阶�?5 跨进程需要把载荷落地，此处暴露原�?QVariant 供序列化器使用�?
+    /// 阶段 3 录制与阶段5 跨进程需要把载荷落地，此处暴露原始QVariant 供序列化器使用。
     const QVariant& rawData() const { return data_; }
 
 private:

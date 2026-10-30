@@ -1,4 +1,4 @@
-#include "ui/properties/RobotFloorGridPropertyPage.h"
+﻿#include "ui/properties/RobotFloorGridPropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"

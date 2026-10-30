@@ -1,4 +1,4 @@
-#include "planning/RobotTpStrategyHelpers.h"
+﻿#include "planning/RobotTpStrategyHelpers.h"
 #include "planning/RobotTpStrategyRegistry.h"
 
 #include "part/RobotOcctEdgeChainBuilder.h"

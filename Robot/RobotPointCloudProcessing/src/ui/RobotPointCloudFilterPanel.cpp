@@ -1,4 +1,4 @@
-#include "ui/RobotPointCloudFilterPanel.h"
+﻿#include "ui/RobotPointCloudFilterPanel.h"
 
 #include "ui/RobotPointCloudComboBox.h"
 #include "data/RobotDataManager.h"
@@ -61,11 +61,11 @@ RobotPointCloudFilterPanel::RobotPointCloudFilterPanel(QWidget* parent)
     auto* voxelPage = new QWidget(paramStack_);
     auto* voxelForm = new QFormLayout(voxelPage);
     voxelSpin_ = new QDoubleSpinBox(voxelPage);
-    voxelSpin_->setRange(0.001, 0.200);
-    voxelSpin_->setDecimals(3);
-    voxelSpin_->setSingleStep(0.001);
-    voxelSpin_->setValue(0.005);
-    voxelSpin_->setSuffix(tr(" m"));
+    voxelSpin_->setRange(1.0, 200.0);
+    voxelSpin_->setDecimals(1);
+    voxelSpin_->setSingleStep(1.0);
+    voxelSpin_->setValue(5.0);
+    voxelSpin_->setSuffix(tr(" mm"));
     voxelForm->addRow(tr("体素边长"), voxelSpin_);
     paramStack_->addWidget(voxelPage);
 
@@ -86,16 +86,16 @@ RobotPointCloudFilterPanel::RobotPointCloudFilterPanel(QWidget* parent)
     auto* passPage = new QWidget(paramStack_);
     auto* passForm = new QFormLayout(passPage);
     passMinSpin_ = new QDoubleSpinBox(passPage);
-    passMinSpin_->setRange(-100.0, 100.0);
-    passMinSpin_->setDecimals(3);
-    passMinSpin_->setValue(-1.0);
-    passMinSpin_->setSuffix(tr(" m"));
+    passMinSpin_->setRange(-100000.0, 100000.0);
+    passMinSpin_->setDecimals(1);
+    passMinSpin_->setValue(-1000.0);
+    passMinSpin_->setSuffix(tr(" mm"));
     passForm->addRow(tr("下限"), passMinSpin_);
     passMaxSpin_ = new QDoubleSpinBox(passPage);
-    passMaxSpin_->setRange(-100.0, 100.0);
-    passMaxSpin_->setDecimals(3);
-    passMaxSpin_->setValue(1.0);
-    passMaxSpin_->setSuffix(tr(" m"));
+    passMaxSpin_->setRange(-100000.0, 100000.0);
+    passMaxSpin_->setDecimals(1);
+    passMaxSpin_->setValue(1000.0);
+    passMaxSpin_->setSuffix(tr(" mm"));
     passForm->addRow(tr("上限"), passMaxSpin_);
     passNegativeCheck_ = new QCheckBox(tr("取反（保留区间外）"), passPage);
     passForm->addRow(QString(), passNegativeCheck_);

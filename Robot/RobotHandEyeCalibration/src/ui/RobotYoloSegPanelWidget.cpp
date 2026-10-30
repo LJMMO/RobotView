@@ -1,4 +1,4 @@
-#include "ui/RobotYoloSegPanelWidget.h"
+﻿#include "ui/RobotYoloSegPanelWidget.h"
 
 #include "app/RobotAppPaths.h"
 #include "io/RobotYoloSettingsStore.h"
@@ -7,6 +7,7 @@
 #include "vision/RobotDepthPointCloudBuilder.h"
 #include "vision/RobotColorImageLoader.h"
 
+#include <QCheckBox>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -93,7 +94,8 @@ void RobotYoloSegPanelWidget::setupUi()
 
     auto* multiHint = new QLabel(tr(
         "选择一个文件夹，其中包含成对的 RGB 图与深度图。"
-        "命名约定：rgb_*.png 对应 depth_*.png（其余后缀相同）。"));
+        "命名约定：rgb_*.png 对应 depth_*.png（其余后缀相同）。"
+        "每张 RGB 需记录拍摄时的末端位姿；批量推理后合并到工件坐标系（眼在手外）。"));
     multiHint->setWordWrap(true);
     multiLayout->addWidget(multiHint);
 
@@ -107,6 +109,31 @@ void RobotYoloSegPanelWidget::setupUi()
     folderPairCountLabel_ = new QLabel(tr("RGB/深度配对: -"));
     folderPairCountLabel_->setWordWrap(true);
     multiLayout->addWidget(folderPairCountLabel_);
+
+    poseBindingLabel_ = new QLabel(tr("末端位姿: -"));
+    poseBindingLabel_->setWordWrap(true);
+    multiLayout->addWidget(poseBindingLabel_);
+
+    recordPoseButton_ = new QPushButton(tr("记录当前图末端位姿"));
+    multiLayout->addWidget(recordPoseButton_);
+
+    mergeCloudButton_ = new QPushButton(tr("合并为工件点云"));
+    mergeCloudButton_->setEnabled(false);
+    multiLayout->addWidget(mergeCloudButton_);
+
+    auto* voxelRow = new QHBoxLayout;
+    voxelCheck_ = new QCheckBox(tr("体素抽稀"));
+    voxelCheck_->setChecked(true);
+    voxelSpin_ = new QDoubleSpinBox;
+    voxelSpin_->setRange(1.0, 50.0);
+    voxelSpin_->setDecimals(1);
+    voxelSpin_->setSingleStep(1.0);
+    voxelSpin_->setValue(5.0);
+    voxelSpin_->setSuffix(tr(" mm"));
+    voxelRow->addWidget(voxelCheck_);
+    voxelRow->addWidget(voxelSpin_);
+    voxelRow->addStretch(1);
+    multiLayout->addLayout(voxelRow);
     multiLayout->addStretch(1);
 
     panelStack_->addWidget(singlePage);
@@ -187,6 +214,13 @@ void RobotYoloSegPanelWidget::setupUi()
     connect(selectImageButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectImage);
     connect(selectDepthButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectDepth);
     connect(selectFolderButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onSelectFolder);
+    connect(recordPoseButton_, &QPushButton::clicked, this, [this]() {
+        Q_EMIT recordFlangePoseRequested();
+    });
+    connect(mergeCloudButton_, &QPushButton::clicked, this, [this]() {
+        Q_EMIT mergeWorkpieceCloudRequested();
+    });
+    connect(voxelCheck_, &QCheckBox::toggled, voxelSpin_, &QWidget::setEnabled);
     connect(loadModelButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onLoadModel);
     connect(inferButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onInfer);
     connect(viewResultsButton_, &QPushButton::clicked, this, &RobotYoloSegPanelWidget::onViewDetectionResults);
@@ -243,7 +277,7 @@ void RobotYoloSegPanelWidget::showPanelPage(int pageIndex)
         multiModePageButton_->setChecked(pageIndex == 1);
     }
 
-    updateInferButtonState();
+    refreshActionButtons();
     if (pageIndex == 0)
     {
         if (selectedImagePath_.isEmpty())
@@ -296,6 +330,10 @@ void RobotYoloSegPanelWidget::clearMultiInputState()
     {
         folderPairCountLabel_->setText(tr("RGB/深度配对: -"));
     }
+    if (poseBindingLabel_)
+    {
+        poseBindingLabel_->setText(tr("末端位姿: -"));
+    }
 }
 
 void RobotYoloSegPanelWidget::setFolderScanResult(const QString& folderPath, int rgbCount, int pairedCount)
@@ -314,7 +352,33 @@ void RobotYoloSegPanelWidget::setFolderScanResult(const QString& folderPath, int
         folderPairCountLabel_->setText(
             tr("RGB 图 %1 张，成功配对深度 %2 张").arg(rgbCount).arg(pairedCount));
     }
-    updateInferButtonState();
+    refreshActionButtons();
+}
+
+void RobotYoloSegPanelWidget::setPoseBindingSummary(int boundCount, int totalCount)
+{
+    if (!poseBindingLabel_)
+    {
+        return;
+    }
+
+    if (totalCount <= 0)
+    {
+        poseBindingLabel_->setText(tr("末端位姿: -"));
+        return;
+    }
+
+    poseBindingLabel_->setText(tr("末端位姿: %1 / %2 张已记录").arg(boundCount).arg(totalCount));
+}
+
+bool RobotYoloSegPanelWidget::voxelDownsampleEnabled() const
+{
+    return voxelCheck_ && voxelCheck_->isChecked();
+}
+
+double RobotYoloSegPanelWidget::voxelLeafSizeMm() const
+{
+    return voxelSpin_ ? voxelSpin_->value() : 5.0;
 }
 
 bool RobotYoloSegPanelWidget::setSelectedDepthPath(const QString& filePath)
@@ -441,6 +505,18 @@ void RobotYoloSegPanelWidget::setBusy(bool busy)
     {
         selectFolderButton_->setEnabled(!busy);
     }
+    if (recordPoseButton_)
+    {
+        recordPoseButton_->setEnabled(!busy);
+    }
+    if (voxelCheck_)
+    {
+        voxelCheck_->setEnabled(!busy);
+    }
+    if (voxelSpin_)
+    {
+        voxelSpin_->setEnabled(!busy && voxelCheck_ && voxelCheck_->isChecked());
+    }
     loadModelButton_->setEnabled(!busy);
     confSpin_->setEnabled(!busy);
     iouSpin_->setEnabled(!busy);
@@ -463,6 +539,11 @@ void RobotYoloSegPanelWidget::refreshActionButtons()
 {
     updateInferButtonState();
     updateDetectionButton();
+    if (mergeCloudButton_)
+    {
+        mergeCloudButton_->setEnabled(
+            !busy_ && inputMode_ == InputMode::MultiFolder && folderPairedCount_ > 0);
+    }
 }
 
 void RobotYoloSegPanelWidget::setStatusText(const QString& text)

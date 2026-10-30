@@ -1,4 +1,4 @@
-#ifndef _ROBOTTPSTRATEGY_HELPERS_H_
+﻿#ifndef _ROBOTTPSTRATEGY_HELPERS_H_
 #define _ROBOTTPSTRATEGY_HELPERS_H_
 #include "RobotExport.h"
 

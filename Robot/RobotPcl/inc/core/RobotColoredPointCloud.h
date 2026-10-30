@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_COLORED_POINT_CLOUD_H_
+﻿#ifndef _ROBOTPCL_COLORED_POINT_CLOUD_H_
 #define _ROBOTPCL_COLORED_POINT_CLOUD_H_
 #include "RobotExport.h"
 

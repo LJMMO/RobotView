@@ -1,4 +1,4 @@
-#ifndef _ROBOTKINEMATICS_URDF_JOINT_H_
+﻿#ifndef _ROBOTKINEMATICS_URDF_JOINT_H_
 #define _ROBOTKINEMATICS_URDF_JOINT_H_
 #include "RobotExport.h"
 
@@ -8,7 +8,7 @@
 #include <array>
 
 // URDF 标准关节描述：parent → child 的 origin 变换 + 关节轴 + 限位。
-// 单位：长度 m，角度 rad，与 URDF / SI 一致。
+// 内存单位：长度 mm，角度 rad。URDF 文件为 SI 米，导入时已换算。
 enum class RobotUrdfJointType
 {
     Fixed = 0,

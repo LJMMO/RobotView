@@ -1,4 +1,4 @@
-#include "device/RobotArmDevice.h"
+﻿#include "device/RobotArmDevice.h"
 
 #include "app/RobotAppPaths.h"
 #include "core/RobotRobWorkArmModel.h"
@@ -540,13 +540,14 @@ std::shared_ptr<RobotArmDevice> RobotArmDevice::createDemoSixAxis()
 
     auto fallback = std::make_shared<RobotArmDevice>();
     fallback->setName(QStringLiteral("Demo 6DOF"));
+    // DH 回退：a/d/lengthVisual 为毫米。
     fallback->setJoints({
-        {QStringLiteral("J1"), RobotJointType::Revolute, 0.15, 0.0, MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 0.10},
-        {QStringLiteral("J2"), RobotJointType::Revolute, 0.0, 0.30, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 0.30},
-        {QStringLiteral("J3"), RobotJointType::Revolute, 0.0, 0.25, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 0.25},
-        {QStringLiteral("J4"), RobotJointType::Revolute, 0.22, 0.0, MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.5, 0.08},
-        {QStringLiteral("J5"), RobotJointType::Revolute, 0.0, 0.0, -MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.5, 0.06},
-        {QStringLiteral("J6"), RobotJointType::Revolute, 0.08, 0.0, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 2.0, 0.05},
+        {QStringLiteral("J1"), RobotJointType::Revolute, 150.0, 0.0, MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 100.0},
+        {QStringLiteral("J2"), RobotJointType::Revolute, 0.0, 300.0, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 300.0},
+        {QStringLiteral("J3"), RobotJointType::Revolute, 0.0, 250.0, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.0, 250.0},
+        {QStringLiteral("J4"), RobotJointType::Revolute, 220.0, 0.0, MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.5, 80.0},
+        {QStringLiteral("J5"), RobotJointType::Revolute, 0.0, 0.0, -MathUtils::kPi / 2.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 1.5, 60.0},
+        {QStringLiteral("J6"), RobotJointType::Revolute, 80.0, 0.0, 0.0, 0.0, -MathUtils::kPi, MathUtils::kPi, 2.0, 50.0},
     });
     return fallback;
 }

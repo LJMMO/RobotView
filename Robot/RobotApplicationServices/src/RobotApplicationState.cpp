@@ -1,4 +1,4 @@
-#include "RobotApplicationState.h"
+﻿#include "RobotApplicationState.h"
 
 RobotArmProgramSet RobotApplicationState::programSet(const QString& armId) const
 {

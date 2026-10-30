@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_PROPERTY_PAYLOAD_TYPES_H_
+﻿#ifndef _ROBOTVIEW_PROPERTY_PAYLOAD_TYPES_H_
 #define _ROBOTVIEW_PROPERTY_PAYLOAD_TYPES_H_
 
 // 跨模块共享的载荷结构已下沉到前端基础库，供设备库等功能模块直接构造并发布到消息总线。

@@ -1,4 +1,4 @@
-#include "data/RobotDataManager.h"
+﻿#include "data/RobotDataManager.h"
 
 #include <QRegularExpression>
 #include <QUuid>
@@ -79,8 +79,34 @@ bool RobotDataManager::upsertObject(const RobotDataObject& object)
     }
 
     objects_[normalized.id] = normalized;
-    Q_EMIT objectUpserted(normalized.id);
+    if (batchUpdateDepth_ > 0)
+    {
+        batchUpdateDirty_ = true;
+    }
+    else
+    {
+        Q_EMIT objectUpserted(normalized.id);
+    }
     return true;
+}
+
+void RobotDataManager::beginBatchUpdate()
+{
+    ++batchUpdateDepth_;
+}
+
+void RobotDataManager::endBatchUpdate()
+{
+    if (batchUpdateDepth_ <= 0)
+    {
+        return;
+    }
+    --batchUpdateDepth_;
+    if (batchUpdateDepth_ == 0 && batchUpdateDirty_)
+    {
+        batchUpdateDirty_ = false;
+        Q_EMIT objectsReset();
+    }
 }
 
 bool RobotDataManager::removeObject(const QString& id)
@@ -101,7 +127,14 @@ bool RobotDataManager::removeObject(const QString& id)
     {
         sceneModels_.remove(objectId);
         objects_.remove(objectId);
-        Q_EMIT objectRemoved(objectId);
+        if (batchUpdateDepth_ > 0)
+        {
+            batchUpdateDirty_ = true;
+        }
+        else
+        {
+            Q_EMIT objectRemoved(objectId);
+        }
     }
 
     return true;
@@ -298,6 +331,13 @@ void RobotDataManager::upsertSceneModelObject(const RobotSceneModel& model, cons
     object.parentId = parentId.isEmpty() ? backendRootObjectId() : parentId;
     object.sourcePath = model.sourcePath();
     object.metadata = buildSceneModelMetadata(model);
+    const RobotDataObject existing = objectById(model.id());
+    if (existing.isValid() && existing.metadata.contains(RobotDataMetadataKey::sceneVisible()))
+    {
+        object.metadata.insert(
+            RobotDataMetadataKey::sceneVisible(),
+            existing.metadata.value(RobotDataMetadataKey::sceneVisible()));
+    }
     upsertObject(object);
 }
 

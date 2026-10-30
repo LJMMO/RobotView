@@ -1,4 +1,4 @@
-#include "ui/osg/RobotOsgArticulatedArmBuilder.h"
+﻿#include "ui/osg/RobotOsgArticulatedArmBuilder.h"
 
 #include "device/RobotArmDevice.h"
 #include "io/RobotOcctMeshCache.h"
@@ -6,7 +6,6 @@
 #include "io/RobotUrdfMeshScale.h"
 #include "kinematics/RobotDhKinematics.h"
 #include "kinematics/RobotUrdfKinematics.h"
-#include "ui/osg/RobotOsgSceneUnits.h"
 #include "ui/RobotOsgMeshBuilder.h"
 
 #include <QFileInfo>
@@ -31,9 +30,9 @@
 
 namespace
 {
-    // 统一细连杆半径（米）；关节球半径须大于连杆半径。
-    constexpr float kUnifiedLinkRadiusM = 0.006f;
-    constexpr float kJointSphereRadiusM = 0.012f;
+    // 统一细连杆半径（毫米）；关节球半径须大于连杆半径。
+    constexpr float kUnifiedLinkRadiusM = 6.0f;
+    constexpr float kJointSphereRadiusM = 12.0f;
 
     QString jointTypeLabel(RobotUrdfJointType type)
     {
@@ -55,9 +54,9 @@ namespace
     {
         const auto translation = transform.translation();
         return QStringLiteral("(%1,%2,%3)mm")
-            .arg(RobotOsgSceneUnits::metersToScene(translation[0]), 0, 'f', 2)
-            .arg(RobotOsgSceneUnits::metersToScene(translation[1]), 0, 'f', 2)
-            .arg(RobotOsgSceneUnits::metersToScene(translation[2]), 0, 'f', 2);
+            .arg(translation[0], 0, 'f', 2)
+            .arg(translation[1], 0, 'f', 2)
+            .arg(translation[2], 0, 'f', 2);
     }
 
     struct ArmSceneNodeStatsVisitor : osg::NodeVisitor
@@ -113,26 +112,9 @@ namespace
         }
         return visitor.totalNodes;
     }
-    RobotTransform3d transformUrdfMetersToSceneMm(const RobotTransform3d& transformInMeters)
-    {
-        const auto translation = transformInMeters.translation();
-        return RobotTransform3d::fromRt(
-            transformInMeters.rotation(),
-            {
-                RobotOsgSceneUnits::metersToScene(translation[0]),
-                RobotOsgSceneUnits::metersToScene(translation[1]),
-                RobotOsgSceneUnits::metersToScene(translation[2]),
-            });
-    }
-
     std::array<double, 3> meshScaleUrdfToSceneMm(const RobotArmLinkVisual& visual)
     {
-        const auto urdfScale = RobotUrdfMeshScale::resolveMeshScaleToUrdfMeters(visual);
-        return {
-            urdfScale[0] * RobotOsgSceneUnits::kUnitsPerMeter,
-            urdfScale[1] * RobotOsgSceneUnits::kUnitsPerMeter,
-            urdfScale[2] * RobotOsgSceneUnits::kUnitsPerMeter,
-        };
+        return RobotUrdfMeshScale::resolveMeshScaleToMm(visual);
     }
 
     void configureLinkGeodeState(osg::Geode& geode)
@@ -201,10 +183,11 @@ namespace
     {
         // 必须走 OCCT 网格管线（与 URDF scale / visual.origin 一致）。
         // 勿用 osgDB::readNodeFile 读 OBJ：坐标系/节点层级与关节树不对齐，会表现为连杆错位。
-        RobotOcctMeshData mesh;
         std::string errorMessage;
         const std::string meshPath = visual.meshPath.toLocal8Bit().constData();
-        if (!RobotOcctMeshCache::getOrLoad(meshPath, mesh, errorMessage))
+        const std::shared_ptr<const RobotOcctMeshData> mesh =
+            RobotOcctMeshCache::sharedMeshForPath(meshPath, errorMessage);
+        if (!mesh)
         {
             RV_LOG_WARN(QStringLiteral("[ArmDiag] mesh 导入失败 link=%1 path=%2 err=%3")
                 .arg(linkNameForLog)
@@ -216,7 +199,7 @@ namespace
         const auto scale = meshScaleUrdfToSceneMm(visual);
         const QColor urdfColor = qColorFromVisual(visual);
         osg::ref_ptr<osg::Node> meshNode = buildOsgNodeFromOcctMesh(
-            mesh,
+            *mesh,
             urdfColor.isValid() ? &urdfColor : nullptr,
             true);
         if (!meshNode)
@@ -224,15 +207,15 @@ namespace
             RV_LOG_WARN(QStringLiteral("[ArmDiag] OSG mesh 节点为空 link=%1 path=%2 verts=%3 tris=%4")
                 .arg(linkNameForLog)
                 .arg(visual.meshPath)
-                .arg(static_cast<qulonglong>(mesh.vertices.size() / 3))
-                .arg(static_cast<qulonglong>(mesh.indices.size() / 3)));
+            .arg(static_cast<qulonglong>(mesh->vertices.size() / 3))
+            .arg(static_cast<qulonglong>(mesh->indices.size() / 3)));
             return nullptr;
         }
 
         RV_LOG_INFO(QStringLiteral("[ArmDiag] mesh OK link=%1 verts=%2 tris=%3 hasUrdfColor=%4 sceneScale=(%5,%6,%7)")
             .arg(linkNameForLog)
-            .arg(static_cast<qulonglong>(mesh.vertices.size() / 3))
-            .arg(static_cast<qulonglong>(mesh.indices.size() / 3))
+            .arg(static_cast<qulonglong>(mesh->vertices.size() / 3))
+            .arg(static_cast<qulonglong>(mesh->indices.size() / 3))
             .arg(visual.hasColor ? QStringLiteral("true") : QStringLiteral("false"))
             .arg(scale[0], 0, 'g', 4)
             .arg(scale[1], 0, 'g', 4)
@@ -329,9 +312,9 @@ namespace
         }
 
         const float length = visual.lengthVisual > 0.0
-            ? RobotOsgSceneUnits::metersToSceneF(static_cast<float>(visual.lengthVisual))
+            ? static_cast<float>(visual.lengthVisual)
             : fallbackLength;
-        const float radius = RobotOsgSceneUnits::metersToSceneF(kUnifiedLinkRadiusM);
+        const float radius = kUnifiedLinkRadiusM;
         Q_UNUSED(fallbackRadius);
 
         RV_LOG_INFO(QStringLiteral("[ArmDiag] visual=cylinder link=%1 len=%2mm r=%3mm")
@@ -386,7 +369,7 @@ namespace
     // 连杆骨节：仅无在无 mesh 的 URDF（圆柱骨架）；有 mesh 的工业机型不画，避免与实体重叠。
     void appendLinkBone(
         osg::Group* parentLinkFrame,
-        const RobotTransform3d& jointOriginMeters,
+        const RobotTransform3d& jointOriginMm,
         const osg::Vec4& color)
     {
         if (!parentLinkFrame)
@@ -394,7 +377,7 @@ namespace
             return;
         }
 
-        const auto translation = jointOriginMeters.translation();
+        const auto translation = jointOriginMm.translation();
         const double lengthM = std::sqrt(
             translation[0] * translation[0] +
             translation[1] * translation[1] +
@@ -404,8 +387,8 @@ namespace
             return;
         }
 
-        const float length = RobotOsgSceneUnits::metersToSceneF(static_cast<float>(lengthM));
-        const float radius = RobotOsgSceneUnits::metersToSceneF(kUnifiedLinkRadiusM);
+        const float length = static_cast<float>(lengthM);
+        const float radius = kUnifiedLinkRadiusM;
         osg::Vec3 direction(
             static_cast<float>(translation[0]),
             static_cast<float>(translation[1]),
@@ -496,7 +479,7 @@ namespace
         {
             return;
         }
-        const float radius = RobotOsgSceneUnits::metersToSceneF(kJointSphereRadiusM);
+        const float radius = kJointSphereRadiusM;
         jointOriginFrame->addChild(createSphereGeode(radius, color).get());
     }
 
@@ -584,7 +567,7 @@ namespace
         const osg::Vec4 rootColor(0.45f, 0.45f, 0.48f, 1.0f);
         const osg::Vec4 boneColor(0.55f, 0.58f, 0.62f, 1.0f);
         const osg::Vec4 jointSphereColor(0.85f, 0.55f, 0.18f, 1.0f);
-        const float unifiedRadiusScene = RobotOsgSceneUnits::metersToSceneF(kUnifiedLinkRadiusM);
+        const float unifiedRadiusScene = kUnifiedLinkRadiusM;
 
         RV_LOG_INFO(QStringLiteral("[ArmDiag] ===== OSG 场景构建(URDF) ====="));
         RV_LOG_INFO(QStringLiteral("[ArmDiag] arm=%1 rootLink=%2 urdfJoints=%3")
@@ -607,8 +590,8 @@ namespace
                     ? QStringLiteral("urdfSceneJoints")
                     : QStringLiteral("urdfJoints(fallback)"))
                 .arg(sceneJoints.size())
-                .arg(RobotOsgSceneUnits::metersToScene(kUnifiedLinkRadiusM), 0, 'f', 2)
-                .arg(RobotOsgSceneUnits::metersToScene(kJointSphereRadiusM), 0, 'f', 2));
+                .arg(static_cast<double>(kUnifiedLinkRadiusM), 0, 'f', 2)
+                .arg(static_cast<double>(kJointSphereRadiusM), 0, 'f', 2));
 
             // 基座：有 mesh 显示 mesh；无 mesh 时用短圆柱（半径统一）。
             const RobotArmLinkVisual* rootVisual = linkVisualForName(arm, rootLinkName);
@@ -619,7 +602,7 @@ namespace
                     arm,
                     rootLinkName,
                     rootColor,
-                    RobotOsgSceneUnits::metersToSceneF(0.10f),
+                    100.0f,
                     unifiedRadiusScene);
             }
             else if (rootVisual)
@@ -629,7 +612,7 @@ namespace
                     arm,
                     rootLinkName,
                     rootColor,
-                    RobotOsgSceneUnits::metersToSceneF(0.10f),
+                    100.0f,
                     unifiedRadiusScene);
             }
 
@@ -685,7 +668,7 @@ namespace
                         childLinkFrame->addChild(createVisualFromLinkVisual(
                             *childVisual,
                             rootColor,
-                            RobotOsgSceneUnits::metersToSceneF(0.08f),
+                            80.0f,
                             unifiedRadiusScene,
                             sceneJoint.childLink));
                     }
@@ -726,7 +709,7 @@ namespace
                     sceneJoint,
                     arm,
                     rootColor,
-                    RobotOsgSceneUnits::metersToSceneF(0.08f),
+                    80.0f,
                     unifiedRadiusScene);
 
                 handles.linkTransforms.push_back(linkFrameMotion);
@@ -779,8 +762,8 @@ namespace
             handles.root->addChild(createVisualFromLinkVisual(
                 arm.baseLinkVisual(),
                 osg::Vec4(0.45f, 0.45f, 0.48f, 1.0f),
-                RobotOsgSceneUnits::metersToSceneF(0.10f),
-                RobotOsgSceneUnits::metersToSceneF(0.05f)));
+                100.0f,
+                50.0f));
         }
 
         osg::ref_ptr<osg::MatrixTransform> parentAttachPoint;
@@ -793,8 +776,8 @@ namespace
                 index < linkVisuals.size() ? linkVisuals[index] : RobotArmLinkVisual{};
 
             const float fallbackLength = static_cast<float>(index < arm.joints().size()
-                ? RobotOsgSceneUnits::metersToScene(std::max(0.05, arm.joints()[index].lengthVisual))
-                : RobotOsgSceneUnits::metersToScene(0.08));
+                ? std::max(50.0, arm.joints()[index].lengthVisual)
+                : 80.0);
 
             osg::ref_ptr<osg::MatrixTransform> motionTransform = new osg::MatrixTransform;
             motionTransform->setMatrix(
@@ -804,7 +787,7 @@ namespace
                 visual,
                 linkColor,
                 fallbackLength,
-                RobotOsgSceneUnits::metersToSceneF(kUnifiedLinkRadiusM)));
+                kUnifiedLinkRadiusM));
 
             if (parentAttachPoint)
             {
@@ -878,9 +861,9 @@ osg::Matrix RobotOsgArticulatedArmBuilder::toOsgMatrix(const RobotTransform3d& t
         matrix[3], matrix[7], matrix[11], matrix[15]);
 }
 
-osg::Matrix RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(const RobotTransform3d& transformInMeters)
+osg::Matrix RobotOsgArticulatedArmBuilder::toOsgMatrixSceneMm(const RobotTransform3d& transformMm)
 {
-    return toOsgMatrix(transformUrdfMetersToSceneMm(transformInMeters));
+    return toOsgMatrix(transformMm);
 }
 
 osg::Matrix RobotOsgArticulatedArmBuilder::toOsgJointMotionMatrix(

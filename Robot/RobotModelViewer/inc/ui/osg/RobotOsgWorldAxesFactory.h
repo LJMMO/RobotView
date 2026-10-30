@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_OSG_WORLD_AXES_FACTORY_H_
+﻿#ifndef _ROBOTVIEW_OSG_WORLD_AXES_FACTORY_H_
 #define _ROBOTVIEW_OSG_WORLD_AXES_FACTORY_H_
 #include "RobotExport.h"
 
@@ -7,7 +7,11 @@
 #include <osg/ref_ptr>
 
 // OSG 无独立 WorldAxes 节点；常用 osg::Shape(Cylinder/Cone) 或 osgManipulator::TranslateAxisDragger 默认线框几何。
-osg::ref_ptr<osg::Group> createWorldAxes(float axisLength = 80.0f);
+osg::ref_ptr<osg::Group> createWorldAxes(
+    float axisLength = 80.0f,
+    bool showX = true,
+    bool showY = true,
+    bool showZ = true);
 
 /// 轨迹点轴：参考几何长度（mm），实际显示由 setWorldAxesUniformScale 缩放。
 constexpr float kRobotWaypointAxisReferenceLengthMm = 40.0f;

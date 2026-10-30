@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_POINT_CLOUD_FEATURE_BLOCK_H_
+﻿#ifndef _ROBOTPCL_POINT_CLOUD_FEATURE_BLOCK_H_
 #define _ROBOTPCL_POINT_CLOUD_FEATURE_BLOCK_H_
 #include "RobotExport.h"
 
@@ -13,11 +13,11 @@ struct ROBOTPCL_API RobotPointCloudFeatureBlock
     QString label;
     RobotColoredPointCloud cloud;
 
-    /// 相对高度结果（米）；由轨迹规划「计算特征高度」写入。
+    /// 相对高度结果（毫米）。当前界面不再计算，字段保留给已有数据。
     bool hasRelativeHeight = false;
-    double relativeHeightMeters = 0.0;
-    double featureDepthMeters = 0.0;
-    double bodyDepthMeters = 0.0;
+    double relativeHeightMm = 0.0;
+    double featureDepthMm = 0.0;
+    double bodyDepthMm = 0.0;
 };
 
 #endif // _ROBOTPCL_POINT_CLOUD_FEATURE_BLOCK_H_

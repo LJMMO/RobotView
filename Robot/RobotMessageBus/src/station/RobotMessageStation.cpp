@@ -1,4 +1,4 @@
-#include "station/RobotMessageStation.h"
+﻿#include "station/RobotMessageStation.h"
 
 #include "msg/RobotMessageTopics.h"
 #include "msg/RobotUndoKeyHelper.h"
@@ -27,6 +27,8 @@ QVector<QString> mergedDispatchPatterns(const QVector<QString>& registryPatterns
     patterns.insert(RobotMessageTopics::armTopicAny(RobotMessageTopics::ArmJointsEdited()));
     patterns.insert(RobotMessageTopics::PoseWaypointAdded());
     patterns.insert(RobotMessageTopics::PoseWaypointRemoved());
+    patterns.insert(RobotMessageTopics::PoseWaypointBatchAdded());
+    patterns.insert(RobotMessageTopics::PoseWaypointBatchRemoved());
     patterns.insert(RobotMessageTopics::PoseWaypointTransformed());
     patterns.insert(RobotMessageTopics::ViewportChanged());
     patterns.insert(RobotMessageTopics::ProgramInstructionUpdated());

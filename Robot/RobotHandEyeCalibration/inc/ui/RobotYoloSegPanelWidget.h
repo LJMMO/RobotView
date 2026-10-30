@@ -1,4 +1,4 @@
-#ifndef _ROBOTHANDEYE_YOLO_SEG_PANEL_WIDGET_H_
+﻿#ifndef _ROBOTHANDEYE_YOLO_SEG_PANEL_WIDGET_H_
 #define _ROBOTHANDEYE_YOLO_SEG_PANEL_WIDGET_H_
 #include "RobotExport.h"
 
@@ -8,6 +8,7 @@
 
 #include <QWidget>
 
+class QCheckBox;
 class QDoubleSpinBox;
 class QLineEdit;
 class QLabel;
@@ -56,6 +57,9 @@ public:
     bool setSelectedDepthPath(const QString& filePath);
     /// 若默认测试 RGB/深度图存在则自动选中（对话框起始目录也指向该目录）。
     void applyDefaultSampleImagesIfAvailable();
+    void setPoseBindingSummary(int boundCount, int totalCount);
+    bool voxelDownsampleEnabled() const;
+    double voxelLeafSizeMm() const;
 
 signals:
     void imageSelected(const QString& imagePath);
@@ -65,6 +69,8 @@ signals:
     void inferRequested();
     void viewDetectionResultsRequested();
     void projectionSettingsChanged();
+    void recordFlangePoseRequested();
+    void mergeWorkpieceCloudRequested();
 
 private slots:
     void onSelectImage();
@@ -136,6 +142,11 @@ private:
     QLabel* imageResolutionLabel_ = nullptr;
     QLabel* folderPathLabel_ = nullptr;
     QLabel* folderPairCountLabel_ = nullptr;
+    QLabel* poseBindingLabel_ = nullptr;
+    QPushButton* recordPoseButton_ = nullptr;
+    QPushButton* mergeCloudButton_ = nullptr;
+    QCheckBox* voxelCheck_ = nullptr;
+    QDoubleSpinBox* voxelSpin_ = nullptr;
     QLabel* modelPathLabel_ = nullptr;
     QLabel* modelWidthLabel_ = nullptr;
     QLabel* modelHeightLabel_ = nullptr;

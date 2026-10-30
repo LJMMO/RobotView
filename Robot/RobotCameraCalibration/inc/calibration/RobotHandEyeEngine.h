@@ -1,4 +1,4 @@
-#ifndef _ROBOTCAMERACALIBRATION_HAND_EYE_ENGINE_H_
+﻿#ifndef _ROBOTCAMERACALIBRATION_HAND_EYE_ENGINE_H_
 #define _ROBOTCAMERACALIBRATION_HAND_EYE_ENGINE_H_
 #include "RobotExport.h"
 
@@ -34,6 +34,10 @@ public:
         std::vector<double> sampleErrors;
         QString message;
         QStringList logLines;
+        /// 求解器胜出的位姿约定。融合点云时必须用同一组解释末端 Pose6d。
+        bool hasPoseConvention = false;
+        RobotEulerType solvedEulerType = RobotEulerType::FixedRxRyRz;
+        bool invertRobotPose = false;
     };
 
     DetectResult detectChessboard(

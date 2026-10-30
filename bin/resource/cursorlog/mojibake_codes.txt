@@ -1,0 +1,28 @@
+RobotMessageBus\inc\msg\RobotMessageTopics.h:7: // ?? topic ?????
+    U+003F U+003F U+003F U+003F U+003F U+003F U+003F
+RobotMessageBus\inc\msg\RobotMessageTopics.h:9: // ?????<?>/<??>/<??>/<??>????????
+    U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F
+RobotMessageBus\inc\msg\RobotMessageTopics.h:10: // ????? '*' ?????'#' ????????? RobotMessageBus::topicMatches?
+    U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F U+003F
+RobotMessageBus\inc\msg\RobotUndoTypes.h:11: /// 撤销/重做时注入总线的来源标识。录制器与跨进程桥接器跳过它们，避免自我放大�?
+    U+64A4 U+9500 U+91CD U+505A U+65F6 U+6CE8 U+5165 U+603B U+7EBF U+7684 U+6765 U+6E90 U+6807 U+8BC6 U+3002 U+5F55 U+5236 U+5668 U+4E0E U+8DE8 U+8FDB U+7A0B U+6865 U+63A5 U+5668 U+8DF3 U+8FC7 U+5B83 U+4EEC U+FF0C U+907F U+514D U+81EA U+6211 U+653E U+5927 U+FFFD U+003F
+RobotMessageBus\inc\msg\RobotUndoTypes.h:18: /// 机械臂增删的可逆快照：设备 JSON + 程序/坐标系包（不�?Tier2 句柄）�?
+    U+673A U+68B0 U+81C2 U+589E U+5220 U+7684 U+53EF U+9006 U+5FEB U+7167 U+FF1A U+8BBE U+5907 U+7A0B U+5E8F U+5750 U+6807 U+7CFB U+5305 U+FF08 U+4E0D U+FFFD U+003F U+53E5 U+67C4 U+FF09 U+FFFD U+003F
+RobotMessageBus\inc\msg\RobotUndoTypes.h:29: /// 单条撤销记录�?
+    U+5355 U+6761 U+64A4 U+9500 U+8BB0 U+5F55 U+FFFD U+003F
+RobotMessageBus\inc\msg\RobotUndoTypes.h:39:     /// 非对�?inverse：为空则 undo �?topic + before，redo �?topic + after�?
+    U+975E U+5BF9 U+FFFD U+003F U+FF1A U+4E3A U+7A7A U+5219 U+FFFD U+003F U+FF0C U+FFFD U+003F U+FFFD U+003F
+RobotMessageBus\inc\msg\RobotUndoTypes.h:60: /// 撤销栈最大深度；超出时丢弃最早记录，仅保留最近操作�?
+    U+64A4 U+9500 U+6808 U+6700 U+5927 U+6DF1 U+5EA6 U+FF1B U+8D85 U+51FA U+65F6 U+4E22 U+5F03 U+6700 U+65E9 U+8BB0 U+5F55 U+FF0C U+4EC5 U+4FDD U+7559 U+6700 U+8FD1 U+64CD U+4F5C U+FFFD U+003F
+RobotMessageBus\src\msg\RobotMessageBridge.cpp:127:     // 远端来的丝冝逝回，坦则两端互相转坑坌一条消杯�?
+    U+8FDC U+7AEF U+6765 U+7684 U+4E1D U+519D U+901D U+56DE U+FF0C U+5766 U+5219 U+4E24 U+7AEF U+4E92 U+76F8 U+8F6C U+5751 U+574C U+4E00 U+6761 U+6D88 U+676F U+FFFD U+003F
+RobotMessageBus\src\msg\RobotMessageBridge.cpp:171:     // seq 与时间戳由本地总线針新分酝，远端的编坷在本进程内没有愝义�?
+    U+4E0E U+65F6 U+95F4 U+6233 U+7531 U+672C U+5730 U+603B U+7EBF U+91DD U+65B0 U+5206 U+915D U+FF0C U+8FDC U+7AEF U+7684 U+7F16 U+5777 U+5728 U+672C U+8FDB U+7A0B U+5185 U+6CA1 U+6709 U+611D U+4E49 U+FFFD U+003F
+RobotMessageBus\src\msg\RobotPayloadCodec.cpp:92:     // JSON 数字�?double�?3 位以上会丢精度，�?seq 与纳秒时间戳一律存字符串�?
+    U+6570 U+5B57 U+FFFD U+003F U+FFFD U+003F U+4F4D U+4EE5 U+4E0A U+4F1A U+4E22 U+7CBE U+5EA6 U+FF0C U+FFFD U+003F U+4E0E U+7EB3 U+79D2 U+65F6 U+95F4 U+6233 U+4E00 U+5F8B U+5B58 U+5B57 U+7B26 U+4E32 U+FFFD U+003F
+RobotMessageBus\src\msg\RobotPayloadCodec.cpp:126:         return fail(QStringLiteral("录制文件�?schemaVersion %1 高于当前支持�?%2")
+    U+5F55 U+5236 U+6587 U+4EF6 U+FFFD U+003F U+9AD8 U+4E8E U+5F53 U+524D U+652F U+6301 U+FFFD U+003F
+RobotModelViewer\src\io\RobotPlyPointCloudLoader.cpp:528:                 R"((?:^|\s)(?:unit|units|coordinate|coordinates)\s*[:=]?\s*(?:mm|millimeter|millimeters|millimetre|millimetres)\b)"),
+    U+003F U+003F U+003F U+003F
+RobotModelViewer\src\io\RobotPlyPointCloudLoader.cpp:539:                 R"((?:^|\s)(?:unit|units|coordinate|coordinates)\s*[:=]?\s*(?:m|meter|meters|metre|metres)\b)"),
+    U+003F U+003F U+003F U+003F

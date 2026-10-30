@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_SHAPE_SERIALIZER_H_
+﻿#ifndef _ROBOTOCC_SHAPE_SERIALIZER_H_
 #define _ROBOTOCC_SHAPE_SERIALIZER_H_
 #include "RobotExport.h"
 

@@ -1,4 +1,4 @@
-#include "ui/RobotSignalEditDialogs.h"
+﻿#include "ui/RobotSignalEditDialogs.h"
 
 #include <QCheckBox>
 #include <QComboBox>

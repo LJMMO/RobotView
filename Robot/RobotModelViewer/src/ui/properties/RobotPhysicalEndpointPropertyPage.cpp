@@ -1,4 +1,4 @@
-#include "ui/properties/RobotPhysicalEndpointPropertyPage.h"
+﻿#include "ui/properties/RobotPhysicalEndpointPropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"

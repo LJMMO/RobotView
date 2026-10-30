@@ -1,4 +1,4 @@
-#include "ui/canvas/RobotSignalCanvasSignalRowItem.h"
+﻿#include "ui/canvas/RobotSignalCanvasSignalRowItem.h"
 
 #include "ui/canvas/RobotSignalCanvasMetrics.h"
 

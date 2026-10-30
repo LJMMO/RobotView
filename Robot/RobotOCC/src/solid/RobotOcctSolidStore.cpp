@@ -1,4 +1,4 @@
-#include "solid/RobotOcctSolidStore.h"
+﻿#include "solid/RobotOcctSolidStore.h"
 
 #include <BRepPrimAPI_MakeBox.hxx>
 

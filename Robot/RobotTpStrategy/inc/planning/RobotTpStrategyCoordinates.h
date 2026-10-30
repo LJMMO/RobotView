@@ -1,4 +1,4 @@
-#ifndef _ROBOTTPSTRATEGY_COORDINATES_H_
+﻿#ifndef _ROBOTTPSTRATEGY_COORDINATES_H_
 #define _ROBOTTPSTRATEGY_COORDINATES_H_
 #include "RobotExport.h"
 
@@ -12,22 +12,26 @@
 class ROBOTTPSTRATEGY_API RobotTpStrategyCoordinates
 {
 public:
-    static constexpr double kMmPerMeter = 1000.0;
-
     static RobotTransform3d shapeToWorldSceneMm(
         const Pose6d& modelPose,
         const RobotBoundingBox3d& shapeBoundsMm = RobotBoundingBox3d());
-    static Point3d shapePointMmToWorldMeters(
+    static Point3d shapePointMmToWorldMm(
         const gp_Pnt& shapePointMm,
         const Pose6d& modelPose,
         const RobotBoundingBox3d& shapeBoundsMm = RobotBoundingBox3d());
+    static Point3d shapePointMmToWorldMm(
+        const gp_Pnt& shapePointMm,
+        const RobotTransform3d& shapeToWorldSceneMm);
     static Point3d shapeDirectionToWorld(
         const gp_Dir& shapeDirection,
         const Pose6d& modelPose,
         const RobotBoundingBox3d& shapeBoundsMm = RobotBoundingBox3d());
+    static Point3d shapeDirectionToWorld(
+        const gp_Dir& shapeDirection,
+        const RobotTransform3d& shapeToWorldSceneMm);
 
     static Pose6d worldPoseToRobotBase(
-        const Point3d& worldPointMeters,
+        const Point3d& worldPointMm,
         const Point3d& worldTangent,
         const Point3d& worldNormal,
         const RobotTransform3d& worldToRobotBase);

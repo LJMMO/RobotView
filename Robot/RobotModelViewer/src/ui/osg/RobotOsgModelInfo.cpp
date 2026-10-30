@@ -1,4 +1,4 @@
-#include "ui/osg/RobotOsgModelInfo.h"
+﻿#include "ui/osg/RobotOsgModelInfo.h"
 
 QString robotOsgModelKindLabel(RobotOsgModelKind kind)
 {

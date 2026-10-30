@@ -1,4 +1,4 @@
-#include "io/RobotOcctModelImporter.h"
+﻿#include "io/RobotOcctModelImporter.h"
 
 #include <algorithm>
 #include <cctype>
@@ -9,6 +9,15 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
+
+#include <Bnd_Box.hxx>
+#include <BRepBndLib.hxx>
 #include <BRep_Builder.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepTools.hxx>
@@ -28,13 +37,68 @@
 
 namespace
 {
+    // Qt 传入的路径是 UTF-8。MSVC 的 filesystem::path(std::string) 与 OCCT 窄字符接口按系统 ANSI 码页解释，中文路径会直接失败。
+    std::filesystem::path pathFromUtf8(const std::string& utf8Path)
+    {
+        if (utf8Path.empty())
+        {
+            return {};
+        }
+#ifdef _WIN32
+        const int wideCount = MultiByteToWideChar(
+            CP_UTF8,
+            0,
+            utf8Path.data(),
+            static_cast<int>(utf8Path.size()),
+            nullptr,
+            0);
+        if (wideCount <= 0)
+        {
+            return std::filesystem::path(utf8Path);
+        }
+        std::wstring wide(static_cast<size_t>(wideCount), L'\0');
+        MultiByteToWideChar(
+            CP_UTF8,
+            0,
+            utf8Path.data(),
+            static_cast<int>(utf8Path.size()),
+            wide.data(),
+            wideCount);
+        return std::filesystem::path(wide);
+#else
+        return std::filesystem::u8path(utf8Path);
+#endif
+    }
+
     std::string toLowerExt(const std::filesystem::path& path)
     {
-        std::string ext = path.extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char ch) {
-            return static_cast<char>(std::tolower(ch));
-        });
+        const std::wstring wideExt = path.extension().wstring();
+        std::string ext;
+        ext.reserve(wideExt.size());
+        for (const wchar_t ch : wideExt)
+        {
+            if (ch < 128)
+            {
+                ext.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+            }
+        }
         return ext;
+    }
+
+    // OCCT 7.9 的 ReadFile(char*) 在 Windows 上把窄字符串当作 UTF-8，再转成 UTF-16 打开文件。
+    // 这里必须传入 Qt 给出的原始 UTF-8 路径，不能再转成系统 ANSI。
+    std::string utf8PathForOcct(const std::string& utf8Path)
+    {
+        return utf8Path;
+    }
+
+    std::ifstream openTextFile(const std::filesystem::path& path)
+    {
+#ifdef _WIN32
+        return std::ifstream(path.wstring());
+#else
+        return std::ifstream(path);
+#endif
     }
 
     bool readStep(const std::string& filePath, TopoDS_Shape& shape, std::string& errorMessage)
@@ -171,9 +235,9 @@ namespace
         return index;
     }
 
-    bool readObj(const std::string& filePath, RobotOcctMeshData& mesh, std::string& errorMessage)
+    bool readObj(const std::filesystem::path& filePath, RobotOcctMeshData& mesh, std::string& errorMessage)
     {
-        std::ifstream input(filePath);
+        std::ifstream input = openTextFile(filePath);
         if (!input.is_open())
         {
             errorMessage = "OBJ 文件打开失败";
@@ -242,20 +306,23 @@ namespace
         return true;
     }
 
-    bool readShape(const std::string& filePath, TopoDS_Shape& shape, std::string& errorMessage)
+    bool readShape(
+        const std::string& utf8Path,
+        const std::string& ext,
+        TopoDS_Shape& shape,
+        std::string& errorMessage)
     {
-        const std::string ext = toLowerExt(std::filesystem::path(filePath));
         if (ext == ".step" || ext == ".stp")
         {
-            return readStep(filePath, shape, errorMessage);
+            return readStep(utf8Path, shape, errorMessage);
         }
         if (ext == ".iges" || ext == ".igs")
         {
-            return readIges(filePath, shape, errorMessage);
+            return readIges(utf8Path, shape, errorMessage);
         }
         if (ext == ".brep")
         {
-            return readBrep(filePath, shape, errorMessage);
+            return readBrep(utf8Path, shape, errorMessage);
         }
 
         errorMessage = "不支持的 CAD 格式: " + ext;
@@ -409,7 +476,28 @@ namespace
 
     bool shapeToMesh(const TopoDS_Shape& shape, RobotOcctMeshData& mesh, std::string& errorMessage)
     {
-        BRepMesh_IncrementalMesh mesher(shape, 0.5, Standard_False, 0.5, Standard_True);
+        double linearDeflection = 0.5;
+        Bnd_Box bounds;
+        BRepBndLib::Add(shape, bounds);
+        if (!bounds.IsVoid())
+        {
+            double xmin = 0.0;
+            double ymin = 0.0;
+            double zmin = 0.0;
+            double xmax = 0.0;
+            double ymax = 0.0;
+            double zmax = 0.0;
+            bounds.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+            const double dx = xmax - xmin;
+            const double dy = ymax - ymin;
+            const double dz = zmax - zmin;
+            const double diagonal = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (std::isfinite(diagonal) && diagonal > 0.0)
+            {
+                linearDeflection = std::clamp(diagonal / 400.0, 0.5, 8.0);
+            }
+        }
+        BRepMesh_IncrementalMesh mesher(shape, linearDeflection, Standard_False, 0.5, Standard_True);
         if (!mesher.IsDone())
         {
             errorMessage = "CAD 模型三角化失败";
@@ -455,16 +543,18 @@ bool RobotOcctModelImporter::importCadWithSolid(
     hasBrepSolid = false;
     errorMessage.clear();
 
-    if (filePath.empty() || !std::filesystem::exists(filePath))
+    const std::filesystem::path path = pathFromUtf8(filePath);
+    if (filePath.empty() || !std::filesystem::exists(path))
     {
         errorMessage = "文件不存在";
         return false;
     }
 
-    const std::string ext = toLowerExt(std::filesystem::path(filePath));
+    const std::string ext = toLowerExt(path);
+    const std::string occtPath = utf8PathForOcct(filePath);
     if (ext == ".stl")
     {
-        if (!readStl(filePath, mesh, errorMessage))
+        if (!readStl(occtPath, mesh, errorMessage))
         {
             return false;
         }
@@ -474,7 +564,7 @@ bool RobotOcctModelImporter::importCadWithSolid(
     }
     if (ext == ".obj")
     {
-        if (!readObj(filePath, mesh, errorMessage))
+        if (!readObj(path, mesh, errorMessage))
         {
             return false;
         }
@@ -484,7 +574,7 @@ bool RobotOcctModelImporter::importCadWithSolid(
     }
 
     TopoDS_Shape shape;
-    if (!readShape(filePath, shape, errorMessage))
+    if (!readShape(occtPath, ext, shape, errorMessage))
     {
         return false;
     }

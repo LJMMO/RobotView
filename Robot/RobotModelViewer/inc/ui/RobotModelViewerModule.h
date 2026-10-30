@@ -1,12 +1,11 @@
-#ifndef _ROBOTMODELVIEWER_MODULE_H_
+﻿#ifndef _ROBOTMODELVIEWER_MODULE_H_
 #define _ROBOTMODELVIEWER_MODULE_H_
 #include "RobotExport.h"
 
+#include "core/RobotTransform3d.h"
 #include "core/RobotTypes.h"
 #include "model/RobotSceneModel.h"
 #include "model/RobotWorldFloorGrid.h"
-#include "planning/RobotPointCloudNormalEstimator.h"
-#include "planning/RobotFeatureRelativeHeightEstimator.h"
 #include "simulation/RobotMotionInstruction.h"
 #include "simulation/RobotArmFrameSet.h"
 #include "comm/RobotCommTypes.h"
@@ -14,9 +13,11 @@
 #include "msg/RobotPropertySelection.h"
 #include "msg/RobotUndoManager.h"
 #include "ui/RobotWorkspaceModule.h"
+#include "ui/properties/RobotSharedPropertyPayloadTypes.h"
 #include "ui/osg/RobotViewportState.h"
 #include "workspace/RobotOcctWorkspace.h"
 
+#include <QHash>
 #include <QString>
 #include <QWidget>
 #include <QMap>
@@ -34,9 +35,10 @@ class ROBOTMODELVIEWER_API RobotOsgViewerWidget;
 class ROBOTMODELVIEWER_API RobotOsgModelPropertiesPanel;
 class ROBOTMODELVIEWER_API RobotDataManagerWidget;
 class ROBOTMODELVIEWER_API RobotDataManager;
-class ROBOTMODELVIEWER_API RobotTrajectoryPlanningPanel;
+class ROBOTMODELVIEWER_API RobotFeatureSurfaceFitPanel;
 class ROBOTPCL_API RobotPointCloudModel;
 class QShortcut;
+class RobotImportProgressDialog;
 struct ROBOTMODELVIEWER_API RobotOsgModelInfo;
 struct ROBOTMODELVIEWER_API RobotViewportState;
 
@@ -54,6 +56,7 @@ public:
     };
 
     explicit RobotModelViewerModule(QWidget* parent = nullptr);
+    ~RobotModelViewerModule() override;
 
     // RobotWorkspaceModule
     QString moduleId() const override;
@@ -85,8 +88,10 @@ public:
     void displayPoseWaypoint(
         const QString& id,
         const QString& name,
-        const Pose6d& poseMeters,
+        const Pose6d& poseMm,
         const QString& armId = QString());
+    void displayPoseWaypoints(const std::vector<RobotPoseWaypointData>& waypoints);
+    void removePoseWaypoints(const std::vector<QString>& ids);
     void removePoseWaypoint(const QString& id);
     void clearPointCloudModels();
     void showPropertySelection(const RobotPropertyPayload& payload);
@@ -101,8 +106,13 @@ public:
         const std::shared_ptr<class ROBOTMODELVIEWER_API RobotArmDevice>& arm,
         const RobotArmFrameSet& frameSet);
     void clearArmFrameAxes(const QString& armId);
-    void refreshTrajectoryPlanningCloudList();
-    void setPolishingPathPreview(const std::vector<Pose6d>& posesMeters);
+    void refreshFeatureSurfaceCloudList();
+    void setPolishingPathPreview(
+        const std::vector<Pose6d>& posesMm,
+        bool showAxisX = true,
+        bool showAxisY = true,
+        bool showAxisZ = true,
+        bool showPathLines = true);
     void clearPolishingPathPreview();
     void setCadFeaturePickMode(int pickKind, const QString& modelId = QString(), bool continuous = false);
     void onInstructionSelectionCleared();
@@ -112,13 +122,14 @@ public:
     RobotOcctWorkspace& occtWorkspace() { return occtWorkspace_; }
     const RobotOcctWorkspace& occtWorkspace() const { return occtWorkspace_; }
     void syncSceneModelsToBackend();
+    QHash<QString, RobotTransform3d> modelShapeToWorldSceneMm() const;
     void setDeviceRegistry(class ROBOTKINEMATICS_API RobotDeviceRegistry* registry);
     void setUndoManager(RobotUndoManager* manager);
     void setActiveArmIdProvider(std::function<QString()> provider);
     RobotPropertyPayload propertyCommitBaseline(const QString& pageId) const;
 
 signals:
-    void poseWaypointTransformed(const QString& id, const Pose6d& poseMeters, const QString& armId);
+    void poseWaypointTransformed(const QString& id, const Pose6d& poseMm, const QString& armId);
     void poseWaypointSelected(const QString& id);
     void propertyCommitted(const RobotPropertyPayload& payload);
     void propertyPreviewChanged(const RobotPropertyPayload& payload);
@@ -161,19 +172,13 @@ private slots:
         const RobotViewportState& before,
         const RobotViewportState& after,
         RobotViewportUndoMerge merge = RobotViewportUndoMerge::Discrete);
-    void onComputeNormalsRequested(
-        const QString& cloudModelId,
-        int blockIndex,
-        const RobotPointCloudNormalEstimateParams& params);
-    void onComputeFeatureHeightRequested(
-        const QString& cloudModelId,
-        int blockIndex,
-        const RobotFeatureRelativeHeightParams& params);
-    void onExportFeatureCloudRequested(const QString& cloudModelId, int blockIndex);
-    void onFeatureSightLinesRequested(
-        const QString& cloudModelId,
-        int blockIndex,
-        bool enabled);
+    void onFeatureSurfaceSelectionChanged(const QString& cloudModelId);
+    void onFeatureSurfaceExtractRequested(const QString& featureCloudId, double distanceMm);
+    void onFeatureSurfaceFitRequested(const QString& featureCloudId, double distanceMm);
+    void onFeatureSurfaceFitClearRequested();
+    void onSceneObjectVisibilityRequested(const QString& objectId, bool visible);
+    void removeSceneObjectTree(const QString& objectId);
+    void finishImportProgress();
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -190,10 +195,6 @@ private:
     void updateViewportModeButtons();
     void updateStatus(const QString& message);
     bool showPointCloudModel(const std::shared_ptr<RobotPointCloudModel>& model, QString* errorMessage = nullptr);
-    bool refreshDisplayedPointCloud(
-        const std::shared_ptr<RobotPointCloudModel>& model,
-        int blockIndex,
-        QString* errorMessage = nullptr);
     bool restoreProjectPointCloud(
         RobotJunProjectReader& reader,
         const QJsonObject& entry,
@@ -221,7 +222,7 @@ private:
     ViewportDisplayMode displayMode_ = ViewportDisplayMode::Osg;
     RobotOsgModelPropertiesPanel* modelPropertiesPanel_ = nullptr;
     RobotDataManagerWidget* dataManagerWidget_ = nullptr;
-    RobotTrajectoryPlanningPanel* trajectoryPlanningPanel_ = nullptr;
+    RobotFeatureSurfaceFitPanel* featureSurfaceFitPanel_ = nullptr;
     QShortcut* escClearSelectionShortcut_ = nullptr;
     RobotOcctWorkspace occtWorkspace_;
     QMap<QString, QStringList> armFrameAxisIds_;
@@ -232,6 +233,9 @@ private:
     std::function<QString()> activeArmIdProvider_;
     bool messageBusBound_ = false;
     bool undoManagerBound_ = false;
+    bool importInProgress_ = false;
+    bool featureSurfaceBusy_ = false;
+    RobotImportProgressDialog* importProgress_ = nullptr;
 };
 
 #endif // _ROBOTMODELVIEWER_MODULE_H_

@@ -1,4 +1,4 @@
-#ifndef ROBOT_ROBWORK_JOINT_SPEC_H_
+﻿#ifndef ROBOT_ROBWORK_JOINT_SPEC_H_
 #define ROBOT_ROBWORK_JOINT_SPEC_H_
 
 #include "core/RobotTransform3d.h"
@@ -8,7 +8,7 @@
 #include <vector>
 
 /// Neutral joint-chain description for building a RobWork SerialDevice.
-/// Units: meters / radians (SI), matching URDF.
+/// Units: millimeters / radians. Revolute limits stay radians; prismatic limits are millimeters.
 enum class RobotRobWorkJointKind
 {
     Revolute = 0,

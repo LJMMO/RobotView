@@ -1,8 +1,8 @@
-#ifndef _ROBOTPCL_INTRINSICS_H_
+﻿#ifndef _ROBOTPCL_INTRINSICS_H_
 #define _ROBOTPCL_INTRINSICS_H_
 #include "RobotExport.h"
 
-// Minimal pinhole intrinsics for depth back-projection (meters).
+// 针孔内参。反投影结果以毫米写入点云。
 struct ROBOTPCL_API RobotPclIntrinsics
 {
     double fx = 800.0;

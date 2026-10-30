@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_OSG_SCENE_MODEL_DATA_H_
+﻿#ifndef _ROBOTVIEW_OSG_SCENE_MODEL_DATA_H_
 #define _ROBOTVIEW_OSG_SCENE_MODEL_DATA_H_
 #include "RobotExport.h"
 

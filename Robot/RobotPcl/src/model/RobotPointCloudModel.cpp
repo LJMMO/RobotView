@@ -1,4 +1,4 @@
-#include "model/RobotPointCloudModel.h"
+﻿#include "model/RobotPointCloudModel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -52,9 +52,9 @@ void RobotPointCloudModel::clearFeatureBlocks()
 
 bool RobotPointCloudModel::setFeatureBlockRelativeHeight(
     int blockIndex,
-    double relativeHeightMeters,
-    double featureDepthMeters,
-    double bodyDepthMeters)
+    double relativeHeightMm,
+    double featureDepthMm,
+    double bodyDepthMm)
 {
     if (blockIndex < 0 || static_cast<size_t>(blockIndex) >= featureBlocks_.size())
     {
@@ -62,9 +62,9 @@ bool RobotPointCloudModel::setFeatureBlockRelativeHeight(
     }
     auto& block = featureBlocks_[static_cast<size_t>(blockIndex)];
     block.hasRelativeHeight = true;
-    block.relativeHeightMeters = relativeHeightMeters;
-    block.featureDepthMeters = featureDepthMeters;
-    block.bodyDepthMeters = bodyDepthMeters;
+    block.relativeHeightMm = relativeHeightMm;
+    block.featureDepthMm = featureDepthMm;
+    block.bodyDepthMm = bodyDepthMm;
     return true;
 }
 

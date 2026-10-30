@@ -1,4 +1,4 @@
-#include "simulation/RobotMotionInstructionType.h"
+﻿#include "simulation/RobotMotionInstructionType.h"
 
 QString robotInstructionCategoryLabel(RobotInstructionCategory category)
 {

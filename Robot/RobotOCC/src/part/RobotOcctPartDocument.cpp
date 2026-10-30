@@ -1,4 +1,4 @@
-#include "part/RobotOcctPartDocument.h"
+﻿#include "part/RobotOcctPartDocument.h"
 
 #include "part/RobotOcctModelingTypes.h"
 

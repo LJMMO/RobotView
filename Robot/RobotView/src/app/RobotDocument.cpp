@@ -1,4 +1,4 @@
-#include "app/RobotDocument.h"
+﻿#include "app/RobotDocument.h"
 
 #include "app/RobotDocumentContext.h"
 #include "app/RobotMessageStationBundle.h"
@@ -696,6 +696,7 @@ void RobotDocument::syncTpStrategyPlanningEnvironment()
     RobotTpStrategyEnvironment environment;
     environment.solidStore = &modelViewerModule_->occtWorkspace().solidStore();
     environment.dataManager = dataManager_;
+    environment.shapeToWorldSceneMmByModelId = modelViewerModule_->modelShapeToWorldSceneMm();
 
     if (deviceLibraryModule_ && deviceLibraryModule_->activeArm())
     {

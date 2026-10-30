@@ -1,4 +1,4 @@
-#include "msg/RobotPayloadCodec.h"
+﻿#include "msg/RobotPayloadCodec.h"
 
 namespace
 {
@@ -89,7 +89,7 @@ bool robotMessageEnvelopeToJson(const RobotMessageEnvelope& envelope, QJsonObjec
 
     QJsonObject json;
     json.insert(kKeyTopic, envelope.topic);
-    // JSON 数字�?double�?3 位以上会丢精度，�?seq 与纳秒时间戳一律存字符串�?
+    // JSON 数字是 double，53 位以上会丢精度，故 seq 与纳秒时间戳一律存字符串。
     json.insert(kKeySeq, QString::number(envelope.seq));
     json.insert(kKeyTs, QString::number(envelope.tsUtcNs));
     json.insert(kKeySource, envelope.sourceModuleId);
@@ -123,7 +123,7 @@ bool robotMessageEnvelopeFromJson(
     const int schemaVersion = json.value(kKeySchema).toInt(kRobotMessageSchemaVersion);
     if (schemaVersion > static_cast<int>(kRobotMessageSchemaVersion))
     {
-        return fail(QStringLiteral("录制文件�?schemaVersion %1 高于当前支持�?%2")
+        return fail(QStringLiteral("录制文件的 schemaVersion %1 高于当前支持的 %2")
                         .arg(schemaVersion)
                         .arg(kRobotMessageSchemaVersion));
     }

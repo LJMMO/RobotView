@@ -1,0 +1,5 @@
+files 505
+missing_bom 0
+bad 0
+fffd 0
+qmarks 0

@@ -1,4 +1,4 @@
-#ifndef _ROBOTHANDEYE_MODULE_H_
+﻿#ifndef _ROBOTHANDEYE_MODULE_H_
 #define _ROBOTHANDEYE_MODULE_H_
 #include "RobotExport.h"
 
@@ -6,7 +6,9 @@
 #include "ui/RobotYoloSegPanelWidget.h"
 
 #include "calibration/RobotCalibrationSession.h"
+#include "core/RobotColoredPointCloud.h"
 #include "core/RobotTypes.h"
+#include "model/RobotPointCloudFeatureBlock.h"
 #include "model/RobotSceneModel.h"
 #include "io/RobotCalibrationSettingsStore.h"
 #include "vision/RobotYoloSegEngine.h"
@@ -114,6 +116,8 @@ private slots:
     void onYoloLoadModelRequested();
     void onYoloInferRequested();
     void onYoloViewDetectionResults();
+    void onYoloRecordFlangePoseRequested();
+    void onYoloMergeWorkpieceCloudRequested();
 
 signals:
     // 标定/YOLO 图像是否可用（用于启用「显示图像/同时显示」）。
@@ -139,6 +143,18 @@ private:
     void runYoloBatchInference();
     void clearYoloMultiFolderState();
     void buildAndEmitYoloPointCloud(const RobotYoloSegResult& result);
+    bool buildYoloCameraFrameCloud(
+        const RobotYoloSegResult& result,
+        const QString& depthPath,
+        RobotColoredPointCloud& cloud,
+        std::vector<RobotPointCloudFeatureBlock>& blocks,
+        QString& errorMessage);
+    void fuseYoloWorkpiecePointCloud();
+    void loadYoloFolderPoseBindings(const QString& folderPath);
+    void bindYoloFlangePose(const QString& rgbPath, const Pose6d& pose);
+    bool findBoundFlangePose(const QString& rgbPath, Pose6d& pose) const;
+    void updateYoloPoseBindingSummary();
+    RobotYoloSegResult activeYoloResultForRgb(const QString& rgbPath) const;
     void buildYoloDepthSegPreview(const RobotYoloSegResult& result);
     void syncYoloDetectionState();
     void updateYoloPreviewViewControls();

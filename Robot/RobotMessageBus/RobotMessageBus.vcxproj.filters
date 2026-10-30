@@ -6,23 +6,23 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\events">
-      <UniqueIdentifier>FF83D0B7-6092-4EEB-8B65-1BD166F184F6</UniqueIdentifier>
+      <UniqueIdentifier>09C57249-F45D-484D-B049-E4FFF53F853E</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\msg">
-      <UniqueIdentifier>285EDAAB-004F-410C-AC7E-DF53A6B8656B</UniqueIdentifier>
+      <UniqueIdentifier>FF1B511A-1C09-4691-BC1E-F789E59B344E</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\station">
-      <UniqueIdentifier>07D5A8D0-373E-49B7-9CB0-42C238154FF2</UniqueIdentifier>
+      <UniqueIdentifier>E67C6247-2022-4329-8154-CE64EA8DB572</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\msg">
-      <UniqueIdentifier>E9B71A27-38B0-40D5-89FC-6C7C17807500</UniqueIdentifier>
+      <UniqueIdentifier>28C42E63-E180-4415-BB02-6749F9A1A69A</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\station">
-      <UniqueIdentifier>25D46DA2-88B7-46BE-A272-B8C78E3A77A4</UniqueIdentifier>
+      <UniqueIdentifier>8C6A7E2F-D75B-446C-97D3-FAD4CD5C0DA4</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -65,6 +65,9 @@
     <ClInclude Include="inc\msg\RobotPropertySelection.h">
       <Filter>Header Files\msg</Filter>
     </ClInclude>
+    <ClInclude Include="inc\msg\RobotUndoKeyHelper.h">
+      <Filter>Header Files\msg</Filter>
+    </ClInclude>
     <QtMoc Include="inc\msg\RobotUndoManager.h">
       <Filter>Header Files\msg</Filter>
     </QtMoc>
@@ -86,9 +89,6 @@
     <ClInclude Include="inc\station\RobotServiceContext.h">
       <Filter>Header Files\station</Filter>
     </ClInclude>
-    <ClInclude Include="inc\msg\RobotUndoKeyHelper.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\msg\RobotMessageBridge.cpp">
@@ -109,6 +109,9 @@
     <ClCompile Include="src\msg\RobotPayloadCodec.cpp">
       <Filter>Source Files\msg</Filter>
     </ClCompile>
+    <ClCompile Include="src\msg\RobotUndoKeyHelper.cpp">
+      <Filter>Source Files\msg</Filter>
+    </ClCompile>
     <ClCompile Include="src\msg\RobotUndoManager.cpp">
       <Filter>Source Files\msg</Filter>
     </ClCompile>
@@ -125,10 +128,8 @@
       <Filter>Source Files\station</Filter>
     </ClCompile>
     <ClCompile Include="src\station\RobotServiceContext.cpp">
-      <Filter>Source Files\msg</Filter>
-    </ClCompile>
-    <ClCompile Include="src\msg\RobotUndoKeyHelper.cpp">
-      <Filter>Source Files\msg</Filter>
+      <Filter>Source Files\station</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
+

@@ -6,17 +6,17 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>92CD6B84-32B3-4B43-8252-0A032401E7FD</UniqueIdentifier>
+      <UniqueIdentifier>7A3A1C35-60C5-41AC-911A-73C0190B2C06</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\vision">
-      <UniqueIdentifier>A04DD09E-0619-4010-AC8E-A19FF8DB7BB4</UniqueIdentifier>
+      <UniqueIdentifier>B37DF5BD-3EDF-45A1-8F32-C969F84BDCAD</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>D3487B12-4A41-4891-B4DA-30C546B64093</UniqueIdentifier>
+      <UniqueIdentifier>859E5A54-01E2-4014-99EA-2E2EA503C1CF</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

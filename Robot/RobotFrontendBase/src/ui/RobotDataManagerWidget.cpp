@@ -1,13 +1,15 @@
-#include "ui/RobotDataManagerWidget.h"
+﻿#include "ui/RobotDataManagerWidget.h"
 
 #include "data/RobotDataManager.h"
 #include "data/RobotDataObject.h"
 
 #include <QApplication>
+#include <QCursor>
 #include <QHeaderView>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QSignalBlocker>
 #include <QPalette>
 #include <QStringList>
 #include <QStyle>
@@ -316,10 +318,15 @@ void RobotDataManagerWidget::selectObject(const QString& objectId)
 void RobotDataManagerWidget::clearSelection()
 {
     selectedObjectId_.clear();
-    if (treeWidget_)
+    if (!treeWidget_)
     {
-        treeWidget_->clearSelection();
+        return;
     }
+
+    // 只清选中高亮不够，currentItem 还在时树和属性页仍会显示上一次对象。
+    const QSignalBlocker blocker(treeWidget_);
+    treeWidget_->clearSelection();
+    treeWidget_->setCurrentItem(nullptr);
 }
 
 void RobotDataManagerWidget::onCurrentItemChanged()
@@ -364,6 +371,14 @@ void RobotDataManagerWidget::onCustomContextMenuRequested(const QPoint& position
     QMenu menu(this);
     QAction* deleteAction = nullptr;
     QAction* clearSceneAction = nullptr;
+    QAction* visibilityAction = nullptr;
+    bool showObject = true;
+
+    if (isDeletableSceneObject(object))
+    {
+        showObject = !object.metadata.value(RobotDataMetadataKey::sceneVisible(), true).toBool();
+        visibilityAction = menu.addAction(showObject ? tr("显示") : tr("隐藏"));
+    }
 
     if (isDeviceObject(object))
     {
@@ -379,12 +394,23 @@ void RobotDataManagerWidget::onCustomContextMenuRequested(const QPoint& position
         clearSceneAction = menu.addAction(tr("清空子项"));
     }
 
-    if (!deleteAction && !clearSceneAction)
+    if (!deleteAction && !clearSceneAction && !visibilityAction)
     {
         return;
     }
 
     QAction* triggered = menu.exec(treeWidget_->viewport()->mapToGlobal(position));
+    // 悬停到菜单项后，在菜单外（例如三维场景）按下鼠标时，Qt 仍可能返回当前高亮项。
+    // 只有松开时指针还在菜单上，才执行删除、显隐或清空。
+    if (!triggered || !menu.rect().contains(menu.mapFromGlobal(QCursor::pos())))
+    {
+        return;
+    }
+    if (triggered == visibilityAction)
+    {
+        Q_EMIT sceneObjectVisibilityRequested(objectId, showObject);
+        return;
+    }
     if (triggered == deleteAction)
     {
         if (isDeviceObject(object))

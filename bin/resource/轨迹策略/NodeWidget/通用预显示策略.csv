@@ -1,1 +1,5 @@
 通用预显示策略,组合,
+显示X轴,布尔,TRUE,FALSE,TRUE,,,,
+显示Y轴,布尔,TRUE,FALSE,TRUE,,,,
+显示Z轴,布尔,TRUE,FALSE,TRUE,,,,
+显示轨迹连线,布尔,TRUE,FALSE,TRUE,,,,

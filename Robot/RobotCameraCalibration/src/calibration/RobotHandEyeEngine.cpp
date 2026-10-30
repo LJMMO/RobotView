@@ -1,6 +1,7 @@
-#include "calibration/RobotHandEyeEngine.h"
+﻿#include "calibration/RobotHandEyeEngine.h"
 
 #include "handeye/RobotChessboardDetector.h"
+#include "handeye/RobotHandEyeCoordAlign.h"
 #include "handeye/RobotHandEyeTypes.h"
 #include "handeye/RobotPose3D.h"
 
@@ -165,15 +166,6 @@ namespace
             rpyType = handeye::RPY::RPYType::XYZ;
             break;
         }
-    }
-
-    handeye::RobotPose3D toRobotPose(const Pose6d& pose, RobotEulerType eulerType)
-    {
-        handeye::RPY::RPYType rpyType = handeye::RPY::RPYType::XYZ;
-        handeye::RPY::ReferenceType refType = handeye::RPY::ReferenceType::EXTRINSIC;
-        mapRobotEulerType(eulerType, rpyType, refType);
-        const handeye::RPY rpy(pose.rx, pose.ry, pose.rz, rpyType, refType);
-        return handeye::RobotPose3D(handeye::Vector3D(pose.x, pose.y, pose.z), rpy);
     }
 
     void summarizeSampleErrors(const std::vector<double>& sampleErrors, double& meanError, double& maxError)
@@ -411,27 +403,9 @@ namespace
         return diagnostics;
     }
 
-    RobotTransform3d fromEigenMatrix4d(const Eigen::Matrix4d& matrix)
-    {
-        std::array<double, 16> values{};
-        for (int row = 0; row < 4; ++row)
-        {
-            for (int col = 0; col < 4; ++col)
-            {
-                values[row * 4 + col] = matrix(row, col);
-            }
-        }
-        return RobotTransform3d(values);
-    }
-
     RobotTransform3d buildGripper2Base(const Pose6d& pose, RobotEulerType eulerType, bool invertRobot)
     {
-        RobotTransform3d transform = fromEigenMatrix4d(toRobotPose(pose, eulerType).toTransform3D().eigen());
-        if (invertRobot)
-        {
-            transform = transform.inverse();
-        }
-        return transform;
+        return RobotHandEyeCoordAlign::gripperInBase(pose, eulerType, invertRobot);
     }
 
     void pushOpenCvRt(const RobotTransform3d& transform, std::vector<cv::Mat>& rotations, std::vector<cv::Mat>& translations)
@@ -1006,6 +980,9 @@ RobotHandEyeEngine::CalibrateResult RobotHandEyeEngine::calibrate(
         return result;
     }
 
+    result.hasPoseConvention = true;
+    result.solvedEulerType = bestAttempt.eulerType;
+    result.invertRobotPose = bestAttempt.invertRobot;
     result.success = true;
     result.message = QStringLiteral("%1 标定成功，平均残差 = %2 mm，最大残差 = %3 mm")
                          .arg(calibrationTypeToString(type))

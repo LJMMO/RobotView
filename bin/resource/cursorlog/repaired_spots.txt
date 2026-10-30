@@ -1,0 +1,106 @@
+RobotCommandEvents.h:11: struct RobotCommandImportUrdfRequest
+RobotCommandEvents.h:15: Q_DECLARE_METATYPE(RobotCommandImportUrdfRequest)
+RobotCommandEvents.h:17: struct RobotCommandImportUrdfResult
+RobotCommandEvents.h:23: Q_DECLARE_METATYPE(RobotCommandImportUrdfResult)
+RobotCommandEvents.h:25: struct RobotCommandTpAppendPolishingTrajectoryRequest
+RobotCommandEvents.h:31: Q_DECLARE_METATYPE(RobotCommandTpAppendPolishingTrajectoryRequest)
+RobotCommandEvents.h:33: struct RobotCommandTpPreviewPathRequest
+RobotCommandEvents.h:41: Q_DECLARE_METATYPE(RobotCommandTpPreviewPathRequest)
+RobotCommandEvents.h:43: struct RobotCommandTpPreviewPathResult
+RobotCommandEvents.h:51: Q_DECLARE_METATYPE(RobotCommandTpPreviewPathResult)
+RobotCommandEvents.h:53: struct RobotCommandTpCadFeaturePickRequest
+RobotCommandEvents.h:58: Q_DECLARE_METATYPE(RobotCommandTpCadFeaturePickRequest)
+RobotCommandEvents.h:60: struct RobotCommandTpCadFeaturePicked
+RobotCommandEvents.h:66: Q_DECLARE_METATYPE(RobotCommandTpCadFeaturePicked)
+RobotCommandEvents.h:68: struct RobotCommandHandEyeClearPointCloudRequest
+RobotCommandEvents.h:72: Q_DECLARE_METATYPE(RobotCommandHandEyeClearPointCloudRequest)
+RobotCommandEvents.h:74: struct RobotCommandImportPointCloudRequest
+RobotCommandEvents.h:77: Q_DECLARE_METATYPE(RobotCommandImportPointCloudRequest)
+RobotCommandEvents.h:79: struct RobotCommandImportCadModelRequest
+RobotCommandEvents.h:82: Q_DECLARE_METATYPE(RobotCommandImportCadModelRequest)
+RobotCommandEvents.h:84: struct RobotCommandExportPointCloudRequest
+RobotCommandEvents.h:87: Q_DECLARE_METATYPE(RobotCommandExportPointCloudRequest)
+RobotDataEvents.h:14: struct RobotCommandExportProgramRequest
+RobotDataEvents.h:18: Q_DECLARE_METATYPE(RobotCommandExportProgramRequest)
+RobotMessageBridge.h:14: /// 从远端收到的消息在本地重新发布时带上的来源前缀。桥接器据此不再把它送回网络。
+RobotMessageBridge.h:15: /// 否则两端会互相转发同一条消息形成风暴。
+RobotMessageBridge.h:21: // 入向：把传输层收到的信封反序列化，改写来源为「remote:<原来源」后发布到本地总线。
+RobotMessageBridge.h:32:     /// 出向白名单，语法同RobotMessageBus::topicMatches。默认与录制白名单一致：
+RobotMessageBus.h:20: // 取代原先「功能模块两两connect + 外壳集中接线」的星形枢纽：发布方只认 topic。
+RobotMessageBus.h:21: // 订阅方只认topic，双方互不include。外壳退化为装配者，不再承载转发逻辑。
+RobotMessageBus.h:23: // 线程模型：publish 可从任意线程调用。订阅者在自己的线程里被回调——与发布方同线程
+RobotMessageBus.h:37:     /// 发布一条消息。总线负责补齐 seq 与tsUtcNs，调用方无需填写。
+RobotMessageBus.h:41:     /// 订阅。回调线程即调用本函数的线程，因此必须在订阅者自己的线程里订阅。
+RobotMessageBus.h:44:     /// 类型化订阅：仅当载荷可转为T 时才回调，取代原 RobotPropertyRouter::bind<T>。
+RobotMessageBus.h:61:     /// 由收件箱在消费线程回调，非订阅者使用。
+RobotMessageBus.h:67:     /// topic 通配匹配：按 '/' 分段，*' 匹配任意单段，#' 匹配剩余全部段。
+RobotMessageBus.h:68:     static bool topicMatches(const QString& pattern, const QString& topic);
+RobotMessageEnvelope.h:11: // topic 之外的四个字段是阶段 3（录制回放）与阶段5（跨进程 / 远程）的前置：
+RobotMessageEnvelope.h:12: // 即使当前进程内传输并不读取它们，也必须随消息一起流转，否则事后无法补录，
+RobotMessageEnvelope.h:19:     quint64 seq = 0;
+RobotMessageTopics.h:10: // ????? '*' ?????'#' ????????? RobotMessageBus::topicMatches?
+RobotMessageTopics.h:75:     inline QString CommandTpAppendPolishingTrajectoryRequest()
+RobotMessageTopics.h:79:     inline QString CommandTpPreviewPathRequest() { return QStringLiteral("command/tp/previewPath/request"); }
+RobotMessageTopics.h:80:     inline QString CommandTpPreviewPathResult() { return QStringLiteral("command/tp/previewPath/result"); }
+RobotMessageTopics.h:81:     inline QString CommandTpCadFeaturePickRequest() { return QStringLiteral("command/tp/cadFeaturePick/request"); }
+RobotMessageTopics.h:82:     inline QString CommandTpCadFeaturePickStop() { return QStringLiteral("command/tp/cadFeaturePick/stop"); }
+RobotMessageTopics.h:83:     inline QString CommandTpCadFeaturePicked() { return QStringLiteral("command/tp/cadFeaturePicked"); }
+RobotMessageTopics.h:84:     inline QString CommandHandEyeClearPointCloudRequest()
+RobotMessageTopics.h:89:     inline QString CommandImportUrdfRequest() { return QStringLiteral("command/import/urdf/request"); }
+RobotMessageTopics.h:90:     inline QString CommandImportUrdfResult() { return QStringLiteral("command/import/urdf/result"); }
+RobotMessageTopics.h:91:     inline QString CommandExportProgramRequest() { return QStringLiteral("command/export/program/request"); }
+RobotMessageTopics.h:92:     inline QString CommandExportProgramResult() { return QStringLiteral("command/export/program/result"); }
+RobotMessageTopics.h:93:     inline QString CommandImportPointCloudRequest() { return QStringLiteral("command/scene/importPointCloud/request"); }
+RobotMessageTopics.h:94:     inline QString CommandImportCadModelRequest() { return QStringLiteral("command/scene/importCadModel/request"); }
+RobotMessageTopics.h:95:     inline QString CommandExportPointCloudRequest() { return QStringLiteral("command/scene/exportPointCloud/request"); }
+RobotMessageTopics.h:96:     inline QString CommandRequestAny() { return QStringLiteral("command/*/*/*"); }
+RobotMessageTransport.h:54:     /// 由对端调用，等价于「网络上来了一条」。
+RobotNngMessageTransport.h:16: // 自带分帧与重连，且pub/sub 与req/rep 同库，pull 语义（回调返回值）以后可以直接
+RobotPayloadCodec.h:12: #include <QVariant>
+RobotPayloadCodec.h:21: // RobotPropertyPayload 内部是类型擦除的 QVariant，Qt 无法对任意自定义结构做通用
+RobotPayloadCodec.h:27:     using Encoder = std::function<QJsonValue(const QVariant&)>;
+RobotPayloadCodec.h:28:     using Decoder = std::function<QVariant(const QJsonValue&)>;
+RobotPayloadCodec.h:43:             [encoder](const QVariant& value) { return encoder(value.value<T>()); },
+RobotPayloadCodec.h:44:             [decoder](const QJsonValue& json) { return QVariant::fromValue(decoder(json)); });
+RobotPayloadCodec.h:47:     bool canEncode(const QVariant& value) const;
+RobotPayloadCodec.h:48:     bool encode(const QVariant& value, QString& outTypeName, QJsonValue& outJson) const;
+RobotPayloadCodec.h:49:     bool decode(const QString& typeName, const QJsonValue& json, QVariant& outValue) const;
+RobotPropertyPayload.h:6: #include <QVariant>
+RobotPropertyPayload.h:23:         payload.data_ = QVariant::fromValue(value);
+RobotPropertyPayload.h:27:     /// 由已解码的QVariant 还原载荷。回放与跨进程反序列化时使用，业务代码请用make。
+RobotPropertyPayload.h:28:     static RobotPropertyPayload fromRaw(const QString& pageId, const QVariant& data)
+RobotPropertyPayload.h:62:     /// 阶段 3 录制与阶段5 跨进程需要把载荷落地，此处暴露原始QVariant 供序列化器使用。
+RobotPropertyPayload.h:63:     const QVariant& rawData() const { return data_; }
+RobotPropertyPayload.h:67:     QVariant data_;
+RobotUndoManager.h:14: /// Command 栈+ 总线 inverse 发布。模块仍只认 topic + payload，重入时跳过入栈。
+RobotUndoManager.h:36:     /// 仅入栈，不发布forward（forward 已由其它路径发出时）。
+RobotUndoManager.h:48:     /// 若非 undo/redo 来源：合并或入栈，再 publish forward(after)。
+RobotUndoTypes.h:46: namespace RobotUndoCommandIds
+RobotUndoTypes.h:56: } // namespace RobotUndoCommandIds
+RobotMessageBridge.cpp:44:         if (RobotMessageBus::topicMatches(pattern, topic))
+RobotMessageBridge.cpp:171:     // seq 与时间戳由本地总线針新分酝，远端的编坷在本进程内没有愝义�?
+RobotMessageBus.cpp:57:         sealed.seq = nextSeq_++;
+RobotMessageBus.cpp:65:             if (!subscription.handler || !topicMatches(subscription.pattern, sealed.topic))
+RobotMessageBus.cpp:222:     // 被消费，deleteLater 也永远不会执行。finished 在退出的那个线程自己的上下文里发
+RobotMessageBus.cpp:226:         &QThread::finished,
+RobotMessageBus.cpp:230:     // 线程对象没跑起来就被销毁时不会发finished，补一条兜底，避免留下悬空 key。
+RobotMessageBus.cpp:290: bool RobotMessageBus::topicMatches(const QString& pattern, const QString& topic)
+RobotMessageMailbox.cpp:49:     // 唤醒事件只在「无待处理唤醒」时投一个，之后的消息搭同一次drain 的便车。
+RobotNngMessageTransport.cpp:77:             return fail(QStringLiteral("创建 pub 套接字失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
+RobotNngMessageTransport.cpp:84:             return fail(QStringLiteral("在%1 上监听失败：%2")
+RobotNngMessageTransport.cpp:95:             return fail(QStringLiteral("创建 sub 套接字失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
+RobotNngMessageTransport.cpp:103:             return fail(QStringLiteral("设置订阅前缀失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
+RobotNngMessageTransport.cpp:118:                 return fail(QStringLiteral("连接 %1 失败：%2")
+RobotNngMessageTransport.cpp:157:     // 非阻塞发送：pub 语义下没有订阅者就丢弃，绝不能让业务线程卡在网络上。
+RobotNngMessageTransport.cpp:192:                         QStringLiteral("接收失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
+RobotNngMessageTransport.cpp:194:                 // 退避一下，避免持续失败时空转吃满一个核。
+RobotPayloadCodec.cpp:40: bool RobotPayloadCodec::canEncode(const QVariant& value) const
+RobotPayloadCodec.cpp:45: bool RobotPayloadCodec::encode(const QVariant& value, QString& outTypeName, QJsonValue& outJson) const
+RobotPayloadCodec.cpp:57: bool RobotPayloadCodec::decode(const QString& typeName, const QJsonValue& json, QVariant& outValue) const
+RobotPayloadCodec.cpp:92:     // JSON 数字�?double�?3 位以上会丢精度，�?seq 与纳秒时间戳一律存字符串�?
+RobotPayloadCodec.cpp:132:     QVariant payloadValue;
+RobotPayloadCodec.cpp:140:     envelope.seq = json.value(kKeySeq).toString().toULongLong();
+RobotMessageHandlerRegistry.cpp:49:         if (RobotMessageBus::topicMatches(binding.pattern, envelope.topic))
+RobotMessageHandlerRegistry.cpp:61:         if (RobotMessageBus::topicMatches(binding.pattern, topic))
+RobotMessageStation.cpp:23:     patterns.insert(RobotMessageTopics::CommandRequestAny());
+RobotMessageStation.cpp:139:                 RobotUndoCommandIds::PropertyCommitPrefix + envelope.payload.pageId(),

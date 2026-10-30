@@ -1,4 +1,4 @@
-#include "ui/properties/RobotEmptyPropertyPage.h"
+﻿#include "ui/properties/RobotEmptyPropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"
@@ -15,7 +15,6 @@ RobotEmptyPropertyPage::RobotEmptyPropertyPage(QWidget* parent)
     layout->setContentsMargins(0, 24, 0, 0);
     auto* label = new QLabel(tr("在三维视图中点击模型，或在数据管理器中选择对象。"), this);
     label->setWordWrap(true);
-    label->setStyleSheet(QStringLiteral("color: #80868b; line-height: 1.5;"));
     layout->addWidget(label);
     layout->addStretch();
 }

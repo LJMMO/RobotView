@@ -1,4 +1,4 @@
-#ifndef _ROBOTTPSTRATEGY_REGISTRY_H_
+﻿#ifndef _ROBOTTPSTRATEGY_REGISTRY_H_
 #define _ROBOTTPSTRATEGY_REGISTRY_H_
 #include "RobotExport.h"
 

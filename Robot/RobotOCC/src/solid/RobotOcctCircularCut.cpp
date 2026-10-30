@@ -1,4 +1,4 @@
-#include "solid/RobotOcctCircularCut.h"
+﻿#include "solid/RobotOcctCircularCut.h"
 
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>

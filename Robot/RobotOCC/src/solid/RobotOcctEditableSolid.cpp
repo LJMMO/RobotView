@@ -1,4 +1,4 @@
-#include "solid/RobotOcctEditableSolid.h"
+﻿#include "solid/RobotOcctEditableSolid.h"
 
 #include "io/RobotOcctModelImporter.h"
 

@@ -1,4 +1,4 @@
-#include "ui/osg/RobotOsgEeDragController.h"
+﻿#include "ui/osg/RobotOsgEeDragController.h"
 
 #include "core/RobotTransform3d.h"
 #include "device/RobotArmDevice.h"
@@ -73,7 +73,7 @@ namespace
             {
                 matrix[row * 4 + col] = osgMatrix(col, row);
             }
-            matrix[row * 4 + 3] = RobotOsgSceneUnits::sceneToMeters(osgMatrix(3, row));
+            matrix[row * 4 + 3] = osgMatrix(3, row);
         }
         matrix[15] = 1.0;
         return RobotTransform3d(matrix).toPose();

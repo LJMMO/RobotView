@@ -1,4 +1,4 @@
-#ifndef _ROBOTDEVICECOMM_TYPES_H_
+﻿#ifndef _ROBOTDEVICECOMM_TYPES_H_
 #define _ROBOTDEVICECOMM_TYPES_H_
 #include "RobotExport.h"
 

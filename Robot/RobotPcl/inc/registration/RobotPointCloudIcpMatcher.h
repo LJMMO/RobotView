@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_POINT_CLOUD_ICP_MATCHER_H_
+﻿#ifndef _ROBOTPCL_POINT_CLOUD_ICP_MATCHER_H_
 #define _ROBOTPCL_POINT_CLOUD_ICP_MATCHER_H_
 #include "RobotExport.h"
 
@@ -9,20 +9,20 @@
 
 struct ROBOTPCL_API RobotPointCloudIcpParams
 {
-    /// 最大对应距离（米）。
-    double maxCorrespondenceDistance = 0.05;
+    /// 最大对应距离（毫米）。
+    double maxCorrespondenceDistance = 50.0;
     int maxIterations = 50;
     double transformationEpsilon = 1.0e-8;
     double euclideanFitnessEpsilon = 1.0e-6;
-    /// 体素下采样边长（米）；<=0 表示不下采样。
-    double voxelLeafSize = 0.005;
+    /// 体素下采样边长（毫米）；<=0 表示不下采样。
+    double voxelLeafSize = 5.0;
 };
 
 struct ROBOTPCL_API RobotPointCloudIcpResult
 {
     bool success = false;
     QString message;
-    /// 将 source 对齐到 target 的刚体变换（米 / 欧拉度制 Pose）。
+    /// 将 source 对齐到 target 的刚体变换（毫米 / 欧拉度）。
     RobotTransform3d transform = RobotTransform3d::identity();
     double fitnessScore = 0.0;
     int sourcePointCount = 0;

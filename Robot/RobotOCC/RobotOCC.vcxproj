@@ -97,8 +97,10 @@
     <ClInclude Include="inc\part\RobotOcctEdgePicker.h" />
     <ClInclude Include="inc\part\RobotOcctFaceChainBuilder.h" />
     <ClInclude Include="inc\part\RobotOcctFaceDiscretizer.h" />
+    <ClInclude Include="inc\part\RobotOcctGeodesicFaceDiscretizer.h" />
     <ClInclude Include="inc\part\RobotOcctFaceHighlightMesh.h" />
     <ClInclude Include="inc\part\RobotOcctFacePicker.h" />
+    <ClInclude Include="inc\part\RobotOcctQuadraticSurface.h" />
     <ClInclude Include="inc\part\RobotOcctFeature.h" />
     <ClInclude Include="inc\part\RobotOcctFeatures.h" />
     <ClInclude Include="inc\part\RobotOcctModelingTypes.h" />
@@ -126,8 +128,10 @@
     <ClCompile Include="src\part\RobotOcctEdgePicker.cpp" />
     <ClCompile Include="src\part\RobotOcctFaceChainBuilder.cpp" />
     <ClCompile Include="src\part\RobotOcctFaceDiscretizer.cpp" />
+    <ClCompile Include="src\part\RobotOcctGeodesicFaceDiscretizer.cpp" />
     <ClCompile Include="src\part\RobotOcctFaceHighlightMesh.cpp" />
     <ClCompile Include="src\part\RobotOcctFacePicker.cpp" />
+    <ClCompile Include="src\part\RobotOcctQuadraticSurface.cpp" />
     <ClCompile Include="src\part\RobotOcctFeature.cpp" />
     <ClCompile Include="src\part\RobotOcctFeatures.cpp" />
     <ClCompile Include="src\part\RobotOcctModelingTypes.cpp" />

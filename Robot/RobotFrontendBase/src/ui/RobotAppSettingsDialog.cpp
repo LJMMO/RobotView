@@ -1,4 +1,4 @@
-#include "ui/RobotAppSettingsDialog.h"
+﻿#include "ui/RobotAppSettingsDialog.h"
 #include "app/RobotAppSettings.h"
 
 #include <QCheckBox>

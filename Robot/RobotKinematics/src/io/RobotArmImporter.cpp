@@ -1,4 +1,4 @@
-#include "io/RobotArmImporter.h"
+﻿#include "io/RobotArmImporter.h"
 
 #include "core/RobotTransform3d.h"
 #include "io/RobotUrdfMeshScale.h"
@@ -23,6 +23,19 @@
 
 namespace
 {
+    constexpr double kUrdfMeterToMm = 1000.0;
+
+    void scalePrismaticLimitsToMm(RobotUrdfJoint& joint)
+    {
+        if (joint.type != RobotUrdfJointType::Prismatic)
+        {
+            return;
+        }
+        joint.minLimit *= kUrdfMeterToMm;
+        joint.maxLimit *= kUrdfMeterToMm;
+        joint.velocityLimit *= kUrdfMeterToMm;
+    }
+
     bool parseJointType(const QString& text, RobotJointType& outType)
     {
         if (text.compare(QStringLiteral("revolute"), Qt::CaseInsensitive) == 0 ||
@@ -44,9 +57,9 @@ namespace
         RobotDhJoint& joint)
     {
         const QJsonObject origin = jointObject.value(QStringLiteral("origin")).toObject();
-        const double x = origin.value(QStringLiteral("x")).toDouble(0.0);
-        const double y = origin.value(QStringLiteral("y")).toDouble(0.0);
-        const double z = origin.value(QStringLiteral("z")).toDouble(0.0);
+        const double x = origin.value(QStringLiteral("x")).toDouble(0.0) * kUrdfMeterToMm;
+        const double y = origin.value(QStringLiteral("y")).toDouble(0.0) * kUrdfMeterToMm;
+        const double z = origin.value(QStringLiteral("z")).toDouble(0.0) * kUrdfMeterToMm;
         const double roll = origin.value(QStringLiteral("roll")).toDouble(0.0);
         const double pitch = origin.value(QStringLiteral("pitch")).toDouble(0.0);
         const double yaw = origin.value(QStringLiteral("yaw")).toDouble(0.0);
@@ -55,7 +68,7 @@ namespace
         joint.a = std::sqrt(x * x + y * y);
         joint.alpha = roll;
         joint.thetaOffset = yaw;
-        if (joint.a < 1e-6 && std::abs(y) > 1e-6)
+        if (joint.a < 1e-3 && std::abs(y) > 1e-3)
         {
             joint.a = std::abs(y);
             joint.alpha = pitch;
@@ -73,26 +86,26 @@ namespace
         return ok ? parsed : defaultValue;
     }
 
-    void parseMeshScaleText(const QString& scaleText, std::array<double, 3>& scale)
+    bool parseMeshScaleText(const QString& scaleText, std::array<double, 3>& scale)
     {
         scale = {1.0, 1.0, 1.0};
         if (scaleText.isEmpty())
         {
-            return;
+            return false;
         }
 
         const QRegularExpression separator(QStringLiteral("\\s+"));
         const QStringList parts = scaleText.split(separator, QString::SkipEmptyParts);
         if (parts.isEmpty())
         {
-            return;
+            return false;
         }
 
         bool ok = false;
         const double first = parts.first().toDouble(&ok);
         if (!ok)
         {
-            return;
+            return false;
         }
 
         for (int index = 0; index < 3; ++index)
@@ -109,12 +122,16 @@ namespace
             {
                 scale[static_cast<size_t>(index)] = first;
             }
+            scale[static_cast<size_t>(index)] *= kUrdfMeterToMm;
         }
+        return true;
     }
 
     RobotTransform3d transformFromXyzRpy(const double xyz[3], const double rpy[3])
     {
-        return RobotTransform3d::fromUrdfOrigin({xyz[0], xyz[1], xyz[2]}, {rpy[0], rpy[1], rpy[2]});
+        return RobotTransform3d::fromUrdfOrigin(
+            {xyz[0] * kUrdfMeterToMm, xyz[1] * kUrdfMeterToMm, xyz[2] * kUrdfMeterToMm},
+            {rpy[0], rpy[1], rpy[2]});
     }
 
     void parseXyzRpyText(
@@ -285,6 +302,7 @@ namespace
         joint.axis = {urdfJoint.axis[0], urdfJoint.axis[1], urdfJoint.axis[2]};
         joint.minLimit = urdfJoint.lower;
         joint.maxLimit = urdfJoint.upper;
+        scalePrismaticLimitsToMm(joint);
         return joint;
     }
 
@@ -308,7 +326,7 @@ namespace
     {
         const auto translation = origin.translation();
         return std::max(
-            0.05,
+            50.0,
             std::sqrt(
                 translation[0] * translation[0] +
                 translation[1] * translation[1] +
@@ -486,19 +504,28 @@ bool RobotArmImporter::importFromJsonFile(
         {
             joint.type = RobotJointType::Revolute;
         }
-        joint.d = jointObject.value(QStringLiteral("d")).toDouble(0.0);
-        joint.a = jointObject.value(QStringLiteral("a")).toDouble(0.0);
+        joint.d = jointObject.value(QStringLiteral("d")).toDouble(0.0) * kUrdfMeterToMm;
+        joint.a = jointObject.value(QStringLiteral("a")).toDouble(0.0) * kUrdfMeterToMm;
         joint.alpha = jointObject.value(QStringLiteral("alpha")).toDouble(0.0);
         joint.thetaOffset = jointObject.value(QStringLiteral("thetaOffset")).toDouble(0.0);
         joint.minLimit = jointObject.value(QStringLiteral("min")).toDouble(-MathUtils::kPi);
         joint.maxLimit = jointObject.value(QStringLiteral("max")).toDouble(MathUtils::kPi);
         joint.velocityLimit = jointObject.value(QStringLiteral("velocityLimit")).toDouble(1.0);
-        joint.lengthVisual = jointObject.value(QStringLiteral("lengthVisual")).toDouble(
-            std::max(0.05, std::max(std::abs(joint.a), std::abs(joint.d))));
+        if (joint.type == RobotJointType::Prismatic)
+        {
+            joint.minLimit *= kUrdfMeterToMm;
+            joint.maxLimit *= kUrdfMeterToMm;
+            joint.velocityLimit *= kUrdfMeterToMm;
+        }
+        const double lengthFromFile =
+            jointObject.value(QStringLiteral("lengthVisual")).toDouble(0.0) * kUrdfMeterToMm;
         if (jointObject.contains(QStringLiteral("origin")))
         {
             parseOriginRpy(jointObject, joint);
         }
+        joint.lengthVisual = lengthFromFile > 0.0
+            ? lengthFromFile
+            : std::max(50.0, std::max(std::abs(joint.a), std::abs(joint.d)));
         joints.push_back(joint);
     }
 
@@ -655,8 +682,7 @@ bool RobotArmImporter::importFromUrdfFile(
                                     {
                                         link.visual.primitive = RobotArmVisualPrimitive::Mesh;
                                     }
-                                    link.visual.meshScale = {1.0, 1.0, 1.0};
-                                    parseMeshScaleText(
+                                    link.visual.meshScaleSpecified = parseMeshScaleText(
                                         xml.attributes().value(QStringLiteral("scale")).toString(),
                                         link.visual.meshScale);
                                 }
@@ -668,8 +694,8 @@ bool RobotArmImporter::importFromUrdfFile(
                                     const double radius = xmlAttrToDouble(
                                         xml.attributes().value(QStringLiteral("radius")),
                                         length * 0.08);
-                                    link.visual.lengthVisual = length;
-                                    link.visual.cylinderRadius = radius;
+                                    link.visual.lengthVisual = length * kUrdfMeterToMm;
+                                    link.visual.cylinderRadius = radius * kUrdfMeterToMm;
                                     link.visual.primitive = RobotArmVisualPrimitive::Cylinder;
                                 }
                             }
@@ -787,6 +813,7 @@ bool RobotArmImporter::importFromUrdfFile(
         joint.axis = {urdfJoint.axis[0], urdfJoint.axis[1], urdfJoint.axis[2]};
         joint.minLimit = urdfJoint.lower;
         joint.maxLimit = urdfJoint.upper;
+        scalePrismaticLimitsToMm(joint);
         urdfJoints.push_back(joint);
 
         RobotArmLinkVisual visual;
@@ -800,7 +827,7 @@ bool RobotArmImporter::importFromUrdfFile(
             visual.lengthVisual <= 0.0)
         {
             visual.lengthVisual = estimateLinkLength(joint.origin);
-            visual.cylinderRadius = 0.006;
+            visual.cylinderRadius = 6.0;
             visual.primitive = RobotArmVisualPrimitive::Cylinder;
         }
         linkVisuals.push_back(visual);
@@ -856,7 +883,7 @@ bool RobotArmImporter::importFromUrdfFile(
         RobotArmLinkVisual fallbackVisual;
         fallbackVisual.linkName = joint.childLink;
         fallbackVisual.lengthVisual = estimateLinkLength(joint.origin);
-        fallbackVisual.cylinderRadius = 0.006;
+        fallbackVisual.cylinderRadius = 6.0;
         fallbackVisual.primitive = RobotArmVisualPrimitive::Cylinder;
         linkVisualsByName.insert(joint.childLink, fallbackVisual);
     }

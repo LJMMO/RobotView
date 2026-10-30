@@ -1,4 +1,4 @@
-#ifndef _ROBOTBACKEND_TYPES_H_
+﻿#ifndef _ROBOTBACKEND_TYPES_H_
 #define _ROBOTBACKEND_TYPES_H_
 #include "RobotExport.h"
 
@@ -41,6 +41,7 @@ struct BoardParams
 
 struct Pose6d
 {
+    /// 平移为毫米，姿态为度。
     double x = 0.0;
     double y = 0.0;
     double z = 0.0;

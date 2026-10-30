@@ -1,4 +1,4 @@
-#include "part/RobotOcctEdgePicker.h"
+﻿#include "part/RobotOcctEdgePicker.h"
 
 #include <BRep_Tool.hxx>
 #include <GeomAPI_ProjectPointOnCurve.hxx>

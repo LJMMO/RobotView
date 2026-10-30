@@ -1,4 +1,4 @@
-#include "msg/RobotMessageBus.h"
+﻿#include "msg/RobotMessageBus.h"
 
 #include "msg/RobotMessageMailbox.h"
 
@@ -32,7 +32,7 @@ RobotMessageBus::RobotMessageBus(QObject* parent)
     : QObject(parent)
 {
     // 就地注册而非依赖前端初始化顺序：跨线程投递与录制都要求信封在任何总线实例
-    // 存在时就已是可用元类型�?
+    // 存在时就已是可用元类型。
     registerMessageMetaTypes();
 }
 
@@ -71,9 +71,9 @@ void RobotMessageBus::publish(const RobotMessageEnvelope& envelope)
                 sameThread.append(subscription);
                 continue;
             }
-            // 跨线程投递在锁内完成：收件箱的回收也要拿同一把锁，因此订阅者线程正�?
+            // 跨线程投递在锁内完成：收件箱的回收也要拿同一把锁，因此订阅者线程正在
             // 在此刻退出时指针也不会失效。入队是无锁的，唤醒最多投一个事件，锁的
-            // 持有时间与订阅数同阶，不构成瓶颈�?
+            // 持有时间与订阅数同阶，不构成瓶颈。
             if (RobotMessageMailbox* mailbox = mailboxes_.value(subscription.thread, nullptr))
             {
                 mailbox->post(subscription.id, sealed);
@@ -81,12 +81,12 @@ void RobotMessageBus::publish(const RobotMessageEnvelope& envelope)
         }
     }
 
-    // 旁路出口在锁外发：录制器可能挂在别的线程，且它自己也可能回头查询总线�?
+    // 旁路出口在锁外发：录制器可能挂在别的线程，且它自己也可能回头查询总线。
     Q_EMIT messagePublished(sealed);
 
     for (const Subscription& subscription : sameThread)
     {
-        // 前一个订阅者可能已把它退订，逐个复核存活�?
+        // 前一个订阅者可能已把它退订，逐个复核存活。
         if (!hasSubscription(subscription.id))
         {
             continue;
@@ -120,7 +120,7 @@ RobotMessageBus::SubscriptionId RobotMessageBus::subscribe(const QString& topicP
     subscription.pattern = topicPattern;
     subscription.handler = std::move(handler);
     subscription.thread = QThread::currentThread();
-    // 收件箱在订阅者线程里创建，天然获得正确的线程亲和，无需 moveToThread�?
+    // 收件箱在订阅者线程里创建，天然获得正确的线程亲和，无需 moveToThread。
     mailboxForThreadLocked(subscription.thread);
     subscriptions_.append(subscription);
     return subscription.id;
@@ -182,7 +182,7 @@ void RobotMessageBus::deliverToSubscription(SubscriptionId id, const RobotMessag
             }
         }
     }
-    // 消息在队列里排队期间订阅可能已被撤销，此时静默丢弃�?
+    // 消息在队列里排队期间订阅可能已被撤销，此时静默丢弃。
     if (handler)
     {
         handler(envelope);
@@ -218,16 +218,16 @@ RobotMessageMailbox* RobotMessageBus::mailboxForThreadLocked(QThread* thread)
     auto* mailbox = new RobotMessageMailbox(this);
     mailboxes_.insert(thread, mailbox);
 
-    // 线程退出后收件箱不能留在表里：它的事件循环已经停了，之后投进去的消息永远不�?
+    // 线程退出后收件箱不能留在表里：它的事件循环已经停了，之后投进去的消息永远不会
     // 被消费，deleteLater 也永远不会执行。finished 在退出的那个线程自己的上下文里发
-    // 出，所以这里可以直接销毁，不必再跨线程排队�?
+    // 出，所以这里可以直接销毁，不必再跨线程排队。
     QObject::connect(
         thread,
         &QThread::finished,
         mailbox,
         [this, thread]() { discardMailboxForThread(thread); },
         Qt::DirectConnection);
-    // 线程对象没跑起来就被销毁时不会�?finished，补一条兜底，避免留下悬空 key�?
+    // 线程对象没跑起来就被销毁时不会发finished，补一条兜底，避免留下悬空 key。
     QObject::connect(
         thread,
         &QObject::destroyed,
@@ -271,8 +271,8 @@ void RobotMessageBus::destroyMailboxes()
         {
             continue;
         }
-        // 总线先走一步时必须切断反向指针：deleteLater 的收件箱可能在之后才被消费线�?
-        // 处理，那�?bus_ 已经是悬空指针�?
+        // 总线先走一步时必须切断反向指针：deleteLater 的收件箱可能在之后才被消费线程
+        // 处理，那时bus_ 已经是悬空指针。
         mailbox->detachBus();
 
         QThread* const owner = mailbox->thread();

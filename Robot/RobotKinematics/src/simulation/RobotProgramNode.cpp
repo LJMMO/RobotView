@@ -1,4 +1,4 @@
-#include "simulation/RobotProgramNode.h"
+﻿#include "simulation/RobotProgramNode.h"
 
 RobotProgramNode RobotProgramNode::makeInstruction(const RobotMotionInstruction& value)
 {

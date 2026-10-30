@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_EMPTY_PROPERTY_PAGE_H_
+﻿#ifndef _ROBOTVIEW_EMPTY_PROPERTY_PAGE_H_
 #define _ROBOTVIEW_EMPTY_PROPERTY_PAGE_H_
 #include "RobotExport.h"
 

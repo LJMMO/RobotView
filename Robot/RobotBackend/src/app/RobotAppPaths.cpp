@@ -1,4 +1,4 @@
-#include "app/RobotAppPaths.h"
+﻿#include "app/RobotAppPaths.h"
 
 #include <QCoreApplication>
 #include <QDir>

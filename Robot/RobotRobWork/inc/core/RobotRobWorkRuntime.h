@@ -1,4 +1,4 @@
-#ifndef ROBOT_ROBWORK_RUNTIME_H_
+﻿#ifndef ROBOT_ROBWORK_RUNTIME_H_
 #define ROBOT_ROBWORK_RUNTIME_H_
 
 #include "RobotExport.h"

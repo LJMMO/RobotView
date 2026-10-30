@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_POINT_CLOUD_SEGMENTER_H_
+﻿#ifndef _ROBOTPCL_POINT_CLOUD_SEGMENTER_H_
 #define _ROBOTPCL_POINT_CLOUD_SEGMENTER_H_
 #include "RobotExport.h"
 
@@ -16,13 +16,13 @@ enum class RobotPointCloudSegmentKind
 struct ROBOTPCL_API RobotPointCloudSegmentParams
 {
     RobotPointCloudSegmentKind kind = RobotPointCloudSegmentKind::Plane;
-    /// 平面 RANSAC。
-    double planeDistanceThreshold = 0.01;
+    /// 平面 RANSAC 距离阈值（毫米）。
+    double planeDistanceThreshold = 10.0;
     int planeMaxIterations = 1000;
     /// true=保留平面内点；false=保留平面外点。
     bool keepPlaneInliers = true;
-    /// 欧式聚类。
-    double clusterTolerance = 0.02;
+    /// 欧式聚类容差（毫米）。
+    double clusterTolerance = 20.0;
     int clusterMinSize = 50;
     int clusterMaxSize = 250000;
     /// 最多输出多少个簇（按点数降序）。

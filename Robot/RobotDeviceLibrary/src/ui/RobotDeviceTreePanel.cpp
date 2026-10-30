@@ -1,4 +1,4 @@
-#include "ui/RobotDeviceTreePanel.h"
+﻿#include "ui/RobotDeviceTreePanel.h"
 
 #include "app/RobotAppPaths.h"
 #include "io/RobotRobotPackageCatalog.h"

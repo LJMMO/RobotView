@@ -1,4 +1,4 @@
-#include "part/RobotOcctEdgeDiscretizer.h"
+﻿#include "part/RobotOcctEdgeDiscretizer.h"
 
 #include <BRepAdaptor_CompCurve.hxx>
 #include <BRepAdaptor_Curve.hxx>

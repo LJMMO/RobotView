@@ -1,4 +1,4 @@
-#include "io/RobotAppLogger.h"
+﻿#include "io/RobotAppLogger.h"
 
 #include "ui/RobotLogPanelWidget.h"
 

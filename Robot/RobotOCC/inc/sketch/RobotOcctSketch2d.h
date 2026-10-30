@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_SKETCH_2D_H_
+﻿#ifndef _ROBOTOCC_SKETCH_2D_H_
 #define _ROBOTOCC_SKETCH_2D_H_
 #include "RobotExport.h"
 

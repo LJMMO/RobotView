@@ -6,47 +6,47 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>B0059236-6A14-4B1D-A902-2B7740878327</UniqueIdentifier>
+      <UniqueIdentifier>F94B9248-25EE-4E01-941B-10D4F56F9BB8</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>A75E2953-FCE1-4ED2-8516-BDCFCE3C4D2C</UniqueIdentifier>
+      <UniqueIdentifier>088A0F99-93E9-494E-A329-0FF465BAE814</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\mesh">
-      <UniqueIdentifier>B2A71EC7-ECBC-4697-87E0-AA3F9A481C8A</UniqueIdentifier>
+      <UniqueIdentifier>CB43212C-442A-41BB-ACF1-C1810B4DADBE</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\part">
-      <UniqueIdentifier>63205317-D723-42B3-931A-8CABACA28980</UniqueIdentifier>
+      <UniqueIdentifier>9EF616D9-7534-4F6A-9B41-DC9B45895364</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\sketch">
-      <UniqueIdentifier>FF2A7663-DF5E-493B-A99B-503A1B5E6BDC</UniqueIdentifier>
+      <UniqueIdentifier>2AB1710A-8EB2-40A9-ADB0-755014C8243E</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\solid">
-      <UniqueIdentifier>BADAF06C-A081-4317-92C5-678A1964B023</UniqueIdentifier>
+      <UniqueIdentifier>13F1BA8C-93A6-4F21-98C3-7A9062AB90C2</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\workspace">
-      <UniqueIdentifier>1A1E345C-9D0F-45E6-B65C-B0BA5C8AA02A</UniqueIdentifier>
+      <UniqueIdentifier>79D2AB7A-BC8C-44A4-9FB1-67902AD899B5</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\core">
-      <UniqueIdentifier>AE02D609-1D26-4456-853A-7D87306C1B47</UniqueIdentifier>
+      <UniqueIdentifier>124E5E35-45EA-40DC-9E90-ED87FF91BE57</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>8698DA1D-D9E3-40B5-AAD1-A9619858177A</UniqueIdentifier>
+      <UniqueIdentifier>E1FA1D32-5998-41EB-BE50-B796BC9A1065</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\part">
-      <UniqueIdentifier>10930EAC-2A4A-47A5-981C-2864EEF1C213</UniqueIdentifier>
+      <UniqueIdentifier>F510BD3C-DCCD-4CBA-853B-BF8AEF2429BE</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\sketch">
-      <UniqueIdentifier>74B223B1-8B7E-4C83-B2C6-30A9634AE5FB</UniqueIdentifier>
+      <UniqueIdentifier>0BB93809-272D-47A1-AEC6-01CD0B8E6807</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\solid">
-      <UniqueIdentifier>8449D1CC-3004-433A-A786-67E37E06B35E</UniqueIdentifier>
+      <UniqueIdentifier>A8B45BDE-85EE-4179-82E8-128E06CBA7D7</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\workspace">
-      <UniqueIdentifier>2906DE5D-C893-4C75-BC5D-CBB2539A0DE5</UniqueIdentifier>
+      <UniqueIdentifier>4AE16C22-101A-45C5-899F-46E4E614E5F3</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -83,6 +83,9 @@
     <ClInclude Include="inc\part\RobotOcctFaceDiscretizer.h">
       <Filter>Header Files\part</Filter>
     </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctGeodesicFaceDiscretizer.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
     <ClInclude Include="inc\part\RobotOcctFaceHighlightMesh.h">
       <Filter>Header Files\part</Filter>
     </ClInclude>
@@ -102,6 +105,9 @@
       <Filter>Header Files\part</Filter>
     </ClInclude>
     <ClInclude Include="inc\part\RobotOcctPartDocumentStore.h">
+      <Filter>Header Files\part</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\part\RobotOcctQuadraticSurface.h">
       <Filter>Header Files\part</Filter>
     </ClInclude>
     <ClInclude Include="inc\part\RobotOcctVertexPicker.h">
@@ -166,6 +172,9 @@
     <ClCompile Include="src\part\RobotOcctFaceDiscretizer.cpp">
       <Filter>Source Files\part</Filter>
     </ClCompile>
+    <ClCompile Include="src\part\RobotOcctGeodesicFaceDiscretizer.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
     <ClCompile Include="src\part\RobotOcctFaceHighlightMesh.cpp">
       <Filter>Source Files\part</Filter>
     </ClCompile>
@@ -185,6 +194,9 @@
       <Filter>Source Files\part</Filter>
     </ClCompile>
     <ClCompile Include="src\part\RobotOcctPartDocumentStore.cpp">
+      <Filter>Source Files\part</Filter>
+    </ClCompile>
+    <ClCompile Include="src\part\RobotOcctQuadraticSurface.cpp">
       <Filter>Source Files\part</Filter>
     </ClCompile>
     <ClCompile Include="src\part\RobotOcctVertexPicker.cpp">

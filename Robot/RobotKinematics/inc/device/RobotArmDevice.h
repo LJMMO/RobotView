@@ -1,4 +1,4 @@
-#ifndef _ROBOTKINEMATICS_ARM_DEVICE_H_
+﻿#ifndef _ROBOTKINEMATICS_ARM_DEVICE_H_
 #define _ROBOTKINEMATICS_ARM_DEVICE_H_
 #include "RobotExport.h"
 

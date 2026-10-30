@@ -1,4 +1,4 @@
-#include "device/RobotDevice.h"
+﻿#include "device/RobotDevice.h"
 
 QString robotDeviceTypeLabel(RobotDeviceType type)
 {

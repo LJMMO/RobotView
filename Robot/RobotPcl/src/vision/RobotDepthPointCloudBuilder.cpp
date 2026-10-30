@@ -1,4 +1,4 @@
-#include "vision/RobotDepthPointCloudBuilder.h"
+﻿#include "vision/RobotDepthPointCloudBuilder.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -300,10 +300,11 @@ namespace
                     continue;
                 }
 
-                // 针孔反投影：u=col, v=row
-                const double x = (static_cast<double>(col) - cx) * depthMeters / fx;
-                const double y = (static_cast<double>(row) - cy) * depthMeters / fy;
-                const double z = depthMeters;
+                // 存储为毫米，与 CAD 和视口一致。深度筛选仍用米，避免改动范围参数。
+                constexpr double kMillimetersPerMeter = 1000.0;
+                const double x = (static_cast<double>(col) - cx) * depthMeters / fx * kMillimetersPerMeter;
+                const double y = (static_cast<double>(row) - cy) * depthMeters / fy * kMillimetersPerMeter;
+                const double z = depthMeters * kMillimetersPerMeter;
 
                 std::uint8_t r = 200;
                 std::uint8_t g = 200;

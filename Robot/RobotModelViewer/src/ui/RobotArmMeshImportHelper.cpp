@@ -1,8 +1,7 @@
-#include "ui/RobotArmMeshImportHelper.h"
+﻿#include "ui/RobotArmMeshImportHelper.h"
 
 #include "device/RobotArmDevice.h"
 #include "io/RobotOcctMeshCache.h"
-#include "io/RobotUrdfMeshScale.h"
 #include "model/RobotArmLinkVisual.h"
 
 #include <QHash>
@@ -28,20 +27,17 @@ namespace
         {
             return;
         }
-        if (!RobotUrdfMeshScale::isDefaultMeshScale(visual.meshScale))
+        if (visual.meshScaleSpecified)
         {
             return;
         }
 
         const std::string meshPath = visual.meshPath.toLocal8Bit().constData();
         const double maxAbs = RobotOcctMeshCache::maxAbsCoordinateForPath(meshPath);
-        if (maxAbs > 10.0)
-        {
-            visual.meshScale = {
-                RobotUrdfMeshScale::kMillimeterToUrdfMeter,
-                RobotUrdfMeshScale::kMillimeterToUrdfMeter,
-                RobotUrdfMeshScale::kMillimeterToUrdfMeter};
-        }
+        visual.meshScale = maxAbs > 10.0
+            ? std::array<double, 3>{1.0, 1.0, 1.0}
+            : std::array<double, 3>{1000.0, 1000.0, 1000.0};
+        visual.meshScaleSpecified = true;
     }
 }
 

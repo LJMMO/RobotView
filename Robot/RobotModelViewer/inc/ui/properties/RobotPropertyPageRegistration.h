@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_PROPERTY_PAGE_REGISTRATION_H_
+﻿#ifndef _ROBOTVIEW_PROPERTY_PAGE_REGISTRATION_H_
 #define _ROBOTVIEW_PROPERTY_PAGE_REGISTRATION_H_
 
 #include "ui/properties/RobotPropertyPageRegistry.h"

@@ -1,4 +1,4 @@
-#include "app/RobotView.h"
+﻿#include "app/RobotView.h"
 #include "app/RobotAppSettings.h"
 #include "app/RobotPayloadCodecRegistration.h"
 #include "ui/RobotAppTheme.h"

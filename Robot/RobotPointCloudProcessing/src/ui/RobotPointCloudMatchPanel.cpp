@@ -1,4 +1,4 @@
-#include "ui/RobotPointCloudMatchPanel.h"
+﻿#include "ui/RobotPointCloudMatchPanel.h"
 
 #include "ui/RobotPointCloudComboBox.h"
 #include "core/RobotTypes.h"
@@ -52,11 +52,11 @@ RobotPointCloudMatchPanel::RobotPointCloudMatchPanel(QWidget* parent)
     auto* paramGroup = new QGroupBox(tr("ICP 参数"), this);
     auto* paramForm = new QFormLayout(paramGroup);
     maxCorrSpin_ = new QDoubleSpinBox(paramGroup);
-    maxCorrSpin_->setRange(0.001, 1.0);
-    maxCorrSpin_->setDecimals(3);
-    maxCorrSpin_->setSingleStep(0.005);
-    maxCorrSpin_->setValue(0.050);
-    maxCorrSpin_->setSuffix(tr(" m"));
+    maxCorrSpin_->setRange(1.0, 1000.0);
+    maxCorrSpin_->setDecimals(1);
+    maxCorrSpin_->setSingleStep(5.0);
+    maxCorrSpin_->setValue(50.0);
+    maxCorrSpin_->setSuffix(tr(" mm"));
     paramForm->addRow(tr("最大对应距离"), maxCorrSpin_);
 
     maxIterSpin_ = new QSpinBox(paramGroup);
@@ -65,11 +65,11 @@ RobotPointCloudMatchPanel::RobotPointCloudMatchPanel(QWidget* parent)
     paramForm->addRow(tr("最大迭代次数"), maxIterSpin_);
 
     voxelSpin_ = new QDoubleSpinBox(paramGroup);
-    voxelSpin_->setRange(0.0, 0.100);
-    voxelSpin_->setDecimals(3);
-    voxelSpin_->setSingleStep(0.001);
-    voxelSpin_->setValue(0.005);
-    voxelSpin_->setSuffix(tr(" m"));
+    voxelSpin_->setRange(0.0, 100.0);
+    voxelSpin_->setDecimals(1);
+    voxelSpin_->setSingleStep(1.0);
+    voxelSpin_->setValue(5.0);
+    voxelSpin_->setSuffix(tr(" mm"));
     voxelSpin_->setSpecialValueText(tr("不下采样"));
     paramForm->addRow(tr("体素边长"), voxelSpin_);
     root->addWidget(paramGroup);

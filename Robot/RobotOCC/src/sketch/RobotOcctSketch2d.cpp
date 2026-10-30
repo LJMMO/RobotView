@@ -1,4 +1,4 @@
-#include "sketch/RobotOcctSketch2d.h"
+﻿#include "sketch/RobotOcctSketch2d.h"
 
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>

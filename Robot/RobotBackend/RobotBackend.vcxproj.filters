@@ -6,44 +6,44 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\app">
-      <UniqueIdentifier>86FA6738-694F-4D2A-B399-142B6750DE6C</UniqueIdentifier>
+      <UniqueIdentifier>52A9739A-F1BA-433D-870C-22C27F64E59F</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>BFC5A106-C345-4124-85EA-871BA866A351</UniqueIdentifier>
+      <UniqueIdentifier>56BECF2D-DFF3-428A-BC1B-71B335614FE2</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\data">
-      <UniqueIdentifier>7716C011-4C35-47CD-A79C-7990488E38EC</UniqueIdentifier>
+      <UniqueIdentifier>3E6659EA-368F-4F21-9123-F8D7635F6AD4</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\device">
-      <UniqueIdentifier>B677FA1F-37C8-4425-9E4F-A8C91097A239</UniqueIdentifier>
+      <UniqueIdentifier>246669FF-A85D-46C9-BA52-25C3E3F9AADA</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>8C8B5350-C045-42DD-94EA-70F06BA20157</UniqueIdentifier>
+      <UniqueIdentifier>16778DCB-EBD8-463E-A81A-0A1892742486</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\model">
-      <UniqueIdentifier>C5A46A7A-7E5E-424A-B611-658CE10881CA</UniqueIdentifier>
+      <UniqueIdentifier>A6CB7557-72BF-4D4B-9313-23D56711C915</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\app">
-      <UniqueIdentifier>66A154B0-5E88-4AE2-9CD2-DD7AC1BAE6DA</UniqueIdentifier>
+      <UniqueIdentifier>33ADB98C-FDC4-4F74-9B32-9979267C86A1</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\core">
-      <UniqueIdentifier>DE8AE949-DCA3-492A-B68E-E275EC65089D</UniqueIdentifier>
+      <UniqueIdentifier>5FE6955F-9783-4890-9183-4654D0501C63</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\data">
-      <UniqueIdentifier>60BF657D-730C-4AF4-95AB-397D8F428779</UniqueIdentifier>
+      <UniqueIdentifier>2666A8ED-1421-4BA9-A47A-7042ABD4FB35</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\device">
-      <UniqueIdentifier>CE6AE39B-F63A-4D37-ADB0-2F714B651E28</UniqueIdentifier>
+      <UniqueIdentifier>8B373E43-331E-46D8-9B3E-9E4E2A1306A3</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>610D8FB1-2E05-49D7-8E47-D240C4A1DE68</UniqueIdentifier>
+      <UniqueIdentifier>3C03CF60-DFF5-4B5D-BBCE-2068C5D40D60</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\model">
-      <UniqueIdentifier>B560F9C0-A8F6-467D-ABD7-F04065186363</UniqueIdentifier>
+      <UniqueIdentifier>306FEEB3-8179-4F72-9F33-1711C240E1F8</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

@@ -1,4 +1,4 @@
-#ifndef _ROBOTTPSTRATEGY_MANAGER_H_
+﻿#ifndef _ROBOTTPSTRATEGY_MANAGER_H_
 #define _ROBOTTPSTRATEGY_MANAGER_H_
 #include "RobotExport.h"
 

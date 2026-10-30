@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_DEPTH_POINT_CLOUD_BUILDER_H_
+﻿#ifndef _ROBOTPCL_DEPTH_POINT_CLOUD_BUILDER_H_
 #define _ROBOTPCL_DEPTH_POINT_CLOUD_BUILDER_H_
 #include "RobotExport.h"
 
@@ -48,7 +48,7 @@ public:
         cv::Mat& annotatedBgr,
         QString& errorMessage);
 
-    // 针孔模型反投影：X=(u-cx)*Z/fx, Y=(v-cy)*Z/fy, Z=raw*depthScale（输出坐标为米）。
+    // 针孔模型反投影：X=(u-cx)*Z/fx, Y=(v-cy)*Z/fy, Z=raw*depthScale（输出坐标为毫米）。
     static bool buildFromDepth(
         const cv::Mat& depthImage,
         const RobotPclIntrinsics& intrinsics,

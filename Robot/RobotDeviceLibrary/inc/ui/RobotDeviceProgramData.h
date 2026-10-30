@@ -1,4 +1,4 @@
-#ifndef ROBOT_DEVICE_PROGRAM_DATA_H_
+﻿#ifndef ROBOT_DEVICE_PROGRAM_DATA_H_
 #define ROBOT_DEVICE_PROGRAM_DATA_H_
 
 #include "RobotExport.h"

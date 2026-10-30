@@ -1,4 +1,4 @@
-#include "ui/RobotSignalCanvasDialog.h"
+﻿#include "ui/RobotSignalCanvasDialog.h"
 
 #include "ui/RobotSignalEditDialogs.h"
 #include "ui/canvas/RobotSignalCanvasGroupBoxItem.h"

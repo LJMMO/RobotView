@@ -1,4 +1,4 @@
-#include "ui/RobotAppTheme.h"
+﻿#include "ui/RobotAppTheme.h"
 
 #include <QApplication>
 #include <QPalette>
@@ -47,6 +47,7 @@ QMenu::item:selected {
     background-color: %3;
 }
 QDockWidget {
+    background: %1;
     titlebar-close-icon: url(none);
     titlebar-normal-icon: url(none);
     color: %8;
@@ -75,6 +76,20 @@ QPushButton:hover {
     border-color: %11;
 }
 QPushButton:pressed {
+    background: %10;
+}
+QToolButton {
+    background: %5;
+    color: %8;
+    border: 1px solid %2;
+    border-radius: 4px;
+    padding: 2px;
+}
+QToolButton:hover {
+    background: %3;
+    border-color: %11;
+}
+QToolButton:pressed {
     background: %10;
 }
 QPushButton#primaryButton {
@@ -114,7 +129,35 @@ QScrollArea {
     background: %1;
     border: none;
 }
-QScrollArea > QWidget#qt_scrollarea_viewport {
+QScrollArea > QWidget#qt_scrollarea_viewport,
+QAbstractScrollArea > QWidget#qt_scrollarea_viewport {
+    background: %6;
+    color: %8;
+}
+QTreeView, QListView, QTreeWidget, QListWidget, QTableView {
+    background: %6;
+    color: %8;
+    alternate-background-color: %4;
+    border: 1px solid %2;
+    selection-background-color: %14;
+    selection-color: %8;
+}
+QTreeView::item:selected, QListView::item:selected,
+QTreeWidget::item:selected, QListWidget::item:selected {
+    background: %14;
+    color: %8;
+}
+QTabWidget::pane {
+    background: %1;
+    border: 1px solid %2;
+}
+QTabBar::tab {
+    background: %5;
+    color: %8;
+    border: 1px solid %2;
+    padding: 4px 10px;
+}
+QTabBar::tab:selected {
     background: %6;
 }
 QScrollBar:vertical {

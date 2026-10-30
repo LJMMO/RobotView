@@ -1,4 +1,4 @@
-#include "msg/RobotNngMessageTransport.h"
+﻿#include "msg/RobotNngMessageTransport.h"
 
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -11,7 +11,7 @@
 
 namespace
 {
-    // 收包超时：让接收线程有机会看到停止标志，而不是死等在 nng_recv 里�?
+    // 收包超时：让接收线程有机会看到停止标志，而不是死等在 nng_recv 里。
     constexpr nng_duration kRecvTimeoutMs = 200;
 }
 
@@ -81,7 +81,7 @@ bool RobotNngMessageTransport::open(QString* errorMessage)
         if (rv != 0)
         {
             close();
-            return fail(QStringLiteral("�?%1 上监听失败：%2")
+            return fail(QStringLiteral("在%1 上监听失败：%2")
                             .arg(publishAddress_, QString::fromUtf8(nng_strerror(rv))));
         }
     }
@@ -95,18 +95,18 @@ bool RobotNngMessageTransport::open(QString* errorMessage)
             return fail(QStringLiteral("创建 sub 套接字失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
         }
         impl_->subscriberOpen = true;
-        // 订阅空前缀 = 全订阅。topic 过滤在桥接器的白名单里做，避免两处规则打架�?
+        // 订阅空前缀 = 全订阅。topic 过滤在桥接器的白名单里做，避免两处规则打架。
         rv = nng_socket_set(impl_->subscriber, NNG_OPT_SUB_SUBSCRIBE, "", 0);
         if (rv != 0)
         {
             close();
-            return fail(QStringLiteral("设置订阅前缀失败�?1").arg(QString::fromUtf8(nng_strerror(rv))));
+            return fail(QStringLiteral("设置订阅前缀失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
         }
         nng_socket_set_ms(impl_->subscriber, NNG_OPT_RECVTIMEO, kRecvTimeoutMs);
 
         for (const QString& address : subscribeAddresses_)
         {
-            // NNG_FLAG_NONBLOCK：对端还没起来也不报错，后台持续重试，因此启动顺序无关�?
+            // NNG_FLAG_NONBLOCK：对端还没起来也不报错，后台持续重试，因此启动顺序无关。
             rv = nng_dial(
                 impl_->subscriber,
                 address.toUtf8().constData(),
@@ -115,7 +115,7 @@ bool RobotNngMessageTransport::open(QString* errorMessage)
             if (rv != 0)
             {
                 close();
-                return fail(QStringLiteral("连接 %1 失败�?2")
+                return fail(QStringLiteral("连接 %1 失败：%2")
                                 .arg(address, QString::fromUtf8(nng_strerror(rv))));
             }
         }
@@ -154,7 +154,7 @@ bool RobotNngMessageTransport::send(const QJsonObject& envelopeJson)
     }
 
     const QByteArray payload = QJsonDocument(envelopeJson).toJson(QJsonDocument::Compact);
-    // 非阻塞发送：pub 语义下没有订阅者就丢弃，绝不能让业务线程卡在网络上�?
+    // 非阻塞发送：pub 语义下没有订阅者就丢弃，绝不能让业务线程卡在网络上。
     const int rv = nng_send(
         impl_->publisher,
         const_cast<char*>(payload.constData()),
@@ -184,14 +184,14 @@ void RobotNngMessageTransport::receiveLoop()
         {
             if (running_.load(std::memory_order_acquire))
             {
-                // 同一个错误可能每次收包都复现，只在错误码变化时报一次，否则日志会被刷爆�?
+                // 同一个错误可能每次收包都复现，只在错误码变化时报一次，否则日志会被刷爆。
                 if (rv != lastError)
                 {
                     lastError = rv;
                     Q_EMIT transportError(
-                        QStringLiteral("接收失败�?1").arg(QString::fromUtf8(nng_strerror(rv))));
+                        QStringLiteral("接收失败：%1").arg(QString::fromUtf8(nng_strerror(rv))));
                 }
-                // 退避一下，避免持续失败时空转吃满一个核�?
+                // 退避一下，避免持续失败时空转吃满一个核。
                 std::this_thread::sleep_for(std::chrono::milliseconds(kRecvTimeoutMs));
             }
             continue;
@@ -208,7 +208,7 @@ void RobotNngMessageTransport::receiveLoop()
             droppedCount_.fetch_add(1, std::memory_order_relaxed);
             continue;
         }
-        // 跨线程发信号：Qt 按接收方线程排队，桥接器仍在自己的线程里处理�?
+        // 跨线程发信号：Qt 按接收方线程排队，桥接器仍在自己的线程里处理。
         Q_EMIT received(document.object());
     }
 }

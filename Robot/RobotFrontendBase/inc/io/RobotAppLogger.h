@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_APP_LOGGER_H_
+﻿#ifndef _ROBOTVIEW_APP_LOGGER_H_
 #define _ROBOTVIEW_APP_LOGGER_H_
 #include "RobotExport.h"
 

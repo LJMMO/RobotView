@@ -1,4 +1,4 @@
-#ifndef _ROBOTBACKEND_DEVICE_H_
+﻿#ifndef _ROBOTBACKEND_DEVICE_H_
 #define _ROBOTBACKEND_DEVICE_H_
 #include "RobotExport.h"
 

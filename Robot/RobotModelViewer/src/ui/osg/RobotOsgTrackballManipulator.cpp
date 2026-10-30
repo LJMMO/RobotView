@@ -1,4 +1,4 @@
-#include "ui/osg/RobotOsgTrackballManipulator.h"
+﻿#include "ui/osg/RobotOsgTrackballManipulator.h"
 
 #include <algorithm>
 #include <cmath>

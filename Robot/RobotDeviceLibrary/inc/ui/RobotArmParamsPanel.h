@@ -1,4 +1,4 @@
-#ifndef _ROBOTDEVICELIBRARY_ARM_PARAMS_PANEL_H_
+﻿#ifndef _ROBOTDEVICELIBRARY_ARM_PARAMS_PANEL_H_
 #define _ROBOTDEVICELIBRARY_ARM_PARAMS_PANEL_H_
 #include "RobotExport.h"
 
@@ -46,6 +46,7 @@ public:
     explicit RobotArmParamsPanel(QWidget* parent = nullptr);
     ~RobotArmParamsPanel() override;
 
+    void applyTheme();
     void bindArm(const std::shared_ptr<RobotArmDevice>& arm);
     void clearArm();
     void refreshFromArm();
@@ -60,21 +61,23 @@ public:
     const RobotArmFrameSet& frameSet() const { return frameSet_; }
     void applyPoseWaypointTransform(
         const QString& id,
-        const Pose6d& poseMeters,
+        const Pose6d& poseMm,
         const QString& armId);
     RobotPoseWaypointData waypointDataForSceneId(const QString& id) const;
     void reinstatePoseWaypoint(const RobotPoseWaypointData& data);
     void removePoseWaypointBySceneId(const QString& id);
+    void removePolishingTrajectory(const RobotPoseWaypointBatch& batch);
+    void restorePolishingTrajectory(const RobotPoseWaypointBatch& batch);
     void highlightPoseWaypoint(const QString& id);
     void applyLogicInstructionEdit(int index, const RobotMotionInstruction& instruction);
     void applyFrameInstructionEdit(int index, const RobotMotionInstruction& instruction);
     void applyArmFrameEdit(const RobotArmFrameEntry& entry);
     void applyCallInstructionEdit(int index, const RobotMotionInstruction& instruction);
-    int appendLinearPoses(const std::vector<Pose6d>& posesMeters);
+    int appendLinearPoses(const std::vector<Pose6d>& posesMm);
     int appendPolishingTrajectory(
-        const std::vector<Pose6d>& approachMeters,
-        const std::vector<Pose6d>& machiningMeters,
-        const std::vector<Pose6d>& retractMeters);
+        const std::vector<Pose6d>& approachMm,
+        const std::vector<Pose6d>& machiningMm,
+        const std::vector<Pose6d>& retractMm);
     void setPlaybackSpeed(double speed);
     void refreshActiveProgramWaypoints();
     void clearInstructionSelection();
@@ -101,8 +104,9 @@ signals:
     void poseWaypointAdded(
         const QString& id,
         const QString& name,
-        const Pose6d& poseMeters,
+        const Pose6d& poseMm,
         const QString& armId);
+    void poseWaypointBatchAdded(const RobotPoseWaypointBatch& batch);
     void poseWaypointRemoved(const QString& id);
     void poseWaypointActivateRequested(const QString& id);
     void logicInstructionActivateRequested(int index, const RobotMotionInstruction& instruction);
@@ -171,7 +175,7 @@ private:
     void removeInstructionAt(int index);
     void removeWaypointForInstruction(const RobotMotionInstruction& instruction);
     void attachInstructionPoseWaypoints(RobotMotionInstruction& instruction);
-    RobotMotionInstruction makeLinearInstruction(const Pose6d& poseMeters) const;
+    RobotMotionInstruction makeLinearInstruction(const Pose6d& poseMm) const;
     void activateInstructionProperties(int instructionIndex);
     void buildProgramTreeItems(
         QTreeWidgetItem* parentItem,

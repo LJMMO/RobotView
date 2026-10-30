@@ -1,4 +1,4 @@
-#include "core/RobotTypes.h"
+﻿#include "core/RobotTypes.h"
 
 QString calibrationTypeToString(CalibrationType type)
 {

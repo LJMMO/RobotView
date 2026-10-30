@@ -1,4 +1,4 @@
-#include "ui/RobotPropertyPagesInit.h"
+﻿#include "ui/RobotPropertyPagesInit.h"
 
 #include "ui/RobotPropertyMetaTypes.h"
 #include "ui/properties/RobotPropertyPageRegistry.h"

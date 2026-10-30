@@ -1,4 +1,4 @@
-#ifndef _ROBOTBACKEND_DATA_MANAGER_H_
+﻿#ifndef _ROBOTBACKEND_DATA_MANAGER_H_
 #define _ROBOTBACKEND_DATA_MANAGER_H_
 #include "RobotExport.h"
 
@@ -35,6 +35,9 @@ public:
 
     bool upsertObject(const RobotDataObject& object);
     bool removeObject(const QString& id);
+    /// 批量写入期间不逐条发 objectUpserted / objectRemoved，结束时发一次 objectsReset。
+    void beginBatchUpdate();
+    void endBatchUpdate();
     void clearBranch(RobotDataSide side);
 
     bool contains(const QString& id) const;
@@ -73,6 +76,8 @@ private:
 
     QMap<QString, RobotDataObject> objects_;
     QMap<QString, std::shared_ptr<RobotSceneModel>> sceneModels_;
+    int batchUpdateDepth_ = 0;
+    bool batchUpdateDirty_ = false;
 };
 
 #endif // _ROBOTBACKEND_DATA_MANAGER_H_

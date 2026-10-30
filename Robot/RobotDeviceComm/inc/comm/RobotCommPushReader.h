@@ -1,4 +1,4 @@
-#ifndef _ROBOTDEVICECOMM_PUSH_READER_H_
+﻿#ifndef _ROBOTDEVICECOMM_PUSH_READER_H_
 #define _ROBOTDEVICECOMM_PUSH_READER_H_
 #include "RobotExport.h"
 

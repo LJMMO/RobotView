@@ -1,4 +1,4 @@
-#include "export/RobotProgramKinematicsResolver.h"
+﻿#include "export/RobotProgramKinematicsResolver.h"
 
 #include "core/RobotTransform3d.h"
 #include "device/RobotArmDevice.h"
@@ -7,11 +7,6 @@
 #include "simulation/RobotMotionInstructionType.h"
 
 #include <QtGlobal>
-
-namespace
-{
-constexpr double kMetersToMm = 1000.0;
-}
 
 RobotProgramKinematicsResolver::RobotProgramKinematicsResolver(
     std::shared_ptr<RobotArmDevice> arm,
@@ -37,20 +32,20 @@ bool RobotProgramKinematicsResolver::applyFrameInstruction(const RobotMotionInst
     return frameContext_.applyInstruction(instruction, frameSet_);
 }
 
-RobotExportPose RobotProgramKinematicsResolver::poseToExportPose(const Pose6d& poseMeters)
+RobotExportPose RobotProgramKinematicsResolver::poseToExportPose(const Pose6d& poseMm)
 {
     RobotExportPose exportPose;
-    exportPose.xMm = poseMeters.x * kMetersToMm;
-    exportPose.yMm = poseMeters.y * kMetersToMm;
-    exportPose.zMm = poseMeters.z * kMetersToMm;
-    exportPose.wDeg = poseMeters.rx;
-    exportPose.pDeg = poseMeters.ry;
-    exportPose.rDeg = poseMeters.rz;
+    exportPose.xMm = poseMm.x;
+    exportPose.yMm = poseMm.y;
+    exportPose.zMm = poseMm.z;
+    exportPose.wDeg = poseMm.rx;
+    exportPose.pDeg = poseMm.ry;
+    exportPose.rDeg = poseMm.rz;
     return exportPose;
 }
 
 bool RobotProgramKinematicsResolver::resolvePose(
-    const Pose6d& poseMeters,
+    const Pose6d& poseMm,
     QVector<double>* jointsDeg,
     QString* errorMessage) const
 {
@@ -64,7 +59,7 @@ bool RobotProgramKinematicsResolver::resolvePose(
     }
 
     QString ikError;
-    if (!arm_->computeInverseKinematics(RobotTransform3d::fromPose(poseMeters), &ikError))
+    if (!arm_->computeInverseKinematics(RobotTransform3d::fromPose(poseMm), &ikError))
     {
         if (errorMessage)
         {

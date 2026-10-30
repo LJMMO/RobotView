@@ -144,6 +144,7 @@
     <ClCompile Include="src\planning\strategies\RobotTpCreatorRetractStrategy.cpp" />
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerEdgeStrategy.cpp" />
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerFaceStrategy.cpp" />
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerGeodesicFaceStrategy.cpp" />
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerParamSurfaceStrategy.cpp" />
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerProjCurveStrategy.cpp" />
     <ClCompile Include="src\planning\strategies\RobotTpFeatureCorrectionStrategy.cpp" />

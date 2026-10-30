@@ -1,4 +1,4 @@
-#include <windows.h>
+﻿#include <windows.h>
 
 BOOL WINAPI DllMain(HINSTANCE /*instance*/, DWORD /*reason*/, LPVOID /*reserved*/)
 {

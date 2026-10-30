@@ -2,6 +2,7 @@
 RobotTpDiscretizerEdgeStrategy,边线离散策略,启用,不启用,不启用,不启用,
 RobotTpDiscretizerEdgeToPointStrategy,参数边到点离散器,不启用,不启用,不启用,不启用,
 RobotTpDiscretizerFaceStrategy,面离散策略,不启用,启用,不启用,不启用,
+RobotTpDiscretizerGeodesicFaceStrategy,等测地线面离散策略,不启用,不启用,不启用,不启用,
 RobotTpDiscretizerProjCurveStrategy,曲线投影离散策略,不启用,不启用,启用,不启用
 RobotTpDiscretizerParamSurfaceStrategy,参数面离散策略,不启用,不启用,不启用,启用
 RobotTpCopyStrategy,复制策略,启用,启用,启用,启用,

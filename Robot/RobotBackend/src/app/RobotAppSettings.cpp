@@ -1,4 +1,4 @@
-#include "app/RobotAppSettings.h"
+﻿#include "app/RobotAppSettings.h"
 
 #include <QSettings>
 

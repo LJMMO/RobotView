@@ -1,4 +1,4 @@
-#include "planning/RobotTpStrategyTypes.h"
+﻿#include "planning/RobotTpStrategyTypes.h"
 
 QString robotTpStrategyOperationTypeLabel(RobotTpStrategyOperationType type)
 {

@@ -1,4 +1,4 @@
-#include "ui/RobotPropertyMetaTypes.h"
+﻿#include "ui/RobotPropertyMetaTypes.h"
 
 #include "comm/RobotCommTypes.h"
 #include "core/RobotTypes.h"
@@ -36,6 +36,7 @@ void robotRegisterPropertyMetaTypes()
     qRegisterMetaType<RobotArmDeviceState>("RobotArmDeviceState");
     qRegisterMetaType<RobotArmJointState>("RobotArmJointState");
     qRegisterMetaType<RobotPoseWaypointData>("RobotPoseWaypointData");
+    qRegisterMetaType<RobotPoseWaypointBatch>("RobotPoseWaypointBatch");
     qRegisterMetaType<RobotViewportState>("RobotViewportState");
     qRegisterMetaType<std::shared_ptr<RobotArmDevice>>("std::shared_ptr<RobotArmDevice>");
 }

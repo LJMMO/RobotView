@@ -1,4 +1,4 @@
-#include "robot/RobotSimulatedPoseProvider.h"
+﻿#include "robot/RobotSimulatedPoseProvider.h"
 
 #include <QtMath>
 

@@ -1,4 +1,4 @@
-#ifndef _ROBOTDEVICELIBRARY_MODULE_H_
+﻿#ifndef _ROBOTDEVICELIBRARY_MODULE_H_
 #define _ROBOTDEVICELIBRARY_MODULE_H_
 #include "RobotExport.h"
 
@@ -68,11 +68,11 @@ public:
     void configureSimulationService(RobotSimulationService* simulationService);
     void cleanupJunExtractDir() const;
     /// 向当前活动臂程序批量追加 LIN + 场景轨迹点。成功返回条数，失败返回 -1。
-    int appendLinearPoses(const std::vector<Pose6d>& posesMeters, QString* errorMessage = nullptr);
+    int appendLinearPoses(const std::vector<Pose6d>& posesMm, QString* errorMessage = nullptr);
     int appendPolishingTrajectory(
-        const std::vector<Pose6d>& approachMeters,
-        const std::vector<Pose6d>& machiningMeters,
-        const std::vector<Pose6d>& retractMeters,
+        const std::vector<Pose6d>& approachMm,
+        const std::vector<Pose6d>& machiningMm,
+        const std::vector<Pose6d>& retractMm,
         QString* errorMessage = nullptr);
 
     void armCatalog(QStringList* armIds, QStringList* armNames) const;
@@ -85,9 +85,10 @@ signals:
     void poseWaypointAdded(
         const QString& id,
         const QString& name,
-        const Pose6d& poseMeters,
+        const Pose6d& poseMm,
         const QString& armId);
     void poseWaypointRemoved(const QString& id);
+    void poseWaypointBatchAdded(const RobotPoseWaypointBatch& batch);
     void poseWaypointActivateRequested(const QString& id);
     void armFrameSetChanged(const QString& deviceId, const RobotArmFrameSet& frameSet);
     void instructionSelectionCleared();
@@ -117,7 +118,7 @@ public slots:
     void onDataManagerDeviceDeleteRequested(const QString& objectId);
     void onPoseWaypointTransformed(
         const QString& id,
-        const Pose6d& poseMeters,
+        const Pose6d& poseMm,
         const QString& armId);
     void onPoseWaypointSelected(const QString& id);
     void onLogicInstructionEdited(int index, const RobotMotionInstruction& instruction);
@@ -199,6 +200,7 @@ private:
     QString junExtractPrefix_;
     RobotUndoManager* undoManager_ = nullptr;
     bool messageBusBound_ = false;
+    bool armImportInProgress_ = false;
 };
 
 #endif // _ROBOTDEVICELIBRARY_MODULE_H_

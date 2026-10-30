@@ -6,17 +6,17 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\planning">
-      <UniqueIdentifier>3E81CB73-4EF5-4CD9-A606-BB60E5FC8CEB</UniqueIdentifier>
+      <UniqueIdentifier>7365BEE6-64D2-4912-AC5E-95A8BCD030A2</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\planning">
-      <UniqueIdentifier>BAE921E0-7324-4C53-8E9A-777983B38378</UniqueIdentifier>
+      <UniqueIdentifier>2065C203-0727-40D3-98C1-4BE13C4B8093</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\planning\strategies">
-      <UniqueIdentifier>A4AAAC31-A53E-49D6-9294-189E78315D17</UniqueIdentifier>
+      <UniqueIdentifier>6ADE1C8F-1D83-4D8D-A24C-C2906F3CABF7</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -113,6 +113,9 @@
       <Filter>Source Files\planning\strategies</Filter>
     </ClCompile>
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerFaceStrategy.cpp">
+      <Filter>Source Files\planning\strategies</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\strategies\RobotTpDiscretizerGeodesicFaceStrategy.cpp">
       <Filter>Source Files\planning\strategies</Filter>
     </ClCompile>
     <ClCompile Include="src\planning\strategies\RobotTpDiscretizerParamSurfaceStrategy.cpp">

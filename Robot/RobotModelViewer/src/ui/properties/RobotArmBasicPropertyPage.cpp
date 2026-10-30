@@ -1,4 +1,4 @@
-#include "ui/properties/RobotArmBasicPropertyPage.h"
+﻿#include "ui/properties/RobotArmBasicPropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"
@@ -16,14 +16,12 @@ using namespace RobotPropertyFormUtils;
 
 namespace
 {
-constexpr double kMetersToMillimeters = 1000.0;
-
 QString formatEndEffectorText(const Pose6d& pose)
 {
     return QStringLiteral("X=%1 Y=%2 Z=%3 mm; Rx=%4 Ry=%5 Rz=%6°")
-        .arg(pose.x * kMetersToMillimeters, 0, 'f', 2)
-        .arg(pose.y * kMetersToMillimeters, 0, 'f', 2)
-        .arg(pose.z * kMetersToMillimeters, 0, 'f', 2)
+        .arg(pose.x, 0, 'f', 2)
+        .arg(pose.y, 0, 'f', 2)
+        .arg(pose.z, 0, 'f', 2)
         .arg(pose.rx, 0, 'f', 2)
         .arg(pose.ry, 0, 'f', 2)
         .arg(pose.rz, 0, 'f', 2);
@@ -75,17 +73,17 @@ bool RobotArmBasicPropertyPage::refresh(const RobotPropertyPayload& payload)
     RobotArmBasicEndEffectorUpdate update;
     if (payload.tryGet(update))
     {
-        updateEndEffector(update.poseMeters);
+        updateEndEffector(update.poseMm);
         return true;
     }
     return load(payload);
 }
 
-void RobotArmBasicPropertyPage::updateEndEffector(const Pose6d& poseMeters)
+void RobotArmBasicPropertyPage::updateEndEffector(const Pose6d& poseMm)
 {
     if (endEffectorValue_)
     {
-        endEffectorValue_->setText(formatEndEffectorText(poseMeters));
+        endEffectorValue_->setText(formatEndEffectorText(poseMm));
     }
 }
 

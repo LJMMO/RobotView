@@ -1,4 +1,4 @@
-#ifndef _ROBOTMODELVIEWER_OSG_ARTICULATED_ARM_BUILDER_H_
+﻿#ifndef _ROBOTMODELVIEWER_OSG_ARTICULATED_ARM_BUILDER_H_
 #define _ROBOTMODELVIEWER_OSG_ARTICULATED_ARM_BUILDER_H_
 #include "RobotExport.h"
 
@@ -44,8 +44,8 @@ public:
 
     static osg::Matrix toOsgMatrix(const RobotTransform3d& transform);
 
-    // URDF/运动学 SI 米 → OSG 场景 mm（仅缩放平移，旋转不变）
-    static osg::Matrix toOsgMatrixSceneMm(const RobotTransform3d& transformInMeters);
+    // 平移已是毫米，直接写入 OSG（不再乘 1000）。
+    static osg::Matrix toOsgMatrixSceneMm(const RobotTransform3d& transformMm);
 
     static osg::Matrix toOsgJointMotionMatrix(const RobotUrdfJoint& joint, double jointValue);
 

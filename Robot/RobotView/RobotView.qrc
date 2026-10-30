@@ -1,4 +1,4 @@
-<RCC>
+﻿<RCC>
     <qresource prefix="RobotView">
         <file>resources/nav_calibration.svg</file>
         <file>resources/nav_view3d.svg</file>

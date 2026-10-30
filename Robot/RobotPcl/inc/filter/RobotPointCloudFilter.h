@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_POINT_CLOUD_FILTER_H_
+﻿#ifndef _ROBOTPCL_POINT_CLOUD_FILTER_H_
 #define _ROBOTPCL_POINT_CLOUD_FILTER_H_
 #include "RobotExport.h"
 
@@ -18,14 +18,14 @@ enum class RobotPointCloudFilterKind
 struct ROBOTPCL_API RobotPointCloudFilterParams
 {
     RobotPointCloudFilterKind kind = RobotPointCloudFilterKind::VoxelGrid;
-    /// VoxelGrid 边长（米）。
-    double voxelLeafSize = 0.005;
+    /// VoxelGrid 边长（毫米）。
+    double voxelLeafSize = 5.0;
     /// StatisticalOutlierRemoval。
     int meanK = 50;
     double stddevMulThresh = 1.0;
-    /// PassThrough 区间（米）。
-    double passMin = -1.0;
-    double passMax = 1.0;
+    /// PassThrough 区间（毫米）。
+    double passMin = -1000.0;
+    double passMax = 1000.0;
     bool passNegative = false;
 };
 

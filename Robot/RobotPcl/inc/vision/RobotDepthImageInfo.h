@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_DEPTH_IMAGE_INFO_H_
+﻿#ifndef _ROBOTPCL_DEPTH_IMAGE_INFO_H_
 #define _ROBOTPCL_DEPTH_IMAGE_INFO_H_
 #include "RobotExport.h"
 

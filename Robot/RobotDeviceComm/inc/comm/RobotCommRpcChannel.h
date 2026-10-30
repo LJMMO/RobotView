@@ -1,4 +1,4 @@
-#ifndef _ROBOTDEVICECOMM_RPC_CHANNEL_H_
+﻿#ifndef _ROBOTDEVICECOMM_RPC_CHANNEL_H_
 #define _ROBOTDEVICECOMM_RPC_CHANNEL_H_
 #include "RobotExport.h"
 

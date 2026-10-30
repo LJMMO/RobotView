@@ -1,4 +1,4 @@
-#include "io/RobotCalibrationResultStore.h"
+﻿#include "io/RobotCalibrationResultStore.h"
 
 #include "io/RobotCalibrationSettingsStore.h"
 
@@ -59,6 +59,11 @@ bool RobotCalibrationResultStore::saveLatest(
     root["translationErrorMm"] = result.translationErrorMm;
     root["rotationErrorDeg"] = result.rotationErrorDeg;
     root["resultMatrix"] = matrixToJson(transform);
+    if (result.hasPoseConvention)
+    {
+        root["eulerType"] = robotEulerTypeToString(result.solvedEulerType);
+        root["invertRobot"] = result.invertRobotPose;
+    }
 
     QJsonArray sampleErrors;
     for (double error : result.sampleErrors)

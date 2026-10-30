@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_EDGE_CHAIN_BUILDER_H_
+﻿#ifndef _ROBOTOCC_EDGE_CHAIN_BUILDER_H_
 #define _ROBOTOCC_EDGE_CHAIN_BUILDER_H_
 #include "RobotExport.h"
 

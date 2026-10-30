@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_DATA_MANAGER_WIDGET_H_
+﻿#ifndef _ROBOTVIEW_DATA_MANAGER_WIDGET_H_
 #define _ROBOTVIEW_DATA_MANAGER_WIDGET_H_
 #include "RobotExport.h"
 
@@ -24,6 +24,7 @@ signals:
     void objectSelectionCleared();
     void sceneObjectActivated(const QString& objectId);
     void sceneObjectDeleteRequested(const QString& objectId);
+    void sceneObjectVisibilityRequested(const QString& objectId, bool visible);
     void deviceObjectActivated(const QString& objectId);
     void deviceObjectDeleteRequested(const QString& objectId);
     void clearSceneRequested();

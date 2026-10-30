@@ -1,4 +1,4 @@
-#ifndef _ROBOTPCL_POINT_CLOUD_MODEL_H_
+﻿#ifndef _ROBOTPCL_POINT_CLOUD_MODEL_H_
 #define _ROBOTPCL_POINT_CLOUD_MODEL_H_
 #include "RobotExport.h"
 
@@ -34,9 +34,9 @@ public:
     void clearFeatureBlocks();
     bool setFeatureBlockRelativeHeight(
         int blockIndex,
-        double relativeHeightMeters,
-        double featureDepthMeters,
-        double bodyDepthMeters);
+        double relativeHeightMm,
+        double featureDepthMm,
+        double bodyDepthMm);
 
     /// blockIndex < 0：整体云；否则取对应特征块。失败返回空云。
     const RobotColoredPointCloud* resolveCloud(int blockIndex) const;

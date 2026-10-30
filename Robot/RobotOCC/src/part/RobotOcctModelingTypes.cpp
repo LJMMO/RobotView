@@ -1,4 +1,4 @@
-#include "part/RobotOcctModelingTypes.h"
+﻿#include "part/RobotOcctModelingTypes.h"
 
 std::string robotOcctFeatureKindLabel(RobotOcctFeatureKind kind)
 {

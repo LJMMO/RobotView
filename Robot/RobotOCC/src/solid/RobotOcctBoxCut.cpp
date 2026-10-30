@@ -1,4 +1,4 @@
-#include "solid/RobotOcctBoxCut.h"
+﻿#include "solid/RobotOcctBoxCut.h"
 
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>

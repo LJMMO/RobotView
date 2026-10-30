@@ -1,4 +1,4 @@
-#ifndef _ROBOTMESSAGEBUS_DATA_EVENTS_H_
+﻿#ifndef _ROBOTMESSAGEBUS_DATA_EVENTS_H_
 #define _ROBOTMESSAGEBUS_DATA_EVENTS_H_
 #include "RobotExport.h"
 

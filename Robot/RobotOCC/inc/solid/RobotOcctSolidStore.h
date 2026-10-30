@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_SOLID_STORE_H_
+﻿#ifndef _ROBOTOCC_SOLID_STORE_H_
 #define _ROBOTOCC_SOLID_STORE_H_
 #include "RobotExport.h"
 

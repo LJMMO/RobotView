@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_MODELING_TYPES_H_
+﻿#ifndef _ROBOTOCC_MODELING_TYPES_H_
 #define _ROBOTOCC_MODELING_TYPES_H_
 #include "RobotExport.h"
 

@@ -1,4 +1,4 @@
-#include "ui/RobotSignalPanelWidget.h"
+﻿#include "ui/RobotSignalPanelWidget.h"
 #include "ui/RobotSignalEditDialogs.h"
 
 #include <QBrush>

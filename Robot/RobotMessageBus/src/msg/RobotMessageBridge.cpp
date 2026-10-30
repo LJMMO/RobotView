@@ -1,4 +1,4 @@
-#include "msg/RobotMessageBridge.h"
+﻿#include "msg/RobotMessageBridge.h"
 
 #include "msg/RobotMessageTransport.h"
 #include "msg/RobotPayloadCodec.h"
@@ -124,7 +124,7 @@ void RobotMessageBridge::onBusMessage(const RobotMessageEnvelope& envelope)
     {
         return;
     }
-    // 远端来的丝冝逝回，坦则两端互相转坑坌一条消杯�?
+    // 远端来的消息不再送回，否则两端会互相转发同一条消息。
     if (envelope.sourceModuleId.startsWith(robotMessageRemoteSourcePrefix()))
     {
         return;
@@ -168,7 +168,7 @@ void RobotMessageBridge::onTransportMessage(const QJsonObject& envelopeJson)
     }
 
     envelope.sourceModuleId = robotMessageRemoteSourcePrefix() + envelope.sourceModuleId;
-    // seq 与时间戳由本地总线針新分酝，远端的编坷在本进程内没有愝义�?
+    // seq 与时间戳由本地总线重新分配，远端的编号在本进程内没有意义。
     envelope.tsUtcNs = 0;
     bus_->publish(envelope);
     ++receivedCount_;

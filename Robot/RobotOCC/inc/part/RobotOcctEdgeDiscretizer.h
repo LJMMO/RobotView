@@ -1,4 +1,4 @@
-#ifndef _ROBOTOCC_EDGE_DISCRETIZER_H_
+﻿#ifndef _ROBOTOCC_EDGE_DISCRETIZER_H_
 #define _ROBOTOCC_EDGE_DISCRETIZER_H_
 #include "RobotExport.h"
 

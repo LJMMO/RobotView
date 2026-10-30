@@ -1,4 +1,4 @@
-#ifndef _ROBOTKINEMATICS_DH_KINEMATICS_H_
+﻿#ifndef _ROBOTKINEMATICS_DH_KINEMATICS_H_
 #define _ROBOTKINEMATICS_DH_KINEMATICS_H_
 #include "RobotExport.h"
 
@@ -33,7 +33,7 @@ public:
         std::vector<double>& outJointValues,
         QString* errorMessage = nullptr,
         int maxIterations = 200,
-        double positionToleranceMeters = 1e-4,
+        double positionToleranceMm = 0.1,
         double orientationToleranceRad = 1e-3);
 };
 

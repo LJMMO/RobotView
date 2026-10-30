@@ -1,4 +1,4 @@
-#ifndef _ROBOTAPPLICATIONSERVICES_WAYPOINT_SERVICE_H_
+﻿#ifndef _ROBOTAPPLICATIONSERVICES_WAYPOINT_SERVICE_H_
 #define _ROBOTAPPLICATIONSERVICES_WAYPOINT_SERVICE_H_
 #include "RobotExport.h"
 
@@ -22,6 +22,36 @@ public:
             RobotMessageTopics::ScenePoseWaypointUpdated(),
             QStringLiteral("applicationServices"),
             RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, data));
+        return true;
+    }
+
+    bool handleBatchAdded(const RobotPoseWaypointBatch& batch, RobotServiceContext& context)
+    {
+        if (!context.bus() || batch.all().empty())
+        {
+            return false;
+        }
+
+        context.publishTopic(
+            RobotMessageTopics::ScenePoseWaypointBatchUpdated(),
+            QStringLiteral("applicationServices"),
+            RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, batch));
+        return true;
+    }
+
+    bool handleBatchRemoved(const RobotPoseWaypointBatch& batch, RobotServiceContext& context)
+    {
+        if (!context.bus() || batch.all().empty())
+        {
+            return false;
+        }
+
+        RobotPoseWaypointBatch removal = batch;
+        removal.remove = true;
+        context.publishTopic(
+            RobotMessageTopics::ScenePoseWaypointBatchUpdated(),
+            QStringLiteral("applicationServices"),
+            RobotPropertyPayload::make(RobotPropertyPageIds::PoseWaypoint, removal));
         return true;
     }
 

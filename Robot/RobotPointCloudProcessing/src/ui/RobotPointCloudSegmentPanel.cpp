@@ -1,4 +1,4 @@
-#include "ui/RobotPointCloudSegmentPanel.h"
+﻿#include "ui/RobotPointCloudSegmentPanel.h"
 
 #include "ui/RobotPointCloudComboBox.h"
 #include "data/RobotDataManager.h"
@@ -58,11 +58,11 @@ RobotPointCloudSegmentPanel::RobotPointCloudSegmentPanel(QWidget* parent)
     auto* planePage = new QWidget(paramStack_);
     auto* planeForm = new QFormLayout(planePage);
     planeDistSpin_ = new QDoubleSpinBox(planePage);
-    planeDistSpin_->setRange(0.001, 0.500);
-    planeDistSpin_->setDecimals(3);
-    planeDistSpin_->setSingleStep(0.001);
-    planeDistSpin_->setValue(0.010);
-    planeDistSpin_->setSuffix(tr(" m"));
+    planeDistSpin_->setRange(1.0, 500.0);
+    planeDistSpin_->setDecimals(1);
+    planeDistSpin_->setSingleStep(1.0);
+    planeDistSpin_->setValue(10.0);
+    planeDistSpin_->setSuffix(tr(" mm"));
     planeForm->addRow(tr("距离阈值"), planeDistSpin_);
     planeIterSpin_ = new QSpinBox(planePage);
     planeIterSpin_->setRange(50, 10000);
@@ -76,11 +76,11 @@ RobotPointCloudSegmentPanel::RobotPointCloudSegmentPanel(QWidget* parent)
     auto* clusterPage = new QWidget(paramStack_);
     auto* clusterForm = new QFormLayout(clusterPage);
     clusterTolSpin_ = new QDoubleSpinBox(clusterPage);
-    clusterTolSpin_->setRange(0.001, 0.500);
-    clusterTolSpin_->setDecimals(3);
-    clusterTolSpin_->setSingleStep(0.001);
-    clusterTolSpin_->setValue(0.020);
-    clusterTolSpin_->setSuffix(tr(" m"));
+    clusterTolSpin_->setRange(1.0, 500.0);
+    clusterTolSpin_->setDecimals(1);
+    clusterTolSpin_->setSingleStep(1.0);
+    clusterTolSpin_->setValue(20.0);
+    clusterTolSpin_->setSuffix(tr(" mm"));
     clusterForm->addRow(tr("聚类容差"), clusterTolSpin_);
     clusterMinSpin_ = new QSpinBox(clusterPage);
     clusterMinSpin_->setRange(1, 1000000);

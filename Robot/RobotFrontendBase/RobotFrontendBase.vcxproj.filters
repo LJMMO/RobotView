@@ -6,23 +6,23 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\io">
-      <UniqueIdentifier>8651137D-2BBA-4605-B485-B30BE982B807</UniqueIdentifier>
+      <UniqueIdentifier>5F1C03CD-8CFF-4F7D-B0D9-81567A673603</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui">
-      <UniqueIdentifier>CE7ABCC8-DFDB-49C6-8429-4994307CFA54</UniqueIdentifier>
+      <UniqueIdentifier>D966A323-F7A9-4F6A-820B-FF2EB2F47F0F</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\ui\properties">
-      <UniqueIdentifier>1304D09B-80F7-45C9-8A2F-5594F2511EA9</UniqueIdentifier>
+      <UniqueIdentifier>C589EB08-9AC2-4DDC-A891-E94F22F36F44</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\io">
-      <UniqueIdentifier>AD296BF7-437A-4D74-98B2-152422116A2D</UniqueIdentifier>
+      <UniqueIdentifier>13B127F5-B187-496B-AF51-8DC0F2ABF129</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\ui">
-      <UniqueIdentifier>71595D85-9986-47DF-84FF-9CA47DCB93A9</UniqueIdentifier>
+      <UniqueIdentifier>A96485B6-5A08-4CE0-820F-872B26839D4E</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

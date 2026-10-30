@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_OSG_MODEL_PROPERTIES_PANEL_H_
+﻿#ifndef _ROBOTVIEW_OSG_MODEL_PROPERTIES_PANEL_H_
 #define _ROBOTVIEW_OSG_MODEL_PROPERTIES_PANEL_H_
 #include "RobotExport.h"
 
@@ -25,6 +25,7 @@ public slots:
     void clearSelection();
     void applyPropertyMutation(const RobotPropertyPayload& payload);
 
+    void applyTheme();
     RobotPropertyPage* pageForId(const QString& pageId) const;
 
 signals:

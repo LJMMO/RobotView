@@ -1,4 +1,4 @@
-#include "ui/properties/RobotArmFramePropertyPage.h"
+﻿#include "ui/properties/RobotArmFramePropertyPage.h"
 
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/properties/RobotPropertyPageRegistration.h"
@@ -32,10 +32,6 @@ using namespace RobotPropertyFormUtils;
 namespace
 
 {
-
-constexpr double kMetersToMillimeters = 1000.0;
-
-
 
 QDoubleSpinBox* makeMillimeterSpin(QWidget* parent, double min, double max)
 
@@ -285,11 +281,11 @@ bool RobotArmFramePropertyPage::load(const RobotPropertyPayload& payload)
 
     const Pose6d& pose = entry.kind == RobotArmFrameKind::Tool ? entry.poseInFlange : entry.poseInWorld;
 
-    xSpin_->setValue(pose.x * kMetersToMillimeters);
+    xSpin_->setValue(pose.x);
 
-    ySpin_->setValue(pose.y * kMetersToMillimeters);
+    ySpin_->setValue(pose.y);
 
-    zSpin_->setValue(pose.z * kMetersToMillimeters);
+    zSpin_->setValue(pose.z);
 
     rxSpin_->setValue(pose.rx);
 
@@ -359,11 +355,11 @@ RobotArmFrameEntry RobotArmFramePropertyPage::collectEntry() const
 
     Pose6d pose;
 
-    pose.x = xSpin_->value() / kMetersToMillimeters;
+    pose.x = xSpin_->value();
 
-    pose.y = ySpin_->value() / kMetersToMillimeters;
+    pose.y = ySpin_->value();
 
-    pose.z = zSpin_->value() / kMetersToMillimeters;
+    pose.z = zSpin_->value();
 
     pose.rx = rxSpin_->value();
 

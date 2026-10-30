@@ -1,14 +1,15 @@
-#include "ui/RobotOsgMeshBuilder.h"
+﻿#include "ui/RobotOsgMeshBuilder.h"
 #include "ui/osg/RobotOsgModelInfo.h"
-#include "ui/osg/RobotOsgSceneUnits.h"
-
 #include <osg/Array>
+#include <osg/BlendFunc>
 #include <osg/Geode>
 #include <osg/Geometry>
 #include <osg/GL>
+#include <osg/Group>
 #include <osg/LineWidth>
 #include <osg/Material>
 #include <osg/Point>
+#include <osg/PolygonOffset>
 #include <osg/PrimitiveSet>
 #include <osg/Vec3>
 #include <osg/Vec4>
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace
 {
@@ -171,47 +173,131 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPoin
         return nullptr;
     }
 
-    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
-    vertices->reserve(pointCount);
-    osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
-    colors->reserve(pointCount);
-
+    float minX = 0.0f;
+    float minY = 0.0f;
+    float minZ = 0.0f;
+    float maxX = 0.0f;
+    float maxY = 0.0f;
+    float maxZ = 0.0f;
+    bool hasPoint = false;
     for (const auto& point : cloud.cloud)
     {
-        vertices->push_back(osg::Vec3(
-            RobotOsgSceneUnits::metersToSceneF(point.x),
-            RobotOsgSceneUnits::metersToSceneF(point.y),
-            RobotOsgSceneUnits::metersToSceneF(point.z)));
-        colors->push_back(osg::Vec4(
+        const float x = point.x;
+        const float y = point.y;
+        const float z = point.z;
+        if (!hasPoint)
+        {
+            minX = maxX = x;
+            minY = maxY = y;
+            minZ = maxZ = z;
+            hasPoint = true;
+            continue;
+        }
+        minX = std::min(minX, x);
+        minY = std::min(minY, y);
+        minZ = std::min(minZ, z);
+        maxX = std::max(maxX, x);
+        maxY = std::max(maxY, y);
+        maxZ = std::max(maxZ, z);
+    }
+    if (!hasPoint)
+    {
+        return nullptr;
+    }
+
+    const float extent = std::max({maxX - minX, maxY - minY, maxZ - minZ, 0.0f});
+    constexpr int kPointsPerChunk = 100000;
+    int divisions = 1;
+    if (pointCount > kPointsPerChunk && extent > 1.0e-3f)
+    {
+        divisions = static_cast<int>(std::ceil(std::cbrt(
+            static_cast<double>(pointCount) / static_cast<double>(kPointsPerChunk))));
+        divisions = std::clamp(divisions, 1, 16);
+    }
+    const float cell = (divisions <= 1 || extent <= 1.0e-3f)
+        ? std::max(extent, 1.0f)
+        : extent / static_cast<float>(divisions);
+
+    auto cellIndex = [&](float value, float minValue) {
+        if (divisions <= 1)
+        {
+            return 0;
+        }
+        int index = static_cast<int>(std::floor((value - minValue) / cell));
+        if (index < 0)
+        {
+            index = 0;
+        }
+        if (index >= divisions)
+        {
+            index = divisions - 1;
+        }
+        return index;
+    };
+
+    struct Chunk
+    {
+        osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+        osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
+    };
+    const int cellCount = divisions * divisions * divisions;
+    std::vector<Chunk> chunks(static_cast<std::size_t>(std::max(cellCount, 1)));
+    for (const auto& point : cloud.cloud)
+    {
+        const float x = point.x;
+        const float y = point.y;
+        const float z = point.z;
+        const int slot = cellIndex(x, minX) + divisions * (cellIndex(y, minY) + divisions * cellIndex(z, minZ));
+        Chunk& chunk = chunks[static_cast<std::size_t>(slot)];
+        if (!chunk.vertices)
+        {
+            chunk.vertices = new osg::Vec3Array;
+            chunk.colors = new osg::Vec4Array;
+        }
+        chunk.vertices->push_back(osg::Vec3(x, y, z));
+        chunk.colors->push_back(osg::Vec4(
             point.r / 255.0f,
             point.g / 255.0f,
             point.b / 255.0f,
             1.0f));
     }
 
-    osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
-    geometry->setVertexArray(vertices);
-    geometry->setColorArray(colors, osg::Array::BIND_PER_VERTEX);
-    geometry->addPrimitiveSet(new osg::DrawArrays(GL_POINTS, 0, pointCount));
-    geometry->setUseDisplayList(false);
-    geometry->setUseVertexBufferObjects(true);
+    osg::ref_ptr<osg::Group> root = new osg::Group;
+    root->setName("RobotPointCloud");
+    for (Chunk& chunk : chunks)
+    {
+        if (!chunk.vertices || chunk.vertices->empty())
+        {
+            continue;
+        }
+        osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
+        geometry->setVertexArray(chunk.vertices.get());
+        geometry->setColorArray(chunk.colors.get(), osg::Array::BIND_PER_VERTEX);
+        geometry->addPrimitiveSet(new osg::DrawArrays(
+            GL_POINTS,
+            0,
+            static_cast<int>(chunk.vertices->size())));
+        geometry->setUseDisplayList(false);
+        geometry->setUseVertexBufferObjects(true);
+        geometry->setDataVariance(osg::Object::STATIC);
+        osg::StateSet* stateSet = geometry->getOrCreateStateSet();
+        stateSet->setMode(
+            GL_LIGHTING,
+            osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+        stateSet->setAttribute(new osg::Point(2.0f), osg::StateAttribute::ON);
 
-    osg::StateSet* stateSet = geometry->getOrCreateStateSet();
-    stateSet->setMode(
-        GL_LIGHTING,
-        osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
-    stateSet->setAttribute(new osg::Point(2.0f), osg::StateAttribute::ON);
+        osg::ref_ptr<osg::Geode> geode = new osg::Geode;
+        geode->setName("RobotPointCloudGeode");
+        geode->addDrawable(geometry.get());
+        root->addChild(geode.get());
+    }
 
-    osg::ref_ptr<osg::Geode> geode = new osg::Geode;
-    geode->setName("RobotPointCloudGeode");
-    geode->addDrawable(geometry);
-
-    // 法向短线（抽样，避免过密）
+    // 法向短线是辅助显示，点云本体不受这条上限影响。
     if (cloud.hasNormals())
     {
         constexpr int kMaxNormalLines = 2500;
         const int stride = std::max(1, pointCount / kMaxNormalLines);
-        const float lengthM = 0.008f;
+        const float lengthMm = 8.0f;
 
         osg::ref_ptr<osg::Vec3Array> normalVerts = new osg::Vec3Array;
         normalVerts->reserve(static_cast<unsigned int>((pointCount / stride + 1) * 2));
@@ -227,14 +313,11 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPoin
             const float nx = normal.normal_x;
             const float ny = normal.normal_y;
             const float nz = normal.normal_z;
+            normalVerts->push_back(osg::Vec3(point.x, point.y, point.z));
             normalVerts->push_back(osg::Vec3(
-                RobotOsgSceneUnits::metersToSceneF(point.x),
-                RobotOsgSceneUnits::metersToSceneF(point.y),
-                RobotOsgSceneUnits::metersToSceneF(point.z)));
-            normalVerts->push_back(osg::Vec3(
-                RobotOsgSceneUnits::metersToSceneF(point.x + nx * lengthM),
-                RobotOsgSceneUnits::metersToSceneF(point.y + ny * lengthM),
-                RobotOsgSceneUnits::metersToSceneF(point.z + nz * lengthM)));
+                point.x + nx * lengthMm,
+                point.y + ny * lengthMm,
+                point.z + nz * lengthMm));
         }
 
         if (!normalVerts->empty())
@@ -251,65 +334,64 @@ osg::ref_ptr<osg::Node> buildOsgNodeFromColoredPointCloud(const RobotColoredPoin
             osg::StateSet* normalState = normalGeom->getOrCreateStateSet();
             normalState->setMode(GL_LIGHTING, osg::StateAttribute::OFF);
             normalState->setAttributeAndModes(new osg::LineWidth(1.5f), osg::StateAttribute::ON);
-            geode->addDrawable(normalGeom.get());
+            osg::ref_ptr<osg::Geode> normalGeode = new osg::Geode;
+            normalGeode->setName("RobotPointCloudNormals");
+            normalGeode->addDrawable(normalGeom.get());
+            root->addChild(normalGeode.get());
         }
     }
 
-    return geode;
+    return root;
 }
 
-osg::ref_ptr<osg::Node> buildOsgNodeFromCameraSightLines(
-    const RobotColoredPointCloud& cloud,
-    int maxLines)
+osg::ref_ptr<osg::Node> buildOsgNodeFromTriangleMeshMm(
+    const std::vector<std::array<float, 3>>& verticesMm,
+    const std::vector<unsigned int>& triangleIndices)
 {
-    const int pointCount = cloud.pointCount();
-    if (pointCount <= 0 || maxLines <= 0)
+    if (verticesMm.empty() || triangleIndices.size() < 3 || triangleIndices.size() % 3 != 0)
     {
         return nullptr;
     }
 
-    const int stride = std::max(1, (pointCount + maxLines - 1) / maxLines);
     osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
-    vertices->reserve(static_cast<unsigned int>((pointCount / stride + 1) * 2));
-
-    const osg::Vec3 origin(0.0f, 0.0f, 0.0f);
-    for (int index = 0; index < pointCount; index += stride)
+    vertices->reserve(verticesMm.size());
+    for (const std::array<float, 3>& point : verticesMm)
     {
-        const auto& point = cloud.cloud.points[static_cast<std::size_t>(index)];
-        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
-        {
-            continue;
-        }
-        vertices->push_back(origin);
-        vertices->push_back(osg::Vec3(
-            RobotOsgSceneUnits::metersToSceneF(point.x),
-            RobotOsgSceneUnits::metersToSceneF(point.y),
-            RobotOsgSceneUnits::metersToSceneF(point.z)));
+        vertices->push_back(osg::Vec3(point[0], point[1], point[2]));
     }
 
-    if (vertices->empty())
+    osg::ref_ptr<osg::DrawElementsUInt> triangles =
+        new osg::DrawElementsUInt(GL_TRIANGLES, triangleIndices.size());
+    for (std::size_t index = 0; index < triangleIndices.size(); ++index)
     {
-        return nullptr;
+        if (triangleIndices[index] >= verticesMm.size())
+        {
+            return nullptr;
+        }
+        (*triangles)[index] = triangleIndices[index];
     }
 
     osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
     geometry->setVertexArray(vertices.get());
     osg::ref_ptr<osg::Vec4Array> colors = new osg::Vec4Array;
-    colors->push_back(osg::Vec4(1.0f, 0.92f, 0.2f, 1.0f));
+    colors->push_back(osg::Vec4(0.55f, 0.75f, 1.0f, 0.45f));
     geometry->setColorArray(colors.get(), osg::Array::BIND_OVERALL);
-    geometry->addPrimitiveSet(new osg::DrawArrays(
-        GL_LINES,
-        0,
-        static_cast<GLsizei>(vertices->size())));
+    geometry->addPrimitiveSet(triangles.get());
     geometry->setUseDisplayList(false);
     geometry->setUseVertexBufferObjects(true);
 
     osg::StateSet* stateSet = geometry->getOrCreateStateSet();
     stateSet->setMode(GL_LIGHTING, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
-    stateSet->setAttributeAndModes(new osg::LineWidth(1.25f), osg::StateAttribute::ON);
+    stateSet->setMode(GL_BLEND, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+    stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+    stateSet->setAttributeAndModes(
+        new osg::BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA),
+        osg::StateAttribute::ON);
+    stateSet->setAttributeAndModes(new osg::PolygonOffset(1.0f, 1.0f), osg::StateAttribute::ON);
+    stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
 
     osg::ref_ptr<osg::Geode> geode = new osg::Geode;
-    geode->setName("RobotFeatureSightLinesGeode");
+    geode->setName("RobotFeatureSurfaceMeshGeode");
     geode->addDrawable(geometry.get());
     return geode;
 }

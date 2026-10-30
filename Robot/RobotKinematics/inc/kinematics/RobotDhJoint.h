@@ -1,4 +1,4 @@
-#ifndef _ROBOTKINEMATICS_JOINT_H_
+﻿#ifndef _ROBOTKINEMATICS_JOINT_H_
 #define _ROBOTKINEMATICS_JOINT_H_
 #include "RobotExport.h"
 
@@ -10,7 +10,7 @@ enum class RobotJointType
     Prismatic
 };
 
-// 标准 DH 参数（Modified DH 可后续扩展）。
+// 标准 DH。a、d、lengthVisual 为毫米；转角为弧度。移动关节限位为毫米。
 struct ROBOTKINEMATICS_API RobotDhJoint
 {
     QString name;
@@ -22,7 +22,7 @@ struct ROBOTKINEMATICS_API RobotDhJoint
     double minLimit = -3.141592653589793;
     double maxLimit = 3.141592653589793;
     double velocityLimit = 1.0;
-    double lengthVisual = 0.08;
+    double lengthVisual = 80.0;
 };
 
 #endif // _ROBOTKINEMATICS_JOINT_H_

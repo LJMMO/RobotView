@@ -1,4 +1,4 @@
-#ifndef _ROBOTVIEW_LOG_PANEL_WIDGET_H_
+﻿#ifndef _ROBOTVIEW_LOG_PANEL_WIDGET_H_
 #define _ROBOTVIEW_LOG_PANEL_WIDGET_H_
 #include "RobotExport.h"
 

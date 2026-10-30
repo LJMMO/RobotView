@@ -41,12 +41,12 @@
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
     <QtInstall>5.14.2_msvc2017_64</QtInstall>
-    <QtModules>core;gui;widgets;network</QtModules>
+    <QtModules>core;gui;widgets;network;concurrent</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
     <QtInstall>5.14.2_msvc2017_64</QtInstall>
-    <QtModules>core;gui;widgets;network</QtModules>
+    <QtModules>core;gui;widgets;network;concurrent</QtModules>
     <QtBuildConfig>release</QtBuildConfig>
   </PropertyGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
@@ -77,6 +77,9 @@
     <ProjectReference Include="..\RobotKinematics\RobotKinematics.vcxproj">
       <Project>{E3F4A5B6-C7D8-9012-EF34-567890ABCDEF}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\RobotOCC\RobotOCC.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678902}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\RobotCameraCalibration\RobotCameraCalibration.vcxproj">
       <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567891}</Project>
     </ProjectReference>
@@ -100,7 +103,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -109,7 +112,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)inc;$(ProjectDir)..\RobotBackend\inc;$(ProjectDir)..\RobotMessageBus\inc;$(ProjectDir)..\RobotApplicationServices\inc;$(ProjectDir)..\RobotFrontendBase\inc;$(ProjectDir)..\RobotKinematics\inc;$(ProjectDir)..\RobotOCC\inc;$(ProjectDir)..\RobotCameraCalibration\inc;$(ProjectDir)..\RobotDeviceComm\inc;$(SpdlogIncludeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;_USE_MATH_DEFINES;SPDLOG_HEADER_ONLY;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

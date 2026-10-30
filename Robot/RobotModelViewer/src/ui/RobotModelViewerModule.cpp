@@ -1,4 +1,4 @@
-#include "ui/RobotModelViewerModule.h"
+﻿#include "ui/RobotModelViewerModule.h"
 
 #include "device/RobotArmDevice.h"
 #include "simulation/RobotArmFrameKinematics.h"
@@ -9,7 +9,7 @@
 #include "ui/RobotPropertyPageIds.h"
 #include "ui/RobotPropertyPagesInit.h"
 #include "ui/properties/RobotPropertyPayloadTypes.h"
-#include "ui/RobotTrajectoryPlanningPanel.h"
+#include "ui/RobotFeatureSurfaceFitPanel.h"
 #include "model/RobotWorldFloorGrid.h"
 #include "ui/RobotOsgMeshBuilder.h"
 #include "io/RobotPlyPointCloudLoader.h"
@@ -30,11 +30,13 @@
 #include "model/RobotPointCloudModel.h"
 #include "model/RobotSceneModel.h"
 #include "core/RobotColoredPointCloud.h"
-#include "planning/RobotPointCloudNormalEstimator.h"
-#include "planning/RobotFeatureRelativeHeightEstimator.h"
+#include "planning/RobotFeatureSurfaceFitter.h"
 #include "io/RobotAppLogger.h"
 #include "io/RobotJunProject.h"
 #include "io/RobotOcctModelImporter.h"
+#include "part/RobotOcctQuadraticSurface.h"
+
+#include <TopoDS_Face.hxx>
 #include "io/RobotOcctShapeSerializer.h"
 #include "solid/RobotOcctSolidStore.h"
 #include "ui/RobotImportProgressDialog.h"
@@ -69,8 +71,13 @@
 #include <QAbstractButton>
 #include <QButtonGroup>
 #include <QEvent>
+#include <QFutureWatcher>
 #include <QVBoxLayout>
 #include <QVariantMap>
+
+#include <QtConcurrent/QtConcurrentRun>
+
+#include <memory>
 
 #include <osg/Node>
 #include <osg/ref_ptr>
@@ -153,7 +160,11 @@ namespace
 
         // 特征法向叠加层仅用于视口显示，不进入数据管理器。
         if (info.id.contains(QStringLiteral("_featvis_")) ||
-            info.id.contains(QStringLiteral("_block_")))
+            info.id.contains(QStringLiteral("_block_")) ||
+            info.id.contains(QStringLiteral("_bodyfit_")) ||
+            info.id.contains(QStringLiteral("_featsight")) ||
+            info.id.contains(QStringLiteral("_selectblue")) ||
+            info.id.contains(QStringLiteral("_bodyyellow")))
         {
             return;
         }
@@ -190,12 +201,13 @@ namespace
             model->setBounds(boundsFromModelInfo(info));
             model->setMeshStats(info.vertexCount, info.triangleCount);
         }
-        manager->upsertSceneModel(model, QString::fromLatin1(kDataBackendSceneId));
-    }
-
-    QString featureNormalOverlayId(const QString& modelId, int blockIndex)
-    {
-        return QStringLiteral("%1_featvis_%2").arg(modelId).arg(blockIndex);
+        QString parentId = QString::fromLatin1(kDataBackendSceneId);
+        const RobotDataObject existing = manager->objectById(info.id);
+        if (existing.isValid() && !existing.parentId.isEmpty())
+        {
+            parentId = existing.parentId;
+        }
+        manager->upsertSceneModel(model, parentId);
     }
 
     QString featureSightOverlayId(const QString& modelId)
@@ -204,6 +216,153 @@ namespace
     }
 
     constexpr const char* kFeatureSightIdSuffix = "_featsight";
+    constexpr const char* kFeatureSurfaceIdToken = "_bodyfit_";
+
+    QString featureSurfacePointOverlayId(const QString& modelId, int blockIndex)
+    {
+        return QStringLiteral("%1_bodyfit_pts_%2").arg(modelId).arg(blockIndex);
+    }
+
+    QString featureSurfaceMeshOverlayId(const QString& modelId, int blockIndex)
+    {
+        return QStringLiteral("%1_bodyfit_mesh_%2").arg(modelId).arg(blockIndex);
+    }
+
+    void clearAllFeatureSurfaceOverlays(RobotOsgViewerWidget* viewer)
+    {
+        if (!viewer)
+        {
+            return;
+        }
+        const QList<RobotOsgModelInfo> models = viewer->sceneModels();
+        for (const RobotOsgModelInfo& info : models)
+        {
+            if (info.id.contains(QString::fromLatin1(kFeatureSurfaceIdToken)) ||
+                info.id == QStringLiteral("__selectblue__") ||
+                info.id == QStringLiteral("__bodyyellow__"))
+            {
+                viewer->removeModelById(info.id);
+            }
+        }
+    }
+
+    void copyDisplayedModelPose(
+        RobotOsgViewerWidget* viewer,
+        const QString& modelId,
+        RobotOsgModelLoadOptions& options);
+
+    RobotColoredPointCloud tintPointCloud(
+        const RobotColoredPointCloud& source,
+        std::uint8_t red,
+        std::uint8_t green,
+        std::uint8_t blue)
+    {
+        RobotColoredPointCloud tinted;
+        tinted.reserve(source.pointCount());
+        for (const auto& point : source.cloud.points)
+        {
+            tinted.addPoint(point.x, point.y, point.z, red, green, blue);
+        }
+        return tinted;
+    }
+
+    bool showTintedPointOverlay(
+        RobotOsgViewerWidget* viewer,
+        const QString& overlayId,
+        const QString& poseSourceId,
+        const RobotColoredPointCloud& cloud)
+    {
+        if (!viewer || cloud.empty())
+        {
+            return false;
+        }
+        viewer->removeModelById(overlayId);
+        RobotOsgModelLoadOptions options;
+        options.modelId = overlayId;
+        options.displayName = overlayId;
+        options.kind = RobotOsgModelKind::PointCloud;
+        options.vertexCount = cloud.pointCount();
+        options.skipAutoFrame = true;
+        options.skipContentCentering = true;
+        copyDisplayedModelPose(viewer, poseSourceId, options);
+        return viewer->displayColoredPointCloud(cloud, options);
+    }
+
+    void ensureFeatureChildClouds(
+        RobotDataManager* manager,
+        const std::shared_ptr<RobotPointCloudModel>& model)
+    {
+        if (!manager || !model)
+        {
+            return;
+        }
+        const RobotDataObject self = manager->objectById(model->id());
+        const RobotDataObject parent = manager->objectById(self.parentId);
+        if (parent.isValid() && parent.kind == RobotDataKind::PointCloud)
+        {
+            return;
+        }
+
+        const auto& blocks = model->featureBlocks();
+        for (std::size_t index = 0; index < blocks.size(); ++index)
+        {
+            const RobotPointCloudFeatureBlock& block = blocks[index];
+            if (block.cloud.empty())
+            {
+                continue;
+            }
+            const QString childId = block.id.isEmpty()
+                ? QStringLiteral("%1_feature_%2").arg(model->id()).arg(static_cast<int>(index))
+                : block.id;
+            if (manager->pointCloudModel(childId))
+            {
+                continue;
+            }
+            const QString label = block.label.isEmpty()
+                ? QStringLiteral("特征点云 %1").arg(static_cast<int>(index) + 1)
+                : block.label;
+            const auto child = robotCreatePointCloudModel(childId, label, model->sourcePath(), block.cloud);
+            if (!child)
+            {
+                continue;
+            }
+            manager->registerPointCloudModel(child, model->id(), false);
+            RobotDataObject object = manager->objectById(childId);
+            if (object.isValid())
+            {
+                object.metadata.insert(RobotDataMetadataKey::sceneVisible(), false);
+                manager->upsertObject(object);
+            }
+        }
+    }
+
+    void copyDisplayedModelPose(
+        RobotOsgViewerWidget* viewer,
+        const QString& modelId,
+        RobotOsgModelLoadOptions& options)
+    {
+        if (!viewer)
+        {
+            return;
+        }
+        options.hasInitialPosition = true;
+        options.hasInitialRotation = true;
+        const QList<RobotOsgModelInfo> sceneModels = viewer->sceneModels();
+        for (const RobotOsgModelInfo& info : sceneModels)
+        {
+            if (info.id != modelId)
+            {
+                continue;
+            }
+            options.initialPositionX = info.positionX;
+            options.initialPositionY = info.positionY;
+            options.initialPositionZ = info.positionZ;
+            options.initialRotationX = info.rotationX;
+            options.initialRotationY = info.rotationY;
+            options.initialRotationZ = info.rotationZ;
+            return;
+        }
+    }
 
     void clearAllFeatureSightOverlays(RobotOsgViewerWidget* viewer)
     {
@@ -250,12 +409,14 @@ namespace
 
         const QString featPrefix = modelId + QStringLiteral("_featvis_");
         const QString blockPrefix = modelId + QStringLiteral("_block_");
+        const QString surfacePrefix = modelId + QStringLiteral("_bodyfit_");
         const QString sightId = featureSightOverlayId(modelId);
         const QList<RobotOsgModelInfo> models = viewer->sceneModels();
         for (const RobotOsgModelInfo& info : models)
         {
             if (!info.id.startsWith(featPrefix) &&
                 !info.id.startsWith(blockPrefix) &&
+                !info.id.startsWith(surfacePrefix) &&
                 info.id != sightId)
             {
                 continue;
@@ -315,7 +476,7 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
 
     modelPropertiesPanel_ = new RobotOsgModelPropertiesPanel;
     dataManagerWidget_ = new RobotDataManagerWidget;
-    trajectoryPlanningPanel_ = new RobotTrajectoryPlanningPanel;
+    featureSurfaceFitPanel_ = new RobotFeatureSurfaceFitPanel;
 
     connect(osgViewer_, &RobotOsgViewerWidget::modelSelected, this, [this](const RobotOsgModelInfo& info) {
         if (!modelPropertiesPanel_)
@@ -419,34 +580,48 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
         Q_EMIT viewportSelectionCleared();
     });
     connect(
-        trajectoryPlanningPanel_,
-        &RobotTrajectoryPlanningPanel::computeNormalsRequested,
+        featureSurfaceFitPanel_,
+        &RobotFeatureSurfaceFitPanel::selectionChanged,
         this,
-        &RobotModelViewerModule::onComputeNormalsRequested);
+        &RobotModelViewerModule::onFeatureSurfaceSelectionChanged);
     connect(
-        trajectoryPlanningPanel_,
-        &RobotTrajectoryPlanningPanel::computeFeatureHeightRequested,
+        featureSurfaceFitPanel_,
+        &RobotFeatureSurfaceFitPanel::extractRequested,
         this,
-        &RobotModelViewerModule::onComputeFeatureHeightRequested);
+        &RobotModelViewerModule::onFeatureSurfaceExtractRequested);
     connect(
-        trajectoryPlanningPanel_,
-        &RobotTrajectoryPlanningPanel::exportFeatureCloudRequested,
+        featureSurfaceFitPanel_,
+        &RobotFeatureSurfaceFitPanel::fitRequested,
         this,
-        &RobotModelViewerModule::onExportFeatureCloudRequested);
+        &RobotModelViewerModule::onFeatureSurfaceFitRequested);
     connect(
-        trajectoryPlanningPanel_,
-        &RobotTrajectoryPlanningPanel::featureSightLinesRequested,
+        featureSurfaceFitPanel_,
+        &RobotFeatureSurfaceFitPanel::clearRequested,
         this,
-        &RobotModelViewerModule::onFeatureSightLinesRequested);
+        &RobotModelViewerModule::onFeatureSurfaceFitClearRequested);
+    connect(
+        dataManagerWidget_,
+        &RobotDataManagerWidget::sceneObjectVisibilityRequested,
+        this,
+        &RobotModelViewerModule::onSceneObjectVisibilityRequested);
 
     escClearSelectionShortcut_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
-    escClearSelectionShortcut_->setContext(Qt::WidgetWithChildrenShortcut);
+    escClearSelectionShortcut_->setContext(Qt::WindowShortcut);
     escClearSelectionShortcut_->setEnabled(false);
     connect(escClearSelectionShortcut_, &QShortcut::activated, this, [this]() {
-        if (osgViewer_ && !osgViewer_->selectedModelId().isEmpty())
+        if (osgViewer_)
         {
             osgViewer_->clearSelection();
         }
+        if (dataManagerWidget_)
+        {
+            dataManagerWidget_->clearSelection();
+        }
+        if (modelPropertiesPanel_)
+        {
+            modelPropertiesPanel_->clearSelection();
+        }
+        Q_EMIT viewportSelectionCleared();
     });
 }
 
@@ -481,14 +656,14 @@ QList<RobotWorkspaceModule::DockSpec> RobotModelViewerModule::docks() const
     dataManager.preferredWidth = 320;
     dataManager.tabGroup = QStringLiteral("viewerLeft");
 
-    DockSpec trajectoryPlan;
-    trajectoryPlan.title = tr("轨迹规划");
-    trajectoryPlan.widget = trajectoryPlanningPanel_;
-    trajectoryPlan.area = Qt::LeftDockWidgetArea;
-    trajectoryPlan.preferredWidth = 320;
-    trajectoryPlan.tabGroup = QStringLiteral("viewerLeft");
+    DockSpec surfaceFit;
+    surfaceFit.title = tr("特征曲面拟合");
+    surfaceFit.widget = featureSurfaceFitPanel_;
+    surfaceFit.area = Qt::LeftDockWidgetArea;
+    surfaceFit.preferredWidth = 320;
+    surfaceFit.tabGroup = QStringLiteral("viewerLeft");
 
-    return {properties, dataManager, trajectoryPlan};
+    return {properties, dataManager, surfaceFit};
 }
 
 void RobotModelViewerModule::setupViewportModeBar(QVBoxLayout* pageLayout)
@@ -812,10 +987,10 @@ void RobotModelViewerModule::recordPoseWaypointTransformUndo(
 
     RobotPoseWaypointData before;
     before.id = id;
-    before.poseMeters = beforePose;
+    before.poseMm = beforePose;
     before.armId = armId;
     RobotPoseWaypointData after = before;
-    after.poseMeters = afterPose;
+    after.poseMm = afterPose;
 
     undoManager_->pushAndPublish(
         messageBus(),
@@ -955,7 +1130,12 @@ void RobotModelViewerModule::bindMessageBus()
     bus->subscribeTyped<RobotCommandTpPreviewPathResult>(
         RobotMessageTopics::CommandTpPreviewPathResult(),
         [this](const RobotCommandTpPreviewPathResult& result) {
-            setPolishingPathPreview(result.posesMeters);
+            setPolishingPathPreview(
+                result.posesMm,
+                result.showAxisX,
+                result.showAxisY,
+                result.showAxisZ,
+                result.showPathLines);
         });
     bus->subscribeTyped<RobotCommandTpCadFeaturePickRequest>(
         RobotMessageTopics::CommandTpCadFeaturePickRequest(),
@@ -1017,7 +1197,7 @@ void RobotModelViewerModule::bindDeviceMessageBus()
 
     const auto publishEndEffector = [this](const std::shared_ptr<RobotArmDevice>& arm, const RobotArmFrameSet& frameSet) {
         RobotArmBasicEndEffectorUpdate update;
-        update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+        update.poseMm = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
         updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
     };
 
@@ -1075,6 +1255,28 @@ void RobotModelViewerModule::bindDeviceMessageBus()
         });
 
     bus->subscribe(
+        RobotMessageTopics::ScenePoseWaypointBatchUpdated(),
+        [this](const RobotMessageEnvelope& envelope) {
+            RobotPoseWaypointBatch batch;
+            if (!envelope.payload.tryGet(batch))
+            {
+                return;
+            }
+            if (batch.remove)
+            {
+                std::vector<QString> ids;
+                const std::vector<RobotPoseWaypointData> waypoints = batch.all();
+                ids.reserve(waypoints.size());
+                for (const RobotPoseWaypointData& waypoint : waypoints)
+                {
+                    ids.push_back(waypoint.id);
+                }
+                removePoseWaypoints(ids);
+                return;
+            }
+            displayPoseWaypoints(batch.all());
+        });
+    bus->subscribe(
         RobotMessageTopics::ScenePoseWaypointUpdated(),
         [this](const RobotMessageEnvelope& envelope) {
             RobotPoseWaypointData data;
@@ -1082,11 +1284,11 @@ void RobotModelViewerModule::bindDeviceMessageBus()
             {
                 if (!data.name.isEmpty())
                 {
-                    displayPoseWaypoint(data.id, data.name, data.poseMeters, data.armId);
+                    displayPoseWaypoint(data.id, data.name, data.poseMm, data.armId);
                 }
                 else if (!data.id.isEmpty())
                 {
-                    displayPoseWaypoint(data.id, data.id, data.poseMeters, data.armId);
+                    displayPoseWaypoint(data.id, data.id, data.poseMm, data.armId);
                 }
                 return;
             }
@@ -1111,10 +1313,10 @@ void RobotModelViewerModule::bindDeviceMessageBus()
 
     // 发布侧：视口里的编辑与播放控制。
     connect(this, &RobotModelViewerModule::poseWaypointTransformed, this,
-        [this](const QString& id, const Pose6d& poseMeters, const QString& armId) {
+        [this](const QString& id, const Pose6d& poseMm, const QString& armId) {
             RobotPoseWaypointData data;
             data.id = id;
-            data.poseMeters = poseMeters;
+            data.poseMm = poseMm;
             data.armId = armId;
             publishMessage(
                 RobotMessageTopics::PoseWaypointTransformed(),
@@ -1184,9 +1386,9 @@ void RobotModelViewerModule::setDataManager(RobotDataManager* manager)
     {
         dataManagerWidget_->setDataManager(manager);
     }
-    if (trajectoryPlanningPanel_)
+    if (featureSurfaceFitPanel_)
     {
-        trajectoryPlanningPanel_->setDataManager(manager);
+        featureSurfaceFitPanel_->setDataManager(manager);
     }
     if (osgViewer_)
     {
@@ -1259,7 +1461,7 @@ void RobotModelViewerModule::updateArmSimulationPose(
     updateArmDevice(arm);
     syncArmFrameAxes(arm->id(), arm, frameSet);
     RobotArmBasicEndEffectorUpdate update;
-    update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+    update.poseMm = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
     updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
 }
 
@@ -1273,7 +1475,7 @@ void RobotModelViewerModule::refreshArmFrameOverlays(const std::shared_ptr<Robot
         activeFrameSetProvider_ ? activeFrameSetProvider_() : RobotArmFrameSet::createDefault();
     syncArmFrameAxes(arm->id(), arm, frameSet);
     RobotArmBasicEndEffectorUpdate update;
-    update.poseMeters = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
+    update.poseMm = RobotArmFrameKinematics::activeToolTcpInBase(arm->endEffectorPose(), frameSet);
     updatePropertySelection(RobotPropertyPayload::make(RobotPropertyPageIds::ArmBasic, update));
 }
 
@@ -1283,6 +1485,11 @@ void RobotModelViewerModule::activate()
     applyViewportDisplayMode();
     if (escClearSelectionShortcut_)
     {
+        if (QWidget* host = window())
+        {
+            escClearSelectionShortcut_->setParent(host);
+            escClearSelectionShortcut_->setContext(Qt::WindowShortcut);
+        }
         escClearSelectionShortcut_->setEnabled(true);
     }
     refreshSceneObjects();
@@ -1311,6 +1518,10 @@ void RobotModelViewerModule::applyThemeToModule()
     if (osgViewer_)
     {
         osgViewer_->applyTheme();
+    }
+    if (modelPropertiesPanel_)
+    {
+        modelPropertiesPanel_->applyTheme();
     }
 }
 
@@ -1346,8 +1557,18 @@ void RobotModelViewerModule::applyAppSettingsToModule()
     refreshSceneObjects();
 }
 
+RobotModelViewerModule::~RobotModelViewerModule()
+{
+    finishImportProgress();
+}
+
 void RobotModelViewerModule::importPointCloud()
 {
+    if (importInProgress_)
+    {
+        return;
+    }
+
     const QString filePath = QFileDialog::getOpenFileName(
         this, tr("导入点云"), QString(), tr("PLY 文件 (*.ply);;所有文件 (*.*)"));
     if (filePath.isEmpty())
@@ -1355,56 +1576,86 @@ void RobotModelViewerModule::importPointCloud()
         return;
     }
 
-    RobotImportProgressDialog progress(this, tr("导入点云"));
-    progress.setStage(0, 3, tr("正在读取点云文件…\n%1").arg(QFileInfo(filePath).fileName()));
+    importInProgress_ = true;
+    importProgress_ = new RobotImportProgressDialog(this, tr("导入点云"));
+    importProgress_->setStage(0, 2, tr("正在读取点云文件…\n%1").arg(QFileInfo(filePath).fileName()));
 
-    RobotColoredPointCloud cloud;
-    QString loadError;
-    QString unitMessage;
-    if (!RobotPlyPointCloudLoader::load(filePath, cloud, loadError, true, &unitMessage))
+    struct PointCloudImportPayload
     {
-        progress.finish();
-        QMessageBox::warning(
-            this,
-            tr("导入失败"),
-            loadError.isEmpty() ? tr("无法加载点云:\n%1").arg(filePath) : loadError);
-        return;
-    }
+        bool ok = false;
+        QString error;
+        QString unitMessage;
+        RobotColoredPointCloud cloud;
+    };
 
-    progress.setStage(1, 3, tr("正在创建点云对象…（%1 点）").arg(cloud.pointCount()));
-    const QString objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const auto model = robotCreatePointCloudModel(
-        objectId,
-        QFileInfo(filePath).fileName(),
-        filePath,
-        cloud);
-    if (!model)
-    {
-        progress.finish();
-        QMessageBox::warning(this, tr("导入失败"), tr("无法创建点云对象"));
-        return;
-    }
+    auto* watcher = new QFutureWatcher<std::shared_ptr<PointCloudImportPayload>>(this);
+    connect(
+        watcher,
+        &QFutureWatcher<std::shared_ptr<PointCloudImportPayload>>::finished,
+        this,
+        [this, watcher, filePath]() {
+            const std::shared_ptr<PointCloudImportPayload> payload = watcher->result();
+            watcher->deleteLater();
+            if (!payload || !payload->ok)
+            {
+                const QString loadError = payload ? payload->error : tr("无法加载点云:\n%1").arg(filePath);
+                finishImportProgress();
+                QMessageBox::warning(
+                    this,
+                    tr("导入失败"),
+                    loadError.isEmpty() ? tr("无法加载点云:\n%1").arg(filePath) : loadError);
+                return;
+            }
 
-    progress.setStage(2, 3, tr("正在显示到三维场景…"));
-    QString displayError;
-    if (!showPointCloudModel(model, &displayError))
-    {
-        progress.finish();
-        QMessageBox::warning(
-            this,
-            tr("导入失败"),
-            displayError.isEmpty() ? tr("无法显示点云:\n%1").arg(filePath) : displayError);
-        return;
-    }
+            if (importProgress_)
+            {
+                importProgress_->setStage(1, 2, tr("正在显示到三维场景…（%1 点）").arg(payload->cloud.pointCount()));
+            }
 
-    progress.finish();
-    if (!unitMessage.isEmpty())
-    {
-        RV_LOG_INFO(unitMessage);
-    }
-    RV_LOG_INFO(tr("已导入点云: %1（%2 点）").arg(model->name()).arg(cloud.pointCount()));
-    updateStatus(tr("已导入点云: %1").arg(model->name()));
-    notifyDirty();
+            const QString objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            const auto model = robotCreatePointCloudModel(
+                objectId,
+                QFileInfo(filePath).fileName(),
+                filePath,
+                payload->cloud);
+            if (!model)
+            {
+                finishImportProgress();
+                QMessageBox::warning(this, tr("导入失败"), tr("无法创建点云对象"));
+                return;
+            }
+
+            QString displayError;
+            if (!showPointCloudModel(model, &displayError))
+            {
+                finishImportProgress();
+                QMessageBox::warning(
+                    this,
+                    tr("导入失败"),
+                    displayError.isEmpty() ? tr("无法显示点云:\n%1").arg(filePath) : displayError);
+                return;
+            }
+
+            finishImportProgress();
+            if (!payload->unitMessage.isEmpty())
+            {
+                RV_LOG_INFO(payload->unitMessage);
+            }
+            RV_LOG_INFO(tr("已导入点云: %1（%2 点）").arg(model->name()).arg(payload->cloud.pointCount()));
+            updateStatus(tr("已导入点云: %1").arg(model->name()));
+            notifyDirty();
+        });
+
+    watcher->setFuture(QtConcurrent::run([filePath]() {
+        auto payload = std::make_shared<PointCloudImportPayload>();
+        payload->ok = RobotPlyPointCloudLoader::load(
+            filePath,
+            payload->cloud,
+            payload->error,
+            true,
+            &payload->unitMessage);
+        return payload;
+    }));
 }
 
 namespace
@@ -1562,6 +1813,7 @@ bool RobotModelViewerModule::showPointCloudModel(
     }
 
     refreshSceneObjects();
+    ensureFeatureChildClouds(dataManager_, storedModel);
     return true;
 }
 
@@ -1604,389 +1856,354 @@ void RobotModelViewerModule::displayPointCloudModel(const std::shared_ptr<RobotP
     updateStatus(tr("已显示点云: %1（%2 点）")
         .arg(model->name())
         .arg(model->cloud().pointCount()));
-    refreshTrajectoryPlanningCloudList();
+    refreshFeatureSurfaceCloudList();
     notifyDirty();
 }
 
-void RobotModelViewerModule::refreshTrajectoryPlanningCloudList()
+void RobotModelViewerModule::refreshFeatureSurfaceCloudList()
 {
-    if (trajectoryPlanningPanel_)
+    if (featureSurfaceFitPanel_)
     {
-        trajectoryPlanningPanel_->refreshPointCloudList();
+        featureSurfaceFitPanel_->refreshPointCloudList();
     }
 }
 
-bool RobotModelViewerModule::refreshDisplayedPointCloud(
-    const std::shared_ptr<RobotPointCloudModel>& model,
-    int blockIndex,
-    QString* errorMessage)
-{
-    if (!model || !osgViewer_)
-    {
-        if (errorMessage)
-        {
-            *errorMessage = tr("点云对象无效");
-        }
-        return false;
-    }
-
-    RobotColoredPointCloud* cloud = model->resolveCloud(blockIndex);
-    if (!cloud || cloud->empty())
-    {
-        if (errorMessage)
-        {
-            *errorMessage = tr("点云无效或为空");
-        }
-        return false;
-    }
-
-    RobotOsgModelLoadOptions options;
-    options.sourcePath = model->sourcePath();
-    options.kind = RobotOsgModelKind::PointCloud;
-    options.vertexCount = cloud->pointCount();
-    options.skipAutoFrame = true;
-
-    if (blockIndex < 0)
-    {
-        // 整体点云：重建主显示（含法向）。
-        removePointCloudDisplayNodes(osgViewer_, dataManager_, model->id());
-        options.modelId = model->id();
-        options.displayName = model->name();
-        options.skipContentCentering = true;
-        options.hasInitialPosition = true;
-    }
-    else
-    {
-        // 特征块法向：绝不删除原 YOLO 主点云，仅叠加/更新特征可视化层。
-        if (!hasOsgModelId(osgViewer_, model->id()) && !model->cloud().empty())
-        {
-            RobotOsgModelLoadOptions mainOptions;
-            mainOptions.modelId = model->id();
-            mainOptions.displayName = model->name();
-            mainOptions.sourcePath = model->sourcePath();
-            mainOptions.kind = RobotOsgModelKind::PointCloud;
-            mainOptions.vertexCount = model->cloud().pointCount();
-            mainOptions.skipAutoFrame = true;
-            mainOptions.skipContentCentering = true;
-            mainOptions.hasInitialPosition = true;
-            if (!osgViewer_->displayColoredPointCloud(model->cloud(), mainOptions))
-            {
-                if (errorMessage)
-                {
-                    *errorMessage = tr("恢复原 YOLO 点云显示失败");
-                }
-                return false;
-            }
-        }
-
-        const QString overlayId = featureNormalOverlayId(model->id(), blockIndex);
-        osgViewer_->removeModelById(overlayId);
-        // 清理旧版错误占用主 id 的特征显示残留。
-        osgViewer_->removeModelById(
-            QStringLiteral("%1_block_%2").arg(model->id()).arg(blockIndex));
-
-        options.modelId = overlayId;
-        options.displayName = tr("%1 / 特征块 %2（法向）")
-            .arg(model->name())
-            .arg(blockIndex + 1);
-        options.skipContentCentering = true;
-        options.hasInitialPosition = true;
-        options.hasInitialRotation = true;
-        // 与主 YOLO 点云保持同一位姿，避免被场景偏移拆开。
-        const QList<RobotOsgModelInfo> sceneModels = osgViewer_->sceneModels();
-        for (const RobotOsgModelInfo& info : sceneModels)
-        {
-            if (info.id != model->id())
-            {
-                continue;
-            }
-            options.initialPositionX = info.positionX;
-            options.initialPositionY = info.positionY;
-            options.initialPositionZ = info.positionZ;
-            options.initialRotationX = info.rotationX;
-            options.initialRotationY = info.rotationY;
-            options.initialRotationZ = info.rotationZ;
-            break;
-        }
-    }
-
-    if (!osgViewer_->displayColoredPointCloud(*cloud, options))
-    {
-        if (errorMessage)
-        {
-            *errorMessage = tr("点云刷新显示失败");
-        }
-        return false;
-    }
-    return true;
-}
-
-void RobotModelViewerModule::onComputeNormalsRequested(
-    const QString& cloudModelId,
-    int blockIndex,
-    const RobotPointCloudNormalEstimateParams& params)
-{
-    if (!dataManager_ || cloudModelId.isEmpty())
-    {
-        updateStatus(tr("法向估计失败：数据管理器未就绪"));
-        return;
-    }
-
-    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
-        dataManager_->pointCloudModel(cloudModelId));
-    if (!model)
-    {
-        updateStatus(tr("法向估计失败：找不到点云模型"));
-        return;
-    }
-
-    RobotColoredPointCloud* cloud = model->resolveCloud(blockIndex);
-    if (!cloud || cloud->empty())
-    {
-        updateStatus(tr("法向估计失败：点云无效或为空"));
-        return;
-    }
-
-    const RobotPointCloudNormalEstimateResult result =
-        RobotPointCloudNormalEstimator::estimate(*cloud, params);
-    if (!result.success)
-    {
-        updateStatus(result.message);
-        RV_LOG_WARN(result.message);
-        return;
-    }
-
-    QString displayError;
-    if (!refreshDisplayedPointCloud(model, blockIndex, &displayError))
-    {
-        updateStatus(displayError.isEmpty() ? tr("法向已计算，但刷新显示失败") : displayError);
-        RV_LOG_WARN(displayError);
-    }
-    else
-    {
-        updateStatus(result.message);
-    }
-    RV_LOG_INFO(result.message);
-    refreshTrajectoryPlanningCloudList();
-}
-
-void RobotModelViewerModule::onComputeFeatureHeightRequested(
-    const QString& cloudModelId,
-    int blockIndex,
-    const RobotFeatureRelativeHeightParams& params)
-{
-    if (!dataManager_ || cloudModelId.isEmpty() || blockIndex < 0)
-    {
-        updateStatus(tr("高度计算失败：请选择特征块"));
-        return;
-    }
-
-    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
-        dataManager_->pointCloudModel(cloudModelId));
-    if (!model)
-    {
-        updateStatus(tr("高度计算失败：找不到点云模型"));
-        return;
-    }
-
-    const auto& blocks = model->featureBlocks();
-    if (static_cast<size_t>(blockIndex) >= blocks.size())
-    {
-        updateStatus(tr("高度计算失败：特征块无效"));
-        return;
-    }
-
-    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
-    const RobotFeatureRelativeHeightResult result =
-        RobotFeatureRelativeHeightEstimator::estimate(model->cloud(), block.cloud, params);
-    if (!result.success)
-    {
-        if (trajectoryPlanningPanel_)
-        {
-            trajectoryPlanningPanel_->setFeatureHeightResultText(result.message);
-        }
-        updateStatus(result.message);
-        RV_LOG_WARN(result.message);
-        return;
-    }
-
-    model->setFeatureBlockRelativeHeight(
-        blockIndex,
-        result.relativeHeightMeters,
-        result.featureDepthMeters,
-        result.bodyDepthMeters);
-
-    if (trajectoryPlanningPanel_)
-    {
-        trajectoryPlanningPanel_->setFeatureHeightResultText(result.message);
-        trajectoryPlanningPanel_->refreshPointCloudList();
-    }
-    updateStatus(result.message);
-    RV_LOG_INFO(result.message);
-    notifyDirty();
-}
-
-void RobotModelViewerModule::onExportFeatureCloudRequested(
-    const QString& cloudModelId,
-    int blockIndex)
-{
-    if (!dataManager_ || cloudModelId.isEmpty() || blockIndex < 0)
-    {
-        updateStatus(tr("导出失败：请选择特征块"));
-        return;
-    }
-
-    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
-        dataManager_->pointCloudModel(cloudModelId));
-    if (!model)
-    {
-        updateStatus(tr("导出失败：找不到点云模型"));
-        return;
-    }
-
-    const auto& blocks = model->featureBlocks();
-    if (static_cast<size_t>(blockIndex) >= blocks.size())
-    {
-        updateStatus(tr("导出失败：特征块无效"));
-        return;
-    }
-
-    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
-    if (block.cloud.empty())
-    {
-        QMessageBox::information(this, tr("导出特征点云"), tr("所选特征块点云为空。"));
-        updateStatus(tr("导出失败：特征块点云为空"));
-        return;
-    }
-
-    QString suggestedName = block.label.trimmed();
-    if (suggestedName.isEmpty())
-    {
-        suggestedName = tr("feature_%1").arg(blockIndex + 1);
-    }
-    suggestedName.replace(QRegularExpression(QStringLiteral(R"([\\/:*?"<>|])")), QStringLiteral("_"));
-    if (!suggestedName.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
-    {
-        suggestedName += QStringLiteral(".ply");
-    }
-
-    const QString filePath = QFileDialog::getSaveFileName(
-        this,
-        tr("导出特征点云"),
-        suggestedName,
-        tr("PLY 点云 (*.ply);;所有文件 (*.*)"));
-    if (filePath.isEmpty())
-    {
-        return;
-    }
-
-    QString savePath = filePath;
-    if (!savePath.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
-    {
-        savePath += QStringLiteral(".ply");
-    }
-
-    QString saveError;
-    if (!RobotPlyPointCloudWriter::save(savePath, block.cloud, saveError))
-    {
-        QMessageBox::warning(
-            this,
-            tr("导出失败"),
-            saveError.isEmpty() ? tr("无法保存点云:\n%1").arg(savePath) : saveError);
-        RV_LOG_ERROR(saveError.isEmpty() ? tr("特征点云导出失败") : saveError);
-        updateStatus(tr("导出失败"));
-        return;
-    }
-
-    const QString message = tr("已导出特征点云: %1（%2 点）")
-        .arg(QFileInfo(savePath).fileName())
-        .arg(block.cloud.pointCount());
-    RV_LOG_INFO(tr("已导出特征点云: %1（%2 点）").arg(savePath).arg(block.cloud.pointCount()));
-    updateStatus(message);
-}
-
-void RobotModelViewerModule::onFeatureSightLinesRequested(
-    const QString& cloudModelId,
-    int blockIndex,
-    bool enabled)
+void RobotModelViewerModule::onFeatureSurfaceSelectionChanged(const QString& cloudModelId)
 {
     if (!osgViewer_)
     {
         return;
     }
-
-    clearAllFeatureSightOverlays(osgViewer_);
-    if (!enabled || cloudModelId.isEmpty() || blockIndex < 0 || !dataManager_)
+    osgViewer_->removeModelById(QStringLiteral("__selectblue__"));
+    if (cloudModelId.isEmpty() || !dataManager_)
     {
         return;
     }
-
-    auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
+    const auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(
         dataManager_->pointCloudModel(cloudModelId));
-    if (!model)
+    if (!model || model->cloud().empty())
     {
-        updateStatus(tr("视线显示失败：找不到点云模型"));
+        return;
+    }
+    const RobotDataObject object = dataManager_->objectById(cloudModelId);
+    const QString poseSource = hasOsgModelId(osgViewer_, cloudModelId) ? cloudModelId : object.parentId;
+    const RobotColoredPointCloud blue = tintPointCloud(model->cloud(), 40, 120, 255);
+    showTintedPointOverlay(osgViewer_, QStringLiteral("__selectblue__"), poseSource, blue);
+}
+
+void RobotModelViewerModule::onFeatureSurfaceExtractRequested(
+    const QString& featureCloudId,
+    double distanceMm)
+{
+    if (!osgViewer_ || !featureSurfaceFitPanel_ || !dataManager_ || featureSurfaceBusy_)
+    {
+        return;
+    }
+    osgViewer_->removeModelById(QStringLiteral("__bodyyellow__"));
+    featureSurfaceFitPanel_->markExtractReady(false);
+
+    const auto feature = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(featureCloudId));
+    const RobotDataObject featureObject = dataManager_->objectById(featureCloudId);
+    const auto body = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(featureObject.parentId));
+    if (!feature || !body)
+    {
+        featureSurfaceFitPanel_->setResultText(tr("请选择挂在点云下的特征点云"));
+        updateStatus(tr("提取失败：找不到特征点云或其父点云"));
         return;
     }
 
-    const auto& blocks = model->featureBlocks();
-    if (static_cast<size_t>(blockIndex) >= blocks.size())
+    const QString poseSource = hasOsgModelId(osgViewer_, body->id()) ? body->id() : featureObject.parentId;
+    RobotColoredPointCloud bodyCloud = body->cloud();
+    RobotColoredPointCloud featureCloud = feature->cloud();
+    featureSurfaceBusy_ = true;
+    featureSurfaceFitPanel_->setOperationBusy(true);
+    updateStatus(tr("正在提取本体点..."));
+
+    auto* watcher = new QFutureWatcher<RobotFeatureSurfaceFitResult>(this);
+    connect(
+        watcher,
+        &QFutureWatcher<RobotFeatureSurfaceFitResult>::finished,
+        this,
+        [this, watcher, poseSource, featureCloudId, distanceMm]() {
+            featureSurfaceBusy_ = false;
+            if (featureSurfaceFitPanel_)
+            {
+                featureSurfaceFitPanel_->setOperationBusy(false);
+            }
+            const RobotFeatureSurfaceFitResult extracted = watcher->result();
+            watcher->deleteLater();
+            if (!featureSurfaceFitPanel_ || !osgViewer_)
+            {
+                return;
+            }
+            featureSurfaceFitPanel_->setResultText(extracted.message);
+            if (!extracted.success)
+            {
+                updateStatus(extracted.message);
+                RV_LOG_WARN(extracted.message);
+                return;
+            }
+            if (!showTintedPointOverlay(
+                    osgViewer_,
+                    QStringLiteral("__bodyyellow__"),
+                    poseSource,
+                    extracted.bodyCloud))
+            {
+                updateStatus(tr("黄色本体点显示失败"));
+                return;
+            }
+            featureSurfaceFitPanel_->markExtractReady(true, featureCloudId, distanceMm);
+            updateStatus(extracted.message);
+            RV_LOG_INFO(extracted.message);
+        });
+    watcher->setFuture(QtConcurrent::run(
+        [bodyCloud = std::move(bodyCloud), featureCloud = std::move(featureCloud), distanceMm]() {
+            RobotFeatureSurfaceFitParams params;
+            params.distanceMm = distanceMm;
+            return RobotFeatureSurfaceFitter::extract(bodyCloud, featureCloud, params);
+        }));
+}
+
+void RobotModelViewerModule::onFeatureSurfaceFitRequested(
+    const QString& featureCloudId,
+    double distanceMm)
+{
+    if (!osgViewer_ || !featureSurfaceFitPanel_ || !dataManager_ || featureSurfaceBusy_)
     {
-        updateStatus(tr("视线显示失败：特征块无效"));
         return;
     }
 
-    const RobotPointCloudFeatureBlock& block = blocks[static_cast<size_t>(blockIndex)];
-    if (block.cloud.empty())
+    const auto feature = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(featureCloudId));
+    const RobotDataObject featureObject = dataManager_->objectById(featureCloudId);
+    const auto body = std::dynamic_pointer_cast<RobotPointCloudModel>(
+        dataManager_->pointCloudModel(featureObject.parentId));
+    if (!feature || !body || !featureObject.isValid())
     {
-        updateStatus(tr("视线显示失败：特征块点云为空"));
+        featureSurfaceFitPanel_->setResultText(tr("请选择挂在点云下的特征点云"));
+        updateStatus(tr("拟合失败：找不到特征点云或其父点云"));
         return;
     }
 
-    osg::ref_ptr<osg::Node> sightNode = buildOsgNodeFromCameraSightLines(block.cloud);
-    if (!sightNode)
+    const QString featureName = feature->name();
+    const QString bodyId = body->id();
+    const QString bodySourcePath = body->sourcePath();
+    RobotColoredPointCloud bodyCloud = body->cloud();
+    RobotColoredPointCloud featureCloud = feature->cloud();
+    featureSurfaceBusy_ = true;
+    featureSurfaceFitPanel_->setOperationBusy(true);
+    updateStatus(tr("正在拟合曲面..."));
+
+    auto* watcher = new QFutureWatcher<RobotFeatureSurfaceFitResult>(this);
+    connect(
+        watcher,
+        &QFutureWatcher<RobotFeatureSurfaceFitResult>::finished,
+        this,
+        [this, watcher, featureName, bodyId, bodySourcePath]() {
+            featureSurfaceBusy_ = false;
+            if (featureSurfaceFitPanel_)
+            {
+                featureSurfaceFitPanel_->setOperationBusy(false);
+            }
+            const RobotFeatureSurfaceFitResult fitResult = watcher->result();
+            watcher->deleteLater();
+            if (!featureSurfaceFitPanel_ || !osgViewer_ || !dataManager_)
+            {
+                return;
+            }
+            if (!fitResult.success || !fitResult.hasFrame)
+            {
+                featureSurfaceFitPanel_->setResultText(fitResult.message);
+                featureSurfaceFitPanel_->markExtractReady(false);
+                updateStatus(fitResult.message);
+                RV_LOG_WARN(fitResult.message);
+                return;
+            }
+
+            RobotOcctQuadraticPatch patch;
+            for (int index = 0; index < 3; ++index)
+            {
+                patch.origin[static_cast<std::size_t>(index)] = fitResult.origin[static_cast<std::size_t>(index)];
+                patch.axisU[static_cast<std::size_t>(index)] = fitResult.axisU[static_cast<std::size_t>(index)];
+                patch.axisV[static_cast<std::size_t>(index)] = fitResult.axisV[static_cast<std::size_t>(index)];
+                patch.axisN[static_cast<std::size_t>(index)] = fitResult.axisN[static_cast<std::size_t>(index)];
+            }
+            patch.coefficients = {
+                fitResult.coefficients[0],
+                fitResult.coefficients[1],
+                fitResult.coefficients[2],
+                fitResult.coefficients[3],
+                fitResult.coefficients[4],
+                fitResult.coefficients[5]};
+            patch.uMin = fitResult.uMin;
+            patch.uMax = fitResult.uMax;
+            patch.vMin = fitResult.vMin;
+            patch.vMax = fitResult.vMax;
+
+            TopoDS_Face face;
+            std::string shapeError;
+            if (!RobotOcctQuadraticSurface::buildFace(patch, face, shapeError))
+            {
+                const QString message = tr("二次曲面建面失败：%1").arg(QString::fromUtf8(shapeError.c_str()));
+                featureSurfaceFitPanel_->setResultText(message);
+                updateStatus(message);
+                RV_LOG_ERROR(message);
+                return;
+            }
+
+            RobotOcctMeshData mesh;
+            if (!RobotOcctModelImporter::tessellateShape(face, mesh, shapeError) || mesh.empty())
+            {
+                const QString message = tr("二次曲面网格化失败：%1").arg(QString::fromUtf8(shapeError.c_str()));
+                featureSurfaceFitPanel_->setResultText(message);
+                updateStatus(message);
+                RV_LOG_ERROR(message);
+                return;
+            }
+
+            const QString surfaceId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            const QString surfaceName = tr("二次曲面 %1").arg(featureName);
+            const auto surfaceModel = robotCreateSceneModel(
+                RobotSceneModelKind::CadMesh,
+                surfaceId,
+                surfaceName,
+                bodySourcePath,
+                RobotBoundingBox3d(),
+                static_cast<int>(mesh.vertices.size() / 3),
+                static_cast<int>(mesh.indices.size() / 3));
+            const QString registeredId = dataManager_->registerSceneModel(surfaceModel, bodyId, true);
+            if (registeredId.isEmpty())
+            {
+                updateStatus(tr("无法登记曲面工件"));
+                return;
+            }
+
+            osg::ref_ptr<osg::Node> sceneNode = buildOsgNodeFromOcctMesh(mesh);
+            RobotOsgModelLoadOptions options;
+            options.modelId = registeredId;
+            options.displayName = dataManager_->objectById(registeredId).name;
+            options.sourcePath = bodySourcePath;
+            options.kind = RobotOsgModelKind::CadMesh;
+            options.vertexCount = static_cast<int>(mesh.vertices.size() / 3);
+            options.triangleCount = static_cast<int>(mesh.indices.size() / 3);
+            options.hasEditableSolid = true;
+            options.skipAutoFrame = true;
+            options.skipContentCentering = true;
+            copyDisplayedModelPose(osgViewer_, bodyId, options);
+            if (!sceneNode || !osgViewer_->displayModel(sceneNode.get(), options))
+            {
+                dataManager_->removeSceneModel(registeredId);
+                updateStatus(tr("曲面工件显示失败"));
+                return;
+            }
+
+            occtWorkspace_.solidStore().registerSolid(
+                registeredId.toStdString(),
+                face,
+                bodySourcePath.toStdString());
+
+            const QString message = tr("%1，已登记为工件").arg(fitResult.message);
+            featureSurfaceFitPanel_->setResultText(message);
+            updateStatus(message);
+            RV_LOG_INFO(message);
+            refreshSceneObjects();
+            refreshFeatureSurfaceCloudList();
+            notifyDirty();
+        });
+    watcher->setFuture(QtConcurrent::run(
+        [bodyCloud = std::move(bodyCloud), featureCloud = std::move(featureCloud), distanceMm]() {
+            RobotFeatureSurfaceFitParams params;
+            params.distanceMm = distanceMm;
+            return RobotFeatureSurfaceFitter::fit(bodyCloud, featureCloud, params);
+        }));
+}
+
+void RobotModelViewerModule::onFeatureSurfaceFitClearRequested()
+{
+    if (osgViewer_)
     {
-        updateStatus(tr("视线显示失败：无法构建视线几何"));
+        clearAllFeatureSurfaceOverlays(osgViewer_);
+    }
+    if (featureSurfaceFitPanel_)
+    {
+        featureSurfaceFitPanel_->markExtractReady(false);
+    }
+    updateStatus(tr("已清除特征曲面拟合显示"));
+}
+
+void RobotModelViewerModule::removeSceneObjectTree(const QString& objectId)
+{
+    if (!dataManager_ || objectId.isEmpty())
+    {
         return;
     }
-
-    const QString overlayId = featureSightOverlayId(cloudModelId);
-    RobotOsgModelLoadOptions options;
-    options.modelId = overlayId;
-    options.displayName = tr("%1 / 特征视线").arg(model->name());
-    options.sourcePath = model->sourcePath();
-    options.kind = RobotOsgModelKind::Unknown;
-    options.skipContentCentering = true;
-    options.skipAutoFrame = true;
-    options.hasInitialPosition = true;
-    options.hasInitialRotation = true;
-
-    const QList<RobotOsgModelInfo> sceneModels = osgViewer_->sceneModels();
-    for (const RobotOsgModelInfo& info : sceneModels)
+    const QList<RobotDataObject> children = dataManager_->childObjects(objectId);
+    for (const RobotDataObject& child : children)
     {
-        if (info.id != model->id())
+        removeSceneObjectTree(child.id);
+    }
+    if (osgViewer_)
+    {
+        removePointCloudDisplayNodes(osgViewer_, dataManager_, objectId);
+        osgViewer_->removeModelById(objectId);
+        occtWorkspace_.solidStore().removeSolid(objectId.toStdString());
+    }
+    dataManager_->removeSceneModel(objectId);
+}
+
+void RobotModelViewerModule::onSceneObjectVisibilityRequested(const QString& objectId, bool visible)
+{
+    if (!dataManager_ || objectId.isEmpty() || objectId == kRobotWorldFloorGridObjectId())
+    {
+        return;
+    }
+    RobotDataObject object = dataManager_->objectById(objectId);
+    if (!object.isValid())
+    {
+        return;
+    }
+    object.metadata.insert(RobotDataMetadataKey::sceneVisible(), visible);
+    dataManager_->upsertObject(object);
+
+    const bool hasNode = osgViewer_ && hasOsgModelId(osgViewer_, objectId);
+    if (visible && !hasNode)
+    {
+        const auto pointCloud = std::dynamic_pointer_cast<RobotPointCloudModel>(
+            dataManager_->pointCloudModel(objectId));
+        if (pointCloud && !pointCloud->cloud().empty() && osgViewer_)
         {
-            continue;
+            const QString poseSource = hasOsgModelId(osgViewer_, object.parentId)
+                ? object.parentId
+                : objectId;
+            RobotOsgModelLoadOptions options;
+            options.modelId = objectId;
+            options.displayName = object.name;
+            options.sourcePath = pointCloud->sourcePath();
+            options.kind = RobotOsgModelKind::PointCloud;
+            options.vertexCount = pointCloud->cloud().pointCount();
+            options.skipAutoFrame = true;
+            options.skipContentCentering = true;
+            copyDisplayedModelPose(osgViewer_, poseSource, options);
+            osgViewer_->displayColoredPointCloud(pointCloud->cloud(), options);
         }
-        options.initialPositionX = info.positionX;
-        options.initialPositionY = info.positionY;
-        options.initialPositionZ = info.positionZ;
-        options.initialRotationX = info.rotationX;
-        options.initialRotationY = info.rotationY;
-        options.initialRotationZ = info.rotationZ;
-        break;
     }
-
-    if (!osgViewer_->displayModel(sightNode.get(), options))
+    else if (osgViewer_)
     {
-        updateStatus(tr("视线显示失败"));
-        RV_LOG_WARN(tr("特征视线显示失败: %1").arg(overlayId));
-        return;
+        const RobotDataObject parent = dataManager_->objectById(object.parentId);
+        const bool featureChild = parent.isValid() && parent.kind == RobotDataKind::PointCloud
+            && object.kind == RobotDataKind::PointCloud;
+        if (!visible && featureChild)
+        {
+            osgViewer_->removeModelById(objectId);
+        }
+        else
+        {
+            osgViewer_->setModelVisible(objectId, visible);
+        }
     }
-
-    updateStatus(
-        tr("已显示特征视线：%1（抽样最多 400 条，相机原点→特征点）")
-            .arg(block.label));
+    updateStatus(visible ? tr("已显示 %1").arg(object.name) : tr("已隐藏 %1").arg(object.name));
 }
 
 void RobotModelViewerModule::clearPointCloudModels()
@@ -1997,6 +2214,7 @@ void RobotModelViewerModule::clearPointCloudModels()
     }
 
     clearAllFeatureSightOverlays(osgViewer_);
+    clearAllFeatureSurfaceOverlays(osgViewer_);
 
     QStringList idsToRemove;
     if (dataManager_)
@@ -2093,7 +2311,7 @@ void RobotModelViewerModule::removeArmDevice(const QString& deviceId)
 void RobotModelViewerModule::displayPoseWaypoint(
     const QString& id,
     const QString& name,
-    const Pose6d& poseMeters,
+    const Pose6d& poseMm,
     const QString& armId)
 {
     if (id.isEmpty() || !osgViewer_)
@@ -2103,7 +2321,7 @@ void RobotModelViewerModule::displayPoseWaypoint(
 
     setViewportDisplayMode(ViewportDisplayMode::Osg);
     osgViewer_->setActive(true);
-    if (!osgViewer_->displayPoseWaypoint(id, name, poseMeters, armId))
+    if (!osgViewer_->displayPoseWaypoint(id, name, poseMm, armId))
     {
         RV_LOG_ERROR(tr("点位显示失败: %1").arg(name));
         return;
@@ -2112,7 +2330,55 @@ void RobotModelViewerModule::displayPoseWaypoint(
     osgViewer_->selectModelById(id);
 }
 
-void RobotModelViewerModule::setPolishingPathPreview(const std::vector<Pose6d>& posesMeters)
+void RobotModelViewerModule::displayPoseWaypoints(const std::vector<RobotPoseWaypointData>& waypoints)
+{
+    if (!osgViewer_ || waypoints.empty())
+    {
+        return;
+    }
+
+    std::vector<QString> ids;
+    std::vector<QString> names;
+    std::vector<Pose6d> poses;
+    ids.reserve(waypoints.size());
+    names.reserve(waypoints.size());
+    poses.reserve(waypoints.size());
+    QString armId;
+    for (const RobotPoseWaypointData& waypoint : waypoints)
+    {
+        ids.push_back(waypoint.id);
+        names.push_back(waypoint.name);
+        poses.push_back(waypoint.poseMm);
+        if (armId.isEmpty())
+        {
+            armId = waypoint.armId;
+        }
+    }
+
+    setViewportDisplayMode(ViewportDisplayMode::Osg);
+    osgViewer_->setActive(true);
+    osgViewer_->displayPoseWaypoints(ids, names, poses, armId);
+    if (!ids.empty())
+    {
+        osgViewer_->selectModelById(ids.back());
+    }
+}
+
+void RobotModelViewerModule::removePoseWaypoints(const std::vector<QString>& ids)
+{
+    if (!osgViewer_ || ids.empty())
+    {
+        return;
+    }
+    osgViewer_->removePoseWaypoints(ids);
+}
+
+void RobotModelViewerModule::setPolishingPathPreview(
+    const std::vector<Pose6d>& posesMm,
+    bool showAxisX,
+    bool showAxisY,
+    bool showAxisZ,
+    bool showPathLines)
 {
     if (!osgViewer_)
     {
@@ -2120,7 +2386,7 @@ void RobotModelViewerModule::setPolishingPathPreview(const std::vector<Pose6d>& 
     }
     setViewportDisplayMode(ViewportDisplayMode::Osg);
     osgViewer_->setActive(true);
-    osgViewer_->setPolishingPathPreview(posesMeters);
+    osgViewer_->setPolishingPathPreview(posesMm, showAxisX, showAxisY, showAxisZ, showPathLines);
 }
 
 void RobotModelViewerModule::clearPolishingPathPreview()
@@ -2275,6 +2541,11 @@ void RobotModelViewerModule::clearArmFrameAxes(const QString& armId)
 
 void RobotModelViewerModule::importCadModel()
 {
+    if (importInProgress_)
+    {
+        return;
+    }
+
     const QString filter = QString::fromStdString(RobotOcctModelImporter::supportedFormatsFilter());
     const QString filePath = QFileDialog::getOpenFileName(
         this,
@@ -2286,101 +2557,144 @@ void RobotModelViewerModule::importCadModel()
         return;
     }
 
-    RobotImportProgressDialog progress(this, tr("导入 CAD 模型"));
-    progress.setStage(0, 4, tr("正在读取 CAD 文件…\n%1").arg(QFileInfo(filePath).fileName()));
-
-    RobotOcctMeshData mesh;
-    TopoDS_Shape shape;
-    bool hasBrepSolid = false;
-    std::string errorMessage;
-    if (!RobotOcctModelImporter::importCadWithSolid(
-            filePath.toStdString(), mesh, shape, hasBrepSolid, errorMessage))
+    struct CadImportPayload
     {
-        progress.finish();
-        QMessageBox::warning(
-            this,
-            tr("导入失败"),
-            tr("无法导入 CAD 模型:\n%1\n\n%2")
-                .arg(filePath, QString::fromUtf8(errorMessage.c_str())));
-        RV_LOG_ERROR(tr("CAD 模型导入失败: %1 - %2")
-            .arg(filePath, QString::fromUtf8(errorMessage.c_str())));
-        return;
-    }
+        bool ok = false;
+        std::string error;
+        RobotOcctMeshData mesh;
+        TopoDS_Shape shape;
+        bool hasBrepSolid = false;
+    };
 
-    progress.setStage(1, 4, tr("正在构建显示网格…"));
-    osg::ref_ptr<osg::Node> sceneNode = buildOsgNodeFromOcctMesh(mesh);
+    importInProgress_ = true;
+    importProgress_ = new RobotImportProgressDialog(this, tr("导入 CAD 模型"));
+    importProgress_->setStage(0, 2, tr("正在读取 CAD 文件…\n%1").arg(QFileInfo(filePath).fileName()));
 
-    progress.setStage(2, 4, tr("正在注册场景对象…"));
-    QString objectId;
-    QString displayName = QFileInfo(filePath).fileName();
-    if (dataManager_)
-    {
-        objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        const auto backendModel = robotCreateSceneModel(
-            RobotSceneModelKind::CadMesh,
-            objectId,
-            displayName,
-            filePath,
-            RobotBoundingBox3d(),
-            static_cast<int>(mesh.vertices.size() / 3),
-            static_cast<int>(mesh.indices.size() / 3));
-        objectId = dataManager_->registerSceneModel(
-            backendModel,
-            QString::fromLatin1(kDataBackendSceneId),
-            true);
-        displayName = dataManager_->objectById(objectId).name;
-    }
+    auto* watcher = new QFutureWatcher<std::shared_ptr<CadImportPayload>>(this);
+    connect(
+        watcher,
+        &QFutureWatcher<std::shared_ptr<CadImportPayload>>::finished,
+        this,
+        [this, watcher, filePath]() {
+            const std::shared_ptr<CadImportPayload> payload = watcher->result();
+            watcher->deleteLater();
+            if (!payload || !payload->ok)
+            {
+                const QString errorText = payload
+                    ? QString::fromUtf8(payload->error.c_str())
+                    : tr("读取失败");
+                finishImportProgress();
+                QMessageBox::warning(
+                    this,
+                    tr("导入失败"),
+                    tr("无法导入 CAD 模型:\n%1\n\n%2").arg(filePath, errorText));
+                RV_LOG_ERROR(tr("CAD 模型导入失败: %1 - %2").arg(filePath, errorText));
+                return;
+            }
 
-    RobotOsgModelLoadOptions options;
-    options.modelId = objectId;
-    options.displayName = displayName;
-    options.sourcePath = filePath;
-    options.kind = RobotOsgModelKind::CadMesh;
-    options.vertexCount = static_cast<int>(mesh.vertices.size() / 3);
-    options.triangleCount = static_cast<int>(mesh.indices.size() / 3);
-    options.hasEditableSolid = hasBrepSolid;
+            if (importProgress_)
+            {
+                importProgress_->setStage(1, 2, tr("正在显示到三维场景…"));
+            }
 
-    progress.setStage(3, 4, tr("正在显示到三维场景…"));
-    if (!sceneNode || !osgViewer_->displayModel(sceneNode, options))
-    {
-        if (dataManager_ && !objectId.isEmpty())
+            osg::ref_ptr<osg::Node> sceneNode = buildOsgNodeFromOcctMesh(payload->mesh);
+            QString objectId;
+            QString displayName = QFileInfo(filePath).fileName();
+            if (dataManager_)
+            {
+                objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                const auto backendModel = robotCreateSceneModel(
+                    RobotSceneModelKind::CadMesh,
+                    objectId,
+                    displayName,
+                    filePath,
+                    RobotBoundingBox3d(),
+                    static_cast<int>(payload->mesh.vertices.size() / 3),
+                    static_cast<int>(payload->mesh.indices.size() / 3));
+                objectId = dataManager_->registerSceneModel(
+                    backendModel,
+                    QString::fromLatin1(kDataBackendSceneId),
+                    true);
+                displayName = dataManager_->objectById(objectId).name;
+            }
+
+            RobotOsgModelLoadOptions options;
+            options.modelId = objectId;
+            options.displayName = displayName;
+            options.sourcePath = filePath;
+            options.kind = RobotOsgModelKind::CadMesh;
+            options.vertexCount = static_cast<int>(payload->mesh.vertices.size() / 3);
+            options.triangleCount = static_cast<int>(payload->mesh.indices.size() / 3);
+            options.hasEditableSolid = payload->hasBrepSolid || !payload->shape.IsNull();
+
+            if (!sceneNode || !osgViewer_ || !osgViewer_->displayModel(sceneNode, options))
+            {
+                if (dataManager_ && !objectId.isEmpty())
+                {
+                    dataManager_->removeSceneModel(objectId);
+                }
+                finishImportProgress();
+                QMessageBox::warning(this, tr("导入失败"), tr("无法显示 CAD 模型:\n%1").arg(filePath));
+                RV_LOG_ERROR(tr("CAD 模型显示失败: %1").arg(filePath));
+                return;
+            }
+
+            if (!payload->shape.IsNull() && !objectId.isEmpty())
+            {
+                occtWorkspace_.solidStore().registerSolid(
+                    objectId.toStdString(),
+                    payload->shape,
+                    filePath.toStdString());
+            }
+
+            refreshSceneObjects();
+            const int vertexCount = static_cast<int>(payload->mesh.vertices.size() / 3);
+            const int triangleCount = static_cast<int>(payload->mesh.indices.size() / 3);
+            finishImportProgress();
+            RV_LOG_INFO(tr("已导入 CAD 模型: %1 (顶点 %2, 三角面 %3)")
+                .arg(displayName)
+                .arg(vertexCount)
+                .arg(triangleCount));
+            updateStatus(tr("已导入 CAD 模型: %1").arg(displayName));
+            notifyDirty();
+        });
+
+    watcher->setFuture(QtConcurrent::run([filePath]() {
+        auto payload = std::make_shared<CadImportPayload>();
+        payload->ok = RobotOcctModelImporter::importCadWithSolid(
+            filePath.toStdString(),
+            payload->mesh,
+            payload->shape,
+            payload->hasBrepSolid,
+            payload->error);
+        if (payload->ok && !payload->hasBrepSolid)
         {
-            dataManager_->removeSceneModel(objectId);
+            std::string wrapError;
+            RobotOcctShapeSerializer::shapeFromMesh(payload->mesh, payload->shape, wrapError);
         }
-        progress.finish();
-        QMessageBox::warning(this, tr("导入失败"), tr("无法显示 CAD 模型:\n%1").arg(filePath));
-        RV_LOG_ERROR(tr("CAD 模型显示失败: %1").arg(filePath));
-        return;
-    }
+        return payload;
+    }));
+}
 
-    // STL/OBJ 没有精确 B-Rep，把三角网格包成 OCCT 面一并入库，
-    // 这样工程保存时所有 CAD 对象都能走同一条 BinTools 序列化通道。
-    if (!hasBrepSolid)
+void RobotModelViewerModule::finishImportProgress()
+{
+    if (importProgress_)
     {
-        std::string wrapError;
-        RobotOcctShapeSerializer::shapeFromMesh(mesh, shape, wrapError);
+        importProgress_->finish();
+        delete importProgress_;
+        importProgress_ = nullptr;
     }
-    if (!shape.IsNull() && !objectId.isEmpty())
-    {
-        occtWorkspace_.solidStore().registerSolid(
-            objectId.toStdString(),
-            shape,
-            filePath.toStdString());
-    }
-
-    refreshSceneObjects();
-    progress.finish();
-    RV_LOG_INFO(tr("已导入 CAD 模型: %1 (顶点 %2, 三角面 %3)")
-        .arg(displayName)
-        .arg(mesh.vertices.size() / 3)
-        .arg(mesh.indices.size() / 3));
-    updateStatus(tr("已导入 CAD 模型: %1").arg(displayName));
-    notifyDirty();
+    importInProgress_ = false;
 }
 
 void RobotModelViewerModule::syncSceneModelsToBackend()
 {
     refreshSceneObjects();
+}
+
+QHash<QString, RobotTransform3d> RobotModelViewerModule::modelShapeToWorldSceneMm() const
+{
+    return osgViewer_ ? osgViewer_->modelShapeToWorldSceneMm() : QHash<QString, RobotTransform3d>();
 }
 
 void RobotModelViewerModule::refreshSceneObjects()
@@ -2498,15 +2812,9 @@ void RobotModelViewerModule::onSceneObjectDeleteRequested(const QString& objectI
         return;
     }
 
-    // 点云删除时一并清掉特征法向叠加层；CAD 等走 removeModelById。
-    removePointCloudDisplayNodes(osgViewer_, dataManager_, objectId);
-    osgViewer_->removeModelById(objectId);
-    if (dataManager_)
-    {
-        dataManager_->removeSceneModel(objectId);
-    }
+    removeSceneObjectTree(objectId);
     refreshSceneObjects();
-    refreshTrajectoryPlanningCloudList();
+    refreshFeatureSurfaceCloudList();
     notifyDirty();
 }
 
@@ -2517,11 +2825,20 @@ void RobotModelViewerModule::onClearSceneRequested()
         return;
     }
 
-    osgViewer_->clearScene();
     if (dataManager_)
     {
-        dataManager_->clearSceneModels(QString::fromLatin1(kDataBackendSceneId));
+        const QList<RobotDataObject> children =
+            dataManager_->childObjects(QString::fromLatin1(kDataBackendSceneId));
+        for (const RobotDataObject& child : children)
+        {
+            if (child.id == kRobotWorldFloorGridObjectId())
+            {
+                continue;
+            }
+            removeSceneObjectTree(child.id);
+        }
     }
+    osgViewer_->clearScene();
     refreshSceneObjects();
     notifyDirty();
 }
@@ -2841,7 +3158,7 @@ bool RobotModelViewerModule::loadFromProject(RobotJunProjectReader& reader, QStr
     }
 
     refreshSceneObjects();
-    refreshTrajectoryPlanningCloudList();
+    refreshFeatureSurfaceCloudList();
     RV_LOG_INFO(tr("已从工程恢复 %1 个场景对象").arg(restored));
     return true;
 }
@@ -2863,7 +3180,7 @@ void RobotModelViewerModule::resetProjectData()
     }
     occtWorkspace_.clear();
     refreshSceneObjects();
-    refreshTrajectoryPlanningCloudList();
+    refreshFeatureSurfaceCloudList();
 }
 
 bool RobotModelViewerModule::restoreProjectPointCloud(
@@ -2895,7 +3212,7 @@ bool RobotModelViewerModule::restoreProjectPointCloud(
 
     RobotColoredPointCloud cloud;
     QString loadError;
-    if (!RobotPlyPointCloudLoader::loadFromData(plyData, cloud, loadError))
+    if (!RobotPlyPointCloudLoader::loadFromData(plyData, cloud, loadError, true))
     {
         errorMessage = tr("解析点云 %1 失败：%2").arg(name, loadError);
         return false;

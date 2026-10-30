@@ -6,51 +6,57 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\core">
-      <UniqueIdentifier>0DF98440-F7BB-42E2-A732-74EE8DDCF228</UniqueIdentifier>
+      <UniqueIdentifier>0F7C6425-02D5-420F-8362-53C5BB7C8BBC</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\filter">
-      <UniqueIdentifier>4A1DF843-51D7-4DB2-9D07-782F880483D3</UniqueIdentifier>
+      <UniqueIdentifier>EACD171D-9BBC-4DFF-A1F3-79AA0168DE07</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\model">
-      <UniqueIdentifier>F7DBC9D7-17B3-40E8-86F8-7D8C01682082</UniqueIdentifier>
+      <UniqueIdentifier>442BD012-3B64-4B14-A04A-0E75A373ECB3</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\planning">
-      <UniqueIdentifier>39949E4E-F513-442D-AB70-2C062D8ACD20</UniqueIdentifier>
+      <UniqueIdentifier>FBCC48DF-0EB7-4434-9FCF-E369CE117302</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\registration">
-      <UniqueIdentifier>67DC7EFE-E3F7-4806-A5B0-437EC0836787</UniqueIdentifier>
+      <UniqueIdentifier>C014BF64-1AFC-4FF3-B766-49E64B5792A8</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\segmentation">
-      <UniqueIdentifier>AEC373A1-4E83-4C69-B9A7-DBD1760D2785</UniqueIdentifier>
+      <UniqueIdentifier>B82F7983-7113-49C0-AF6E-1261E799F34F</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\vision">
-      <UniqueIdentifier>D572E746-8F87-4834-AD54-139F146D7F88</UniqueIdentifier>
+      <UniqueIdentifier>AF632ADE-9D43-4225-BD3A-B81B54D8845F</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>CC07A256-BA97-4E95-AE56-DED57C8A1115</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source Files\filter">
-      <UniqueIdentifier>0A2E1091-F3F3-4AF3-AB7E-F5B85CF6E948</UniqueIdentifier>
+      <UniqueIdentifier>57EEAF55-EBD2-4288-9F9A-9C545CC1E99A</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\model">
-      <UniqueIdentifier>DE98CE4D-4C6F-4F63-A1B7-F6332536A348</UniqueIdentifier>
+      <UniqueIdentifier>4F60CE71-3DF4-41CD-9F13-CDA057C1CEA7</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\planning">
-      <UniqueIdentifier>1CE38866-B3C1-41DE-96F3-D83EF8407789</UniqueIdentifier>
+      <UniqueIdentifier>051E0890-A456-480C-81CA-16A84B3FAC1B</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\registration">
-      <UniqueIdentifier>A549C72F-E0AC-40F1-9122-DDE9606385E8</UniqueIdentifier>
+      <UniqueIdentifier>D761EC9F-4821-46A4-B0B0-C9E1E55C9D41</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\segmentation">
-      <UniqueIdentifier>CAD4AE70-9B15-4B09-9410-CFC5E8F4D7F2</UniqueIdentifier>
+      <UniqueIdentifier>2DE54E06-CB30-4B1D-B75A-6B57D54E9436</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\vision">
-      <UniqueIdentifier>10269723-DA5C-4A2F-8D2C-20B2A45D2C67</UniqueIdentifier>
+      <UniqueIdentifier>4B4FE2A2-2010-447E-99AE-689F274772D6</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="inc\core\RobotColoredPointCloud.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\core\RobotPointCloudRigidTransform.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="inc\filter\RobotPointCloudFilter.h">
@@ -63,6 +69,9 @@
       <Filter>Header Files\model</Filter>
     </ClInclude>
     <ClInclude Include="inc\planning\RobotFeatureRelativeHeightEstimator.h">
+      <Filter>Header Files\planning</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\planning\RobotFeatureSurfaceFitter.h">
       <Filter>Header Files\planning</Filter>
     </ClInclude>
     <ClInclude Include="inc\planning\RobotPointCloudNormalEstimator.h">
@@ -88,6 +97,9 @@
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\core\RobotPointCloudRigidTransform.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
     <ClCompile Include="src\filter\RobotPointCloudFilter.cpp">
       <Filter>Source Files\filter</Filter>
     </ClCompile>
@@ -95,6 +107,9 @@
       <Filter>Source Files\model</Filter>
     </ClCompile>
     <ClCompile Include="src\planning\RobotFeatureRelativeHeightEstimator.cpp">
+      <Filter>Source Files\planning</Filter>
+    </ClCompile>
+    <ClCompile Include="src\planning\RobotFeatureSurfaceFitter.cpp">
       <Filter>Source Files\planning</Filter>
     </ClCompile>
     <ClCompile Include="src\planning\RobotPointCloudNormalEstimator.cpp">

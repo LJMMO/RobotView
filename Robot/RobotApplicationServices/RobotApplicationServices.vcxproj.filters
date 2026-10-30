@@ -6,17 +6,26 @@
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
     </Filter>
     <Filter Include="Header Files\services">
-      <UniqueIdentifier>157EABFD-0A1C-48A1-8531-BFBE0713A0CD</UniqueIdentifier>
+      <UniqueIdentifier>19472213-B64D-404C-801F-DDB1B6FF9937</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>qml;cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="Source Files\services">
-      <UniqueIdentifier>788DF96D-7788-4A6E-9CCF-5E7B38195A29</UniqueIdentifier>
+      <UniqueIdentifier>3BBEFFBD-8282-45CF-81E2-2CC783C4A3DD</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="inc\RobotApplicationState.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\RobotExport.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\RobotRegisterApplicationHandlers.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="inc\services\RobotArmService.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -32,16 +41,10 @@
     <ClInclude Include="inc\services\RobotProgramService.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
-    <ClInclude Include="inc\services\RobotSimulationService.h">
-      <Filter>Header Files\services</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\services\RobotWaypointService.h">
-      <Filter>Header Files\services</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\RobotApplicationState.h">
-      <Filter>Header Files\services</Filter>
-    </ClInclude>
     <ClInclude Include="inc\services\RobotSceneService.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="inc\services\RobotSimulationService.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="inc\services\RobotTpStrategyService.h">
@@ -50,15 +53,18 @@
     <ClInclude Include="inc\services\RobotViewportService.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
-    <ClInclude Include="inc\RobotExport.h">
-      <Filter>Header Files\services</Filter>
-    </ClInclude>
-    <ClInclude Include="inc\RobotRegisterApplicationHandlers.h">
+    <ClInclude Include="inc\services\RobotWaypointService.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\RobotApplicationState.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\RobotDllMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\RobotRegisterApplicationHandlers.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\services\RobotArmService.cpp">
@@ -76,20 +82,15 @@
     <ClCompile Include="src\services\RobotProgramService.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
-    <ClCompile Include="src\services\RobotSimulationService.cpp">
-      <Filter>Source Files\services</Filter>
-    </ClCompile>
-    <ClCompile Include="src\RobotApplicationState.cpp">
-      <Filter>Source Files\services</Filter>
-    </ClCompile>
     <ClCompile Include="src\services\RobotSceneService.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\RobotSimulationService.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\RobotViewportService.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
-    <ClCompile Include="src\RobotRegisterApplicationHandlers.cpp">
-      <Filter>Source Files\services</Filter>
-    </ClCompile>
   </ItemGroup>
 </Project>
+

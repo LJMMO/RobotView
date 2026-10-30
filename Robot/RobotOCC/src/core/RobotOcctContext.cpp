@@ -1,4 +1,4 @@
-#include "core/RobotOcctContext.h"
+﻿#include "core/RobotOcctContext.h"
 
 #include <Standard_Version.hxx>
 

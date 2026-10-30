@@ -1,4 +1,4 @@
-#include "io/RobotUrdfMeshScale.h"
+﻿#include "io/RobotUrdfMeshScale.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -9,13 +9,6 @@
 
 namespace RobotUrdfMeshScale
 {
-    bool isDefaultMeshScale(const std::array<double, 3>& scale)
-    {
-        return std::abs(scale[0] - 1.0) < 1.0e-6 &&
-               std::abs(scale[1] - 1.0) < 1.0e-6 &&
-               std::abs(scale[2] - 1.0) < 1.0e-6;
-    }
-
     double probeObjMaxAbsCoordinate(const QString& meshPath)
     {
         if (meshPath.isEmpty() || !QFileInfo::exists(meshPath))
@@ -63,14 +56,14 @@ namespace RobotUrdfMeshScale
         return maxAbs;
     }
 
-    std::array<double, 3> resolveMeshScaleToUrdfMeters(const RobotArmLinkVisual& visual)
+    std::array<double, 3> resolveMeshScaleToMm(const RobotArmLinkVisual& visual)
     {
         if (!visual.hasMesh || visual.meshPath.isEmpty())
         {
             return {1.0, 1.0, 1.0};
         }
 
-        if (!isDefaultMeshScale(visual.meshScale))
+        if (visual.meshScaleSpecified)
         {
             return visual.meshScale;
         }
@@ -78,19 +71,20 @@ namespace RobotUrdfMeshScale
         const double maxAbs = probeObjMaxAbsCoordinate(visual.meshPath);
         if (maxAbs > 10.0)
         {
-            return {kMillimeterToUrdfMeter, kMillimeterToUrdfMeter, kMillimeterToUrdfMeter};
+            return {1.0, 1.0, 1.0};
         }
 
-        return {1.0, 1.0, 1.0};
+        return {1000.0, 1000.0, 1000.0};
     }
 
     void resolveLinkVisualMeshScale(RobotArmLinkVisual& visual)
     {
-        if (!visual.hasMesh || visual.meshPath.isEmpty())
+        if (!visual.hasMesh || visual.meshPath.isEmpty() || visual.meshScaleSpecified)
         {
             return;
         }
 
-        visual.meshScale = resolveMeshScaleToUrdfMeters(visual);
+        visual.meshScale = resolveMeshScaleToMm(visual);
+        visual.meshScaleSpecified = true;
     }
 }

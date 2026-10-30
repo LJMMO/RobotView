@@ -1,4 +1,4 @@
-#include "msg/RobotMessageMailbox.h"
+﻿#include "msg/RobotMessageMailbox.h"
 
 #include "msg/RobotMessageBus.h"
 
@@ -10,7 +10,7 @@
 
 namespace
 {
-    // 一次唤醒最多取这么多条，避免单批过大把 GUI 线程占满一整帧�?
+    // 一次唤醒最多取这么多条，避免单批过大把 GUI 线程占满一整帧。
     constexpr size_t kDrainChunk = 256;
 }
 
@@ -46,7 +46,7 @@ void RobotMessageMailbox::post(quint64 subscriptionId, const RobotMessageEnvelop
     impl_->queue.enqueue(std::move(item));
     pending_.fetch_add(1, std::memory_order_relaxed);
 
-    // 唤醒事件只在「无待处理唤醒」时投一个，之后的消息搭同一�?drain 的便车�?
+    // 唤醒事件只在「无待处理唤醒」时投一个，之后的消息搭同一次drain 的便车。
     if (!wakeupPending_.exchange(true, std::memory_order_acq_rel))
     {
         QMetaObject::invokeMethod(this, "drain", Qt::QueuedConnection);
@@ -61,7 +61,7 @@ int RobotMessageMailbox::pendingCount() const
 void RobotMessageMailbox::drain()
 {
     ++wakeupCount_;
-    // 先清标志再取空：清标志之后入队的消息会投新的唤醒事件，不会被漏掉�?
+    // 先清标志再取空：清标志之后入队的消息会投新的唤醒事件，不会被漏掉。
     wakeupPending_.store(false, std::memory_order_release);
 
     std::array<Impl::Item, kDrainChunk> batch;

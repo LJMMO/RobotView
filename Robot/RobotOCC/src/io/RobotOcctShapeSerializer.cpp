@@ -1,4 +1,4 @@
-#include "io/RobotOcctShapeSerializer.h"
+﻿#include "io/RobotOcctShapeSerializer.h"
 
 #include "io/RobotOcctModelImporter.h"
 

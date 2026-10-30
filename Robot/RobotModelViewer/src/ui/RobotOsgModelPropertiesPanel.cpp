@@ -1,6 +1,8 @@
-#include "ui/RobotOsgModelPropertiesPanel.h"
+﻿#include "ui/RobotOsgModelPropertiesPanel.h"
 
+#include "ui/RobotAppTheme.h"
 #include "ui/RobotPropertyPageIds.h"
+#include "ui/properties/RobotPropertyFormUtils.h"
 #include "ui/properties/RobotPropertyPage.h"
 #include "ui/properties/RobotPropertyPageRegistry.h"
 
@@ -17,7 +19,7 @@ RobotOsgModelPropertiesPanel::RobotOsgModelPropertiesPanel(QWidget* parent)
     rootLayout->setSpacing(10);
 
     titleLabel_ = new QLabel(tr("属性"), this);
-    titleLabel_->setStyleSheet(QStringLiteral("font-size: 15px; font-weight: 600; color: #202124;"));
+    titleLabel_->setProperty("propertyTitle", true);
     rootLayout->addWidget(titleLabel_);
 
     pageStack_ = new QStackedWidget(this);
@@ -25,6 +27,26 @@ RobotOsgModelPropertiesPanel::RobotOsgModelPropertiesPanel(QWidget* parent)
 
     ensurePage(RobotPropertyPageIds::Empty);
     clearSelection();
+    applyTheme();
+}
+
+void RobotOsgModelPropertiesPanel::applyTheme()
+{
+    const RobotAppTheme::ThemeColors colors = RobotAppTheme::colorsFor(RobotAppTheme::currentTheme());
+    const QString textColor = RobotAppTheme::currentTheme() == RobotAppTheme::ThemeId::Black
+        ? QStringLiteral("#ffffff")
+        : colors.primaryText;
+    setStyleSheet(QStringLiteral(
+        "QLabel, QCheckBox, QRadioButton, QGroupBox, QGroupBox::title,"
+        "QDoubleSpinBox, QSpinBox, QLineEdit, QComboBox {"
+        "  color: %1;"
+        "  background: transparent;"
+        "}"
+        "QDoubleSpinBox, QSpinBox, QLineEdit, QComboBox {"
+        "  background: %2;"
+        "}")
+        .arg(textColor, colors.inputBackground));
+    RobotPropertyFormUtils::applyPropertyTextColors(this);
 }
 
 void RobotOsgModelPropertiesPanel::applyPropertyMutation(const RobotPropertyPayload& payload)
@@ -70,6 +92,7 @@ RobotPropertyPage* RobotOsgModelPropertiesPanel::ensurePage(const QString& pageI
     }
 
     pageStack_->addWidget(page);
+    RobotPropertyFormUtils::applyPropertyTextColors(page);
     connect(page, &RobotPropertyPage::previewChanged, this, &RobotOsgModelPropertiesPanel::propertyPreviewChanged);
     connect(page, &RobotPropertyPage::committed, this, &RobotOsgModelPropertiesPanel::propertyCommitted);
     pageCache_.insert(pageId, page);

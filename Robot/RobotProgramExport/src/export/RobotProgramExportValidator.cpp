@@ -1,4 +1,4 @@
-#include "export/RobotProgramExportValidator.h"
+﻿#include "export/RobotProgramExportValidator.h"
 
 #include "app/RobotAppPaths.h"
 #include "export/RobotPostProcessorCatalog.h"
