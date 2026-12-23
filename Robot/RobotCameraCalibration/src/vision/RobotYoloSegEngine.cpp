@@ -120,6 +120,8 @@ namespace
 
         cv::Mat annotated = bgrImage.clone();
         cv::Mat overlay = cv::Mat::zeros(bgrImage.size(), CV_8UC3);
+        std::vector<RobotBgrTextLabel> textLabels;
+        textLabels.reserve(detections.size());
 
         for (const RobotYoloSegDetection& detection : detections)
         {
@@ -132,21 +134,18 @@ namespace
             if (detection.box.width > 0 && detection.box.height > 0)
             {
                 cv::rectangle(annotated, detection.box, color, 2);
+                RobotBgrTextLabel textLabel;
+                textLabel.text = detection.className + QStringLiteral(" ") +
+                    QString::number(detection.confidence, 'f', 2);
+                textLabel.x = detection.box.x;
+                textLabel.y = std::max(0, detection.box.y - 5);
+                textLabel.bgrColor = color;
+                textLabels.push_back(std::move(textLabel));
             }
-
-            const std::string label = detection.className.toStdString() + " " +
-                cv::format("%.2f", detection.confidence);
-            cv::putText(
-                annotated,
-                label,
-                cv::Point(detection.box.x, std::max(0, detection.box.y - 5)),
-                cv::FONT_HERSHEY_SIMPLEX,
-                0.6,
-                color,
-                2);
         }
 
         cv::addWeighted(annotated, 0.65, overlay, 0.35, 0.0, annotatedBgr);
+        RobotColorImageLoader::drawUtf8LabelsOnBgr(annotatedBgr, textLabels);
     }
 
     QStringList fallbackClassNames(int classCount)

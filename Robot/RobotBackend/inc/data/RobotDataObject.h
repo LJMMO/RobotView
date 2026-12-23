@@ -62,6 +62,7 @@ inline QString dockVisible() { return QStringLiteral("dockVisible"); }
 inline QString dockPinned() { return QStringLiteral("dockPinned"); }
 inline QString dockWidgetObjectName() { return QStringLiteral("dockWidgetObjectName"); }
 inline QString sceneVisible() { return QStringLiteral("sceneVisible"); }
+inline QString quadraticSurface() { return QStringLiteral("quadraticSurface"); }
 }
 
 #endif // _ROBOTBACKEND_DATA_OBJECT_H_

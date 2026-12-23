@@ -12,6 +12,8 @@
 
 #include <QString>
 
+#include <QStringList>
+
 #include <QVector>
 
 
@@ -203,6 +205,10 @@ public:
     void applyTheme();
 
     void applyAppSettings();
+
+    void applyAlwaysVisibleInterfaces();
+
+    QStringList viewerLeftDockTitles() const;
 
     void saveSettings();
 

@@ -53,6 +53,8 @@ public:
     void applyUiSettings(const RobotCameraIntrinsics& intrinsics, double depthScale);
     /// 由模块在文件夹扫描完成后更新多图模式摘要。
     void setFolderScanResult(const QString& folderPath, int rgbCount, int pairedCount);
+    /// 恢复工程时切换单图/多图，不触发重新扫描。
+    void restoreInputMode(InputMode mode);
     /// 由模块在切换多图索引时同步深度图路径（不弹出文件对话框）。
     bool setSelectedDepthPath(const QString& filePath);
     /// 若默认测试 RGB/深度图存在则自动选中（对话框起始目录也指向该目录）。

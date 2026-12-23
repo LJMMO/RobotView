@@ -86,6 +86,12 @@ public:
 
     void stopFeatureSelection();
 
+    QJsonObject exportProjectState() const;
+
+    void importProjectState(const QJsonObject& state);
+
+    void clearProjectState();
+
 
 
 signals:

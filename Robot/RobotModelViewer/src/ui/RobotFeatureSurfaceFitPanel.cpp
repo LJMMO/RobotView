@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -34,6 +35,26 @@ bool parentIsPointCloud(RobotDataManager* manager, const QString& objectId)
     const RobotDataObject parent = manager->objectById(object.parentId);
     return parent.isValid() && parent.kind == RobotDataKind::PointCloud;
 }
+
+QTreeWidgetItem* findCloudItem(QTreeWidgetItem* item, const QString& modelId)
+{
+    if (!item || modelId.isEmpty())
+    {
+        return nullptr;
+    }
+    if (item->data(0, kRoleModelId).toString() == modelId)
+    {
+        return item;
+    }
+    for (int index = 0; index < item->childCount(); ++index)
+    {
+        if (QTreeWidgetItem* found = findCloudItem(item->child(index), modelId))
+        {
+            return found;
+        }
+    }
+    return nullptr;
+}
 }
 
 RobotFeatureSurfaceFitPanel::RobotFeatureSurfaceFitPanel(QWidget* parent)
@@ -50,7 +71,7 @@ RobotFeatureSurfaceFitPanel::RobotFeatureSurfaceFitPanel(QWidget* parent)
     root->addWidget(title);
 
     auto* tip = new QLabel(
-        tr("选择特征点云后会以蓝色标出。先按距离提取周围本体点（黄色），再拟合二次曲面。"),
+        tr("选择特征点云后会以蓝色标出。提取会在该特征下生成「名称-距离mm」点云。拟合时先连成三角网格，去掉飞点和大残差点，再得到弯曲的二次曲面。"),
         this);
     tip->setWordWrap(true);
     tip->setStyleSheet(QStringLiteral("color: #666;"));
@@ -165,8 +186,8 @@ void RobotFeatureSurfaceFitPanel::refreshPointCloudList()
         return;
     }
     const QString previousId = currentSelection().modelId;
+    const QSignalBlocker blocker(cloudTree_);
     cloudTree_->clear();
-    invalidateExtract();
     if (!dataManager_)
     {
         setStatus(tr("数据管理器未就绪"));
@@ -219,8 +240,25 @@ void RobotFeatureSurfaceFitPanel::refreshPointCloudList()
     {
         setStatus(tr("已列出 %1 个点云，请选择特征点云").arg(rootCount));
     }
+
+    if (!previousId.isEmpty())
+    {
+        for (int index = 0; index < cloudTree_->topLevelItemCount(); ++index)
+        {
+            if (QTreeWidgetItem* item = findCloudItem(cloudTree_->topLevelItem(index), previousId))
+            {
+                cloudTree_->setCurrentItem(item);
+                break;
+            }
+        }
+    }
+    if (currentSelection().modelId != extractedFeatureId_)
+    {
+        invalidateExtract();
+    }
     updateActionButtons();
-    Q_EMIT selectionChanged(previousId.isEmpty() ? QString() : QString());
+    const Selection selection = currentSelection();
+    Q_EMIT selectionChanged(selection.valid ? selection.modelId : QString());
 }
 
 void RobotFeatureSurfaceFitPanel::onRefreshClicked()
@@ -263,8 +301,11 @@ void RobotFeatureSurfaceFitPanel::onClearClicked()
 
 void RobotFeatureSurfaceFitPanel::onCloudTreeSelectionChanged()
 {
-    invalidateExtract();
     const Selection selection = currentSelection();
+    if (!extractReady_ || selection.modelId != extractedFeatureId_)
+    {
+        invalidateExtract();
+    }
     if (!selection.valid)
     {
         setStatus(tr("请选择特征点云"));

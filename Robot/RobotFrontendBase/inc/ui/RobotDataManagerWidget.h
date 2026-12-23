@@ -29,6 +29,7 @@ signals:
     void deviceObjectDeleteRequested(const QString& objectId);
     void clearSceneRequested();
     void dockVisibilityToggleRequested(const QString& objectId);
+    void pointCloudExportRequested(const QString& objectId);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

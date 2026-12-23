@@ -68,9 +68,24 @@ QString calibrationEntry()
     return QStringLiteral("calibration/handeye.json");
 }
 
+QString calibrationBindingsEntry()
+{
+    return QStringLiteral("calibration/bindings.json");
+}
+
+QString yoloSessionEntry()
+{
+    return QStringLiteral("calibration/yolo.json");
+}
+
 QString commEntry()
 {
     return QStringLiteral("comm/signal_graph.json");
+}
+
+QString trajectoryEntry()
+{
+    return QStringLiteral("trajectory/recipe.json");
 }
 
 QString sceneSection()
@@ -98,6 +113,11 @@ QString commSection()
     return QStringLiteral("comm");
 }
 
+QString trajectorySection()
+{
+    return QStringLiteral("trajectory");
+}
+
 QString sanitizeEntryName(const QString& name)
 {
     QString safe;
@@ -118,6 +138,13 @@ QString sanitizeEntryName(const QString& name)
         safe = QStringLiteral("unnamed");
     }
     return safe;
+}
+
+QString yoloMaskEntry(const QString& imageKey, int detectionIndex)
+{
+    return QStringLiteral("calibration/yolo-masks/%1_%2.png")
+        .arg(sanitizeEntryName(imageKey))
+        .arg(detectionIndex);
 }
 
 QString geometryEntryForObject(const QString& objectId, const QString& extension)

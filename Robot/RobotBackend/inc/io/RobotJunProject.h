@@ -18,7 +18,7 @@
 // 文件本体是标准 ZIP，仅把后缀改为 .jun，任何解压软件都能直接打开。
 namespace RobotJun
 {
-constexpr int kFormatVersion = 1;
+constexpr int kFormatVersion = 2;
 
 ROBOTBACKEND_API QString formatTag();
 ROBOTBACKEND_API QString fileSuffix();
@@ -32,7 +32,11 @@ ROBOTBACKEND_API QString devicesPrefix();
 ROBOTBACKEND_API QString devicesEntry();
 ROBOTBACKEND_API QString programsEntry();
 ROBOTBACKEND_API QString calibrationEntry();
+ROBOTBACKEND_API QString calibrationBindingsEntry();
+ROBOTBACKEND_API QString yoloSessionEntry();
+ROBOTBACKEND_API QString yoloMaskEntry(const QString& imageKey, int detectionIndex);
 ROBOTBACKEND_API QString commEntry();
+ROBOTBACKEND_API QString trajectoryEntry();
 
 // manifest 中记录的 section 标识，用于加载时判断某部分是否存在。
 ROBOTBACKEND_API QString sceneSection();
@@ -40,6 +44,7 @@ ROBOTBACKEND_API QString deviceSection();
 ROBOTBACKEND_API QString programSection();
 ROBOTBACKEND_API QString calibrationSection();
 ROBOTBACKEND_API QString commSection();
+ROBOTBACKEND_API QString trajectorySection();
 
 // 几何条目命名：把对象 id 转成安全的文件名。
 ROBOTBACKEND_API QString geometryEntryForObject(const QString& objectId, const QString& extension);

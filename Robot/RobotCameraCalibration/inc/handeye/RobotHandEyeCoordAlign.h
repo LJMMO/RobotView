@@ -24,6 +24,10 @@ class ROBOTCAMERACALIBRATION_API RobotHandEyeCoordAlign
 {
 public:
     static bool loadLatest(RobotHandEyeCalibrationData& data, QString* errorMessage = nullptr);
+    static bool loadFromFile(
+        const QString& filePath,
+        RobotHandEyeCalibrationData& data,
+        QString* errorMessage = nullptr);
 
     // 标定矩阵平移单位为 mm，与机械臂位姿、点云一致。
     static RobotTransform3d storedTransformMm(const RobotTransform3d& storedTransform);

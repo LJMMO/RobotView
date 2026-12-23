@@ -336,6 +336,25 @@ void RobotYoloSegPanelWidget::clearMultiInputState()
     }
 }
 
+void RobotYoloSegPanelWidget::restoreInputMode(InputMode mode)
+{
+    inputMode_ = mode;
+    const int pageIndex = mode == InputMode::MultiFolder ? 1 : 0;
+    if (panelStack_)
+    {
+        panelStack_->setCurrentIndex(pageIndex);
+    }
+    if (singleModePageButton_)
+    {
+        singleModePageButton_->setChecked(pageIndex == 0);
+    }
+    if (multiModePageButton_)
+    {
+        multiModePageButton_->setChecked(pageIndex == 1);
+    }
+    refreshActionButtons();
+}
+
 void RobotYoloSegPanelWidget::setFolderScanResult(const QString& folderPath, int rgbCount, int pairedCount)
 {
     selectedFolderPath_ = folderPath;

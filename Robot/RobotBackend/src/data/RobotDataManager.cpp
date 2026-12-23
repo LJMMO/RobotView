@@ -332,11 +332,14 @@ void RobotDataManager::upsertSceneModelObject(const RobotSceneModel& model, cons
     object.sourcePath = model.sourcePath();
     object.metadata = buildSceneModelMetadata(model);
     const RobotDataObject existing = objectById(model.id());
-    if (existing.isValid() && existing.metadata.contains(RobotDataMetadataKey::sceneVisible()))
+    if (existing.isValid())
     {
-        object.metadata.insert(
-            RobotDataMetadataKey::sceneVisible(),
-            existing.metadata.value(RobotDataMetadataKey::sceneVisible()));
+        QVariantMap kept = existing.metadata;
+        for (auto it = object.metadata.cbegin(); it != object.metadata.cend(); ++it)
+        {
+            kept.insert(it.key(), it.value());
+        }
+        object.metadata = kept;
     }
     upsertObject(object);
 }
@@ -447,7 +450,11 @@ void RobotDataManager::syncSceneModelPose(const QString& id, const Pose6d& pose)
     RobotDataObject object = objectById(id);
     if (object.isValid())
     {
-        object.metadata = buildSceneModelMetadata(*it.value());
+        const QVariantMap summary = buildSceneModelMetadata(*it.value());
+        for (auto itSummary = summary.cbegin(); itSummary != summary.cend(); ++itSummary)
+        {
+            object.metadata.insert(itSummary.key(), itSummary.value());
+        }
         upsertObject(object);
     }
 

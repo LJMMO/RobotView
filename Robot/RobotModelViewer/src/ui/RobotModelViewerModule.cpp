@@ -136,6 +136,37 @@ namespace
         return pose;
     }
 
+    QVariantList vector3ToVariantList(const std::array<double, 3>& values)
+    {
+        QVariantList list;
+        for (const double value : values)
+        {
+            list.append(value);
+        }
+        return list;
+    }
+
+    QVariantMap quadraticSurfaceMetadata(const RobotFeatureSurfaceFitResult& result)
+    {
+        QVariantMap surface;
+        QVariantList coefficients;
+        for (const double value : result.coefficients)
+        {
+            coefficients.append(value);
+        }
+        surface.insert(QStringLiteral("coefficients"), coefficients);
+        surface.insert(QStringLiteral("rmsMm"), result.rmsMm);
+        surface.insert(QStringLiteral("origin"), vector3ToVariantList(result.origin));
+        surface.insert(QStringLiteral("axisU"), vector3ToVariantList(result.axisU));
+        surface.insert(QStringLiteral("axisV"), vector3ToVariantList(result.axisV));
+        surface.insert(QStringLiteral("axisN"), vector3ToVariantList(result.axisN));
+        surface.insert(QStringLiteral("uMin"), result.uMin);
+        surface.insert(QStringLiteral("uMax"), result.uMax);
+        surface.insert(QStringLiteral("vMin"), result.vMin);
+        surface.insert(QStringLiteral("vMax"), result.vMax);
+        return surface;
+    }
+
     RobotSceneModelKind sceneModelKindFromInfo(const RobotOsgModelInfo& info)
     {
         switch (info.kind)
@@ -567,6 +598,7 @@ RobotModelViewerModule::RobotModelViewerModule(QWidget* parent)
 
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectActivated, this, &RobotModelViewerModule::onSceneObjectActivated);
     connect(dataManagerWidget_, &RobotDataManagerWidget::sceneObjectDeleteRequested, this, &RobotModelViewerModule::onSceneObjectDeleteRequested);
+    connect(dataManagerWidget_, &RobotDataManagerWidget::pointCloudExportRequested, this, &RobotModelViewerModule::exportPointCloudById);
     connect(dataManagerWidget_, &RobotDataManagerWidget::clearSceneRequested, this, &RobotModelViewerModule::onClearSceneRequested);
     connect(dataManagerWidget_, &RobotDataManagerWidget::objectSelectionCleared, this, [this]() {
         if (osgViewer_)
@@ -1664,6 +1696,16 @@ namespace
     {
         target.append(source);
     }
+
+    QString formatExtractDistanceLabel(double distanceMm)
+    {
+        QString text = QString::number(distanceMm, 'f', 1);
+        if (text.endsWith(QStringLiteral(".0")))
+        {
+            text.chop(2);
+        }
+        return text;
+    }
 }
 
 void RobotModelViewerModule::exportPointCloud()
@@ -1750,6 +1792,58 @@ void RobotModelViewerModule::exportPointCloud()
 
     RV_LOG_INFO(tr("已导出点云: %1（%2 点）").arg(savePath).arg(exportCloud.pointCount()));
     updateStatus(tr("已导出点云: %1（%2 点）").arg(QFileInfo(savePath).fileName()).arg(exportCloud.pointCount()));
+}
+
+void RobotModelViewerModule::exportPointCloudById(const QString& objectId)
+{
+    if (!dataManager_)
+    {
+        QMessageBox::warning(this, tr("导出失败"), tr("数据管理器未就绪"));
+        return;
+    }
+
+    const auto model = std::dynamic_pointer_cast<RobotPointCloudModel>(dataManager_->pointCloudModel(objectId));
+    if (!model || model->cloud().empty())
+    {
+        QMessageBox::information(this, tr("导出点云"), tr("该点云没有可导出的点。"));
+        return;
+    }
+
+    QString suggestedName = model->name();
+    if (!suggestedName.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
+    {
+        suggestedName += QStringLiteral(".ply");
+    }
+
+    const QString filePath = QFileDialog::getSaveFileName(
+        this,
+        tr("导出点云"),
+        suggestedName,
+        tr("PLY 点云 (*.ply);;所有文件 (*.*)"));
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    QString savePath = filePath;
+    if (!savePath.endsWith(QStringLiteral(".ply"), Qt::CaseInsensitive))
+    {
+        savePath += QStringLiteral(".ply");
+    }
+
+    QString saveError;
+    if (!RobotPlyPointCloudWriter::save(savePath, model->cloud(), saveError))
+    {
+        QMessageBox::warning(
+            this,
+            tr("导出失败"),
+            saveError.isEmpty() ? tr("无法保存点云:\n%1").arg(savePath) : saveError);
+        RV_LOG_ERROR(saveError.isEmpty() ? tr("点云导出失败") : saveError);
+        return;
+    }
+
+    RV_LOG_INFO(tr("已导出点云: %1（%2 点）").arg(savePath).arg(model->cloud().pointCount()));
+    updateStatus(tr("已导出点云: %1（%2 点）").arg(QFileInfo(savePath).fileName()).arg(model->cloud().pointCount()));
 }
 
 bool RobotModelViewerModule::showPointCloudModel(
@@ -1915,6 +2009,8 @@ void RobotModelViewerModule::onFeatureSurfaceExtractRequested(
     }
 
     const QString poseSource = hasOsgModelId(osgViewer_, body->id()) ? body->id() : featureObject.parentId;
+    const QString featureName = feature->name();
+    const QString bodySourcePath = body->sourcePath();
     RobotColoredPointCloud bodyCloud = body->cloud();
     RobotColoredPointCloud featureCloud = feature->cloud();
     featureSurfaceBusy_ = true;
@@ -1926,7 +2022,7 @@ void RobotModelViewerModule::onFeatureSurfaceExtractRequested(
         watcher,
         &QFutureWatcher<RobotFeatureSurfaceFitResult>::finished,
         this,
-        [this, watcher, poseSource, featureCloudId, distanceMm]() {
+        [this, watcher, poseSource, featureCloudId, featureName, bodySourcePath, distanceMm]() {
             featureSurfaceBusy_ = false;
             if (featureSurfaceFitPanel_)
             {
@@ -1934,29 +2030,86 @@ void RobotModelViewerModule::onFeatureSurfaceExtractRequested(
             }
             const RobotFeatureSurfaceFitResult extracted = watcher->result();
             watcher->deleteLater();
-            if (!featureSurfaceFitPanel_ || !osgViewer_)
+            if (!featureSurfaceFitPanel_ || !osgViewer_ || !dataManager_)
             {
                 return;
             }
             featureSurfaceFitPanel_->setResultText(extracted.message);
-            if (!extracted.success)
+            if (!extracted.success || extracted.bodyCloud.empty())
             {
                 updateStatus(extracted.message);
                 RV_LOG_WARN(extracted.message);
                 return;
             }
-            if (!showTintedPointOverlay(
-                    osgViewer_,
-                    QStringLiteral("__bodyyellow__"),
-                    poseSource,
-                    extracted.bodyCloud))
+
+            osgViewer_->removeModelById(QStringLiteral("__bodyyellow__"));
+            const QString childName = QStringLiteral("%1-%2mm")
+                .arg(featureName, formatExtractDistanceLabel(distanceMm));
+            const QList<RobotDataObject> existingChildren = dataManager_->childObjects(featureCloudId);
+            for (const RobotDataObject& child : existingChildren)
             {
-                updateStatus(tr("黄色本体点显示失败"));
+                if (child.kind == RobotDataKind::PointCloud && child.name == childName)
+                {
+                    osgViewer_->removeModelById(child.id);
+                    dataManager_->removeSceneModel(child.id);
+                }
+            }
+
+            const QString objectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            const auto model = robotCreatePointCloudModel(
+                objectId,
+                childName,
+                bodySourcePath,
+                extracted.bodyCloud);
+            const QString registeredId = model
+                ? dataManager_->registerPointCloudModel(model, featureCloudId, false)
+                : QString();
+            if (registeredId.isEmpty())
+            {
+                const QString message = tr("无法登记提取点云 %1").arg(childName);
+                featureSurfaceFitPanel_->setResultText(message);
+                updateStatus(message);
+                RV_LOG_ERROR(message);
                 return;
             }
+
+            const auto stored = std::dynamic_pointer_cast<RobotPointCloudModel>(
+                dataManager_->pointCloudModel(registeredId));
+            RobotOsgModelLoadOptions options;
+            options.modelId = registeredId;
+            options.displayName = childName;
+            options.sourcePath = bodySourcePath;
+            options.kind = RobotOsgModelKind::PointCloud;
+            options.vertexCount = stored ? stored->cloud().pointCount() : extracted.bodyCloud.pointCount();
+            options.skipAutoFrame = true;
+            options.skipContentCentering = true;
+            copyDisplayedModelPose(osgViewer_, poseSource, options);
+            const RobotColoredPointCloud& displayCloud = stored ? stored->cloud() : extracted.bodyCloud;
+            if (!osgViewer_->displayColoredPointCloud(displayCloud, options))
+            {
+                dataManager_->removeSceneModel(registeredId);
+                const QString message = tr("提取点云显示失败");
+                featureSurfaceFitPanel_->setResultText(message);
+                updateStatus(message);
+                return;
+            }
+
+            refreshSceneObjects();
+            refreshFeatureSurfaceCloudList();
             featureSurfaceFitPanel_->markExtractReady(true, featureCloudId, distanceMm);
-            updateStatus(extracted.message);
-            RV_LOG_INFO(extracted.message);
+            if (dataManagerWidget_)
+            {
+                dataManagerWidget_->selectObject(registeredId);
+            }
+            notifyDirty();
+
+            const QString message = tr("已在 %1 下生成 %2（%3 点）")
+                .arg(featureName)
+                .arg(childName)
+                .arg(displayCloud.pointCount());
+            featureSurfaceFitPanel_->setResultText(message);
+            updateStatus(message);
+            RV_LOG_INFO(message);
         });
     watcher->setFuture(QtConcurrent::run(
         [bodyCloud = std::move(bodyCloud), featureCloud = std::move(featureCloud), distanceMm]() {
@@ -2103,6 +2256,15 @@ void RobotModelViewerModule::onFeatureSurfaceFitRequested(
                 registeredId.toStdString(),
                 face,
                 bodySourcePath.toStdString());
+
+            RobotDataObject surfaceObject = dataManager_->objectById(registeredId);
+            if (surfaceObject.isValid())
+            {
+                surfaceObject.metadata.insert(
+                    RobotDataMetadataKey::quadraticSurface(),
+                    quadraticSurfaceMetadata(fitResult));
+                dataManager_->upsertObject(surfaceObject);
+            }
 
             const QString message = tr("%1，已登记为工件").arg(fitResult.message);
             featureSurfaceFitPanel_->setResultText(message);
@@ -2893,16 +3055,16 @@ namespace
         return id.contains(QStringLiteral("_featvis_")) || id.contains(QStringLiteral("_block_"));
     }
 
-    QJsonObject boundsToJson(const RobotOsgModelInfo& info)
+    QJsonObject boundsToJson(const RobotBoundingBox3d& bounds)
     {
-        QJsonObject bounds;
-        bounds.insert(QStringLiteral("minX"), info.boundsMinX);
-        bounds.insert(QStringLiteral("minY"), info.boundsMinY);
-        bounds.insert(QStringLiteral("minZ"), info.boundsMinZ);
-        bounds.insert(QStringLiteral("maxX"), info.boundsMaxX);
-        bounds.insert(QStringLiteral("maxY"), info.boundsMaxY);
-        bounds.insert(QStringLiteral("maxZ"), info.boundsMaxZ);
-        return bounds;
+        QJsonObject object;
+        object.insert(QStringLiteral("minX"), bounds.minX);
+        object.insert(QStringLiteral("minY"), bounds.minY);
+        object.insert(QStringLiteral("minZ"), bounds.minZ);
+        object.insert(QStringLiteral("maxX"), bounds.maxX);
+        object.insert(QStringLiteral("maxY"), bounds.maxY);
+        object.insert(QStringLiteral("maxZ"), bounds.maxZ);
+        return object;
     }
 
     void applyPoseToLoadOptions(const Pose6d& pose, RobotOsgModelLoadOptions& options)
@@ -2921,12 +3083,13 @@ namespace
     // 缺失时回退到源文件重新导入。
     bool resolveShapeForSave(
         const RobotOcctSolidStore& solidStore,
-        const RobotOsgModelInfo& info,
+        const QString& id,
+        const QString& name,
+        const QString& sourcePath,
         TopoDS_Shape& shape,
         QString& errorMessage)
     {
-        if (const RobotOcctEditableSolid* solid =
-                solidStore.findSolid(info.id.toStdString()))
+        if (const RobotOcctEditableSolid* solid = solidStore.findSolid(id.toStdString()))
         {
             if (solid->isValid())
             {
@@ -2935,9 +3098,9 @@ namespace
             }
         }
 
-        if (info.sourcePath.isEmpty())
+        if (sourcePath.isEmpty())
         {
-            errorMessage = QStringLiteral("模型 %1 既无 CAD 实体也无源文件").arg(info.name);
+            errorMessage = QStringLiteral("模型 %1 既无 CAD 实体也无源文件").arg(name);
             return false;
         }
 
@@ -2946,10 +3109,10 @@ namespace
         bool hasBrepSolid = false;
         std::string importError;
         if (!RobotOcctModelImporter::importCadWithSolid(
-                info.sourcePath.toStdString(), mesh, imported, hasBrepSolid, importError))
+                sourcePath.toStdString(), mesh, imported, hasBrepSolid, importError))
         {
             errorMessage = QStringLiteral("无法从源文件重建模型 %1：%2")
-                               .arg(info.name, QString::fromUtf8(importError.c_str()));
+                               .arg(name, QString::fromUtf8(importError.c_str()));
             return false;
         }
 
@@ -2963,10 +3126,87 @@ namespace
         if (!RobotOcctShapeSerializer::shapeFromMesh(mesh, shape, wrapError))
         {
             errorMessage = QStringLiteral("模型 %1 网格转 BRep 失败：%2")
-                               .arg(info.name, QString::fromUtf8(wrapError.c_str()));
+                               .arg(name, QString::fromUtf8(wrapError.c_str()));
             return false;
         }
         return true;
+    }
+
+    QList<QJsonObject> sceneEntriesInParentOrder(const QJsonArray& modelsArray)
+    {
+        QHash<QString, QJsonObject> pending;
+        for (const QJsonValue& value : modelsArray)
+        {
+            const QJsonObject entry = value.toObject();
+            const QString id = entry.value(QStringLiteral("id")).toString();
+            if (!id.isEmpty())
+            {
+                pending.insert(id, entry);
+            }
+        }
+
+        QList<QJsonObject> ordered;
+        bool progressed = true;
+        while (progressed && !pending.isEmpty())
+        {
+            progressed = false;
+            const QStringList ids = pending.keys();
+            for (const QString& id : ids)
+            {
+                if (!pending.contains(id))
+                {
+                    continue;
+                }
+                const QString parentId = pending.value(id).value(QStringLiteral("parentId")).toString();
+                if (!parentId.isEmpty() && pending.contains(parentId))
+                {
+                    continue;
+                }
+                ordered.append(pending.value(id));
+                pending.remove(id);
+                progressed = true;
+            }
+        }
+        for (const QJsonObject& entry : pending)
+        {
+            ordered.append(entry);
+        }
+        return ordered;
+    }
+
+    void applySavedSceneMetadata(
+        RobotDataManager* manager,
+        const QString& objectId,
+        const QJsonObject& entry)
+    {
+        if (!manager)
+        {
+            return;
+        }
+        RobotDataObject object = manager->objectById(objectId);
+        if (!object.isValid())
+        {
+            return;
+        }
+        if (entry.contains(QStringLiteral("sceneVisible")))
+        {
+            object.metadata.insert(
+                RobotDataMetadataKey::sceneVisible(),
+                entry.value(QStringLiteral("sceneVisible")).toBool());
+        }
+        if (entry.contains(QStringLiteral("quadraticSurface")))
+        {
+            object.metadata.insert(
+                RobotDataMetadataKey::quadraticSurface(),
+                entry.value(QStringLiteral("quadraticSurface")).toObject().toVariantMap());
+        }
+        manager->upsertObject(object);
+    }
+
+    QString savedParentId(const QJsonObject& entry)
+    {
+        const QString parentId = entry.value(QStringLiteral("parentId")).toString();
+        return parentId.isEmpty() ? QString::fromLatin1(kDataBackendSceneId) : parentId;
     }
 }
 
@@ -2974,51 +3214,86 @@ bool RobotModelViewerModule::saveToProject(RobotJunProjectWriter& writer, QStrin
 {
     errorMessage.clear();
     refreshSceneObjects();
+    if (!dataManager_)
+    {
+        errorMessage = tr("数据管理器未就绪");
+        return false;
+    }
+
+    QHash<QString, RobotOsgModelInfo> displayedById;
+    if (osgViewer_)
+    {
+        for (const RobotOsgModelInfo& info : osgViewer_->sceneModels())
+        {
+            if (info.isValid())
+            {
+                displayedById.insert(info.id, info);
+            }
+        }
+    }
+
+    QHash<QString, std::shared_ptr<RobotSceneModel>> pending;
+    for (const std::shared_ptr<RobotSceneModel>& model : dataManager_->sceneModels())
+    {
+        if (!model || isSceneOverlayId(model->id()))
+        {
+            continue;
+        }
+        if (model->kind() != RobotSceneModelKind::PointCloud && model->kind() != RobotSceneModelKind::CadMesh)
+        {
+            continue;
+        }
+        pending.insert(model->id(), model);
+    }
 
     QJsonArray modelsArray;
-    const QList<RobotOsgModelInfo> models =
-        osgViewer_ ? osgViewer_->sceneModels() : QList<RobotOsgModelInfo>();
-    for (const RobotOsgModelInfo& info : models)
-    {
-        if (!info.isValid() || isSceneOverlayId(info.id))
+    const auto writeModel = [&](const std::shared_ptr<RobotSceneModel>& model) -> bool {
+        const RobotDataObject object = dataManager_->objectById(model->id());
+        const QString parentId = object.parentId.isEmpty()
+            ? QString::fromLatin1(kDataBackendSceneId)
+            : object.parentId;
+        Pose6d pose = model->pose();
+        bool hasEditableSolid = false;
+        const auto displayed = displayedById.constFind(model->id());
+        if (displayed != displayedById.cend())
         {
-            continue;
-        }
-        if (info.kind != RobotOsgModelKind::PointCloud && info.kind != RobotOsgModelKind::CadMesh)
-        {
-            continue;
+            pose = poseFromModelInfo(displayed.value());
+            hasEditableSolid = displayed.value().hasEditableSolid;
         }
 
-        const Pose6d pose = poseFromModelInfo(info);
+        const bool sceneVisible = !object.metadata.contains(RobotDataMetadataKey::sceneVisible())
+            || object.metadata.value(RobotDataMetadataKey::sceneVisible()).toBool();
+
         QJsonObject entry;
-        entry.insert(QStringLiteral("id"), info.id);
-        entry.insert(QStringLiteral("name"), info.name);
-        entry.insert(QStringLiteral("sourcePath"), info.sourcePath);
+        entry.insert(QStringLiteral("id"), model->id());
+        entry.insert(QStringLiteral("name"), model->name());
+        entry.insert(QStringLiteral("sourcePath"), model->sourcePath());
+        entry.insert(QStringLiteral("parentId"), parentId);
+        entry.insert(QStringLiteral("sceneVisible"), sceneVisible);
         entry.insert(QStringLiteral("pose"), robotJunPoseToJson(pose));
-        entry.insert(QStringLiteral("bounds"), boundsToJson(info));
-        entry.insert(QStringLiteral("vertexCount"), info.vertexCount);
-        entry.insert(QStringLiteral("triangleCount"), info.triangleCount);
-        entry.insert(QStringLiteral("hasEditableSolid"), info.hasEditableSolid);
+        entry.insert(QStringLiteral("bounds"), boundsToJson(model->bounds()));
+        entry.insert(QStringLiteral("vertexCount"), model->vertexCount());
+        entry.insert(QStringLiteral("triangleCount"), model->triangleCount());
+        entry.insert(QStringLiteral("hasEditableSolid"), hasEditableSolid);
 
-        if (info.kind == RobotOsgModelKind::PointCloud)
+        if (model->kind() == RobotSceneModelKind::PointCloud)
         {
-            const auto cloudModel = std::dynamic_pointer_cast<RobotPointCloudModel>(
-                dataManager_ ? dataManager_->pointCloudModel(info.id) : nullptr);
+            const auto cloudModel = std::dynamic_pointer_cast<RobotPointCloudModel>(model);
             if (!cloudModel || cloudModel->cloud().empty())
             {
-                RV_LOG_WARN(tr("保存工程：跳过空点云 %1").arg(info.name));
-                continue;
+                RV_LOG_WARN(tr("保存工程：跳过空点云 %1").arg(model->name()));
+                return true;
             }
 
             QByteArray plyData;
             QString writeError;
             if (!RobotPlyPointCloudWriter::saveToData(cloudModel->cloud(), plyData, writeError))
             {
-                errorMessage = tr("导出点云 %1 失败：%2").arg(info.name, writeError);
+                errorMessage = tr("导出点云 %1 失败：%2").arg(model->name(), writeError);
                 return false;
             }
 
-            const QString entryPath = RobotJun::geometryEntryForObject(info.id, QStringLiteral("ply"));
+            const QString entryPath = RobotJun::geometryEntryForObject(model->id(), QStringLiteral("ply"));
             if (!writer.putBlob(entryPath, plyData))
             {
                 errorMessage = writer.errorString();
@@ -3031,10 +3306,16 @@ bool RobotModelViewerModule::saveToProject(RobotJunProjectWriter& writer, QStrin
         {
             TopoDS_Shape shape;
             QString resolveError;
-            if (!resolveShapeForSave(occtWorkspace_.solidStore(), info, shape, resolveError))
+            if (!resolveShapeForSave(
+                    occtWorkspace_.solidStore(),
+                    model->id(),
+                    model->name(),
+                    model->sourcePath(),
+                    shape,
+                    resolveError))
             {
                 RV_LOG_WARN(tr("保存工程：%1").arg(resolveError));
-                continue;
+                return true;
             }
 
             std::string shapeBytes;
@@ -3042,11 +3323,11 @@ bool RobotModelViewerModule::saveToProject(RobotJunProjectWriter& writer, QStrin
             if (!RobotOcctShapeSerializer::writeShape(shape, shapeBytes, shapeError))
             {
                 errorMessage = tr("序列化 CAD 模型 %1 失败：%2")
-                                   .arg(info.name, QString::fromUtf8(shapeError.c_str()));
+                                   .arg(model->name(), QString::fromUtf8(shapeError.c_str()));
                 return false;
             }
 
-            const QString entryPath = RobotJun::geometryEntryForObject(info.id, QStringLiteral("brep"));
+            const QString entryPath = RobotJun::geometryEntryForObject(model->id(), QStringLiteral("brep"));
             if (!writer.putBlob(
                     entryPath,
                     QByteArray(shapeBytes.data(), static_cast<int>(shapeBytes.size()))))
@@ -3056,9 +3337,49 @@ bool RobotModelViewerModule::saveToProject(RobotJunProjectWriter& writer, QStrin
             }
             entry.insert(QStringLiteral("kind"), QString::fromLatin1(kProjectKindCadMesh));
             entry.insert(QStringLiteral("geometry"), entryPath);
+            if (object.metadata.contains(RobotDataMetadataKey::quadraticSurface()))
+            {
+                entry.insert(
+                    QStringLiteral("quadraticSurface"),
+                    QJsonObject::fromVariantMap(
+                        object.metadata.value(RobotDataMetadataKey::quadraticSurface()).toMap()));
+            }
         }
 
         modelsArray.append(entry);
+        return true;
+    };
+
+    bool progressed = true;
+    while (progressed && !pending.isEmpty())
+    {
+        progressed = false;
+        const QStringList ids = pending.keys();
+        for (const QString& id : ids)
+        {
+            if (!pending.contains(id))
+            {
+                continue;
+            }
+            const RobotDataObject object = dataManager_->objectById(id);
+            if (!object.parentId.isEmpty() && pending.contains(object.parentId))
+            {
+                continue;
+            }
+            if (!writeModel(pending.value(id)))
+            {
+                return false;
+            }
+            pending.remove(id);
+            progressed = true;
+        }
+    }
+    for (const std::shared_ptr<RobotSceneModel>& model : pending)
+    {
+        if (!writeModel(model))
+        {
+            return false;
+        }
     }
 
     QJsonObject sceneRoot;
@@ -3126,10 +3447,10 @@ bool RobotModelViewerModule::loadFromProject(RobotJunProjectReader& reader, QStr
     }
 
     int restored = 0;
-    const QJsonArray modelsArray = sceneRoot.value(QStringLiteral("models")).toArray();
-    for (const QJsonValue& value : modelsArray)
+    const QList<QJsonObject> models = sceneEntriesInParentOrder(
+        sceneRoot.value(QStringLiteral("models")).toArray());
+    for (const QJsonObject& entry : models)
     {
-        const QJsonObject entry = value.toObject();
         const QString kind = entry.value(QStringLiteral("kind")).toString();
 
         QString restoreError;
@@ -3176,7 +3497,7 @@ void RobotModelViewerModule::resetProjectData()
     }
     if (dataManager_)
     {
-        dataManager_->clearSceneModels(QString::fromLatin1(kDataBackendSceneId));
+        dataManager_->clearSceneModels(QString());
     }
     occtWorkspace_.clear();
     refreshSceneObjects();
@@ -3230,7 +3551,15 @@ bool RobotModelViewerModule::restoreProjectPointCloud(
         return false;
     }
     model->setPose(pose);
-    dataManager_->registerPointCloudModel(model, QString::fromLatin1(kDataBackendSceneId), false);
+    dataManager_->registerPointCloudModel(model, savedParentId(entry), false);
+    applySavedSceneMetadata(dataManager_, objectId, entry);
+
+    const bool sceneVisible = !entry.contains(QStringLiteral("sceneVisible"))
+        || entry.value(QStringLiteral("sceneVisible")).toBool();
+    if (!sceneVisible)
+    {
+        return true;
+    }
 
     RobotOsgModelLoadOptions options;
     options.modelId = objectId;
@@ -3302,6 +3631,22 @@ bool RobotModelViewerModule::restoreProjectCadModel(
     }
 
     const Pose6d pose = robotJunPoseFromJson(entry.value(QStringLiteral("pose")).toObject());
+    if (dataManager_)
+    {
+        const auto model = robotCreateSceneModel(
+            RobotSceneModelKind::CadMesh,
+            objectId,
+            name,
+            sourcePath,
+            RobotBoundingBox3d(),
+            entry.value(QStringLiteral("vertexCount")).toInt(),
+            entry.value(QStringLiteral("triangleCount")).toInt());
+        if (model)
+        {
+            model->setPose(pose);
+            dataManager_->registerSceneModel(model, savedParentId(entry), false);
+        }
+    }
 
     RobotOsgModelLoadOptions options;
     options.modelId = objectId;
@@ -3324,5 +3669,12 @@ bool RobotModelViewerModule::restoreProjectCadModel(
         objectId.toStdString(),
         shape,
         sourcePath.toStdString());
+    applySavedSceneMetadata(dataManager_, objectId, entry);
+    const bool sceneVisible = !entry.contains(QStringLiteral("sceneVisible"))
+        || entry.value(QStringLiteral("sceneVisible")).toBool();
+    if (!sceneVisible)
+    {
+        osgViewer_->setModelVisible(objectId, false);
+    }
     return true;
 }

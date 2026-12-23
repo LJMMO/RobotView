@@ -27,6 +27,7 @@
 #include <memory>
 
 class ROBOTHANDEYECALIBRATION_API RobotDataManager;
+struct RobotHandEyeCalibrationData;
 class ROBOTPCL_API RobotPointCloudModel;
 class QComboBox;
 class QDoubleSpinBox;
@@ -137,9 +138,9 @@ private:
         QMap<QString, QString>& depthByRgb,
         QString& errorMessage) const;
     void loadYoloFolder(const QString& folderPath);
-    bool loadYoloImageAtIndex(int index);
+    bool loadYoloImageAtIndex(int index, bool emitPointCloud = true);
     void applyYoloInferenceResult(const QString& rgbPath, const RobotYoloSegResult& result);
-    void restoreYoloCachedResultForCurrentImage();
+    void restoreYoloCachedResultForCurrentImage(bool emitPointCloud = true);
     void runYoloBatchInference();
     void clearYoloMultiFolderState();
     void buildAndEmitYoloPointCloud(const RobotYoloSegResult& result);
@@ -148,9 +149,15 @@ private:
         const QString& depthPath,
         RobotColoredPointCloud& cloud,
         std::vector<RobotPointCloudFeatureBlock>& blocks,
-        QString& errorMessage);
+        QString& errorMessage,
+        int pixelStride = 1);
     void fuseYoloWorkpiecePointCloud();
     void loadYoloFolderPoseBindings(const QString& folderPath);
+    void bindFanucPosesFromFolder(const QString& folderPath);
+    bool loadFolderHandEyeCalibration(
+        const QString& folderPath,
+        RobotHandEyeCalibrationData& data,
+        QString* errorMessage) const;
     void bindYoloFlangePose(const QString& rgbPath, const Pose6d& pose);
     bool findBoundFlangePose(const QString& rgbPath, Pose6d& pose) const;
     void updateYoloPoseBindingSummary();
@@ -258,6 +265,7 @@ private:
     bool imagePreviewAvailable_ = false;
     bool calibrationDockActive_ = true;
     bool yoloDockActive_ = false;
+    bool yoloFusionRunning_ = false;
 
     PreviewMode previewMode_ = PreviewMode::Calibration;
     YoloImageView yoloImageView_ = YoloImageView::RgbSegmentation;

@@ -168,6 +168,39 @@ namespace
 
 
 
+
+    RobotTransform3d transformFromJsonMatrixValue(const QJsonValue& value)
+    {
+        if (!value.isArray())
+        {
+            return RobotTransform3d::identity();
+        }
+        const QJsonArray array = value.toArray();
+        if (array.size() == 16)
+        {
+            return transformFromJsonMatrix(array);
+        }
+        if (array.size() != 4)
+        {
+            return RobotTransform3d::identity();
+        }
+
+        std::array<double, 16> values{};
+        for (int row = 0; row < 4; ++row)
+        {
+            const QJsonArray rowArray = array.at(row).toArray();
+            if (rowArray.size() != 4)
+            {
+                return RobotTransform3d::identity();
+            }
+            for (int col = 0; col < 4; ++col)
+            {
+                values[static_cast<size_t>(row * 4 + col)] = rowArray.at(col).toDouble();
+            }
+        }
+        return RobotTransform3d(values);
+    }
+
     RobotTransform3d transformFromEigen(const Eigen::Matrix4d& matrix)
 
     {
@@ -196,95 +229,78 @@ namespace
 
 
 
-bool RobotHandEyeCoordAlign::loadLatest(RobotHandEyeCalibrationData& data, QString* errorMessage)
-
+bool RobotHandEyeCoordAlign::loadFromFile(
+    const QString& filePath,
+    RobotHandEyeCalibrationData& data,
+    QString* errorMessage)
 {
-
     data = RobotHandEyeCalibrationData{};
-
-    const QString filePath = RobotCalibrationResultStore::latestResultFilePath();
-
     data.sourcePath = filePath;
 
-
-
     QFile file(filePath);
-
     if (!file.open(QIODevice::ReadOnly))
-
     {
-
         if (errorMessage)
-
         {
-
             *errorMessage = QStringLiteral("未找到手眼标定结果: %1").arg(filePath);
-
         }
-
         return false;
-
     }
-
-
 
     QJsonParseError parseError;
-
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-
     if (parseError.error != QJsonParseError::NoError || !document.isObject())
-
     {
-
         if (errorMessage)
-
         {
-
             *errorMessage = QStringLiteral("手眼标定 JSON 解析失败: %1").arg(parseError.errorString());
-
         }
-
         return false;
-
     }
 
-
-
     const QJsonObject root = document.object();
+    const QString typeText = root.contains(QStringLiteral("install_type"))
+        ? root.value(QStringLiteral("install_type")).toString()
+        : root.value(QStringLiteral("calibrationType")).toString();
+    data.calibrationType = calibrationTypeFromString(typeText);
 
-    data.calibrationType = calibrationTypeFromString(root.value(QStringLiteral("calibrationType")).toString());
-
-    data.storedTransform = transformFromJsonMatrix(root.value(QStringLiteral("resultMatrix")).toArray());
+    if (root.contains(QStringLiteral("resultMatrix")))
+    {
+        data.storedTransform = transformFromJsonMatrix(root.value(QStringLiteral("resultMatrix")).toArray());
+    }
+    else if (root.contains(QStringLiteral("transformation_matrix")))
+    {
+        data.storedTransform = transformFromJsonMatrixValue(root.value(QStringLiteral("transformation_matrix")));
+    }
 
     const bool hasEuler = root.contains(QStringLiteral("eulerType"))
-
         && root.value(QStringLiteral("eulerType")).isString();
-
     const bool hasInvert = root.contains(QStringLiteral("invertRobot"))
-
         && root.value(QStringLiteral("invertRobot")).isBool();
-
     data.hasPoseConvention = hasEuler && hasInvert;
-
     if (data.hasPoseConvention)
-
     {
-
         data.solvedEulerType = robotEulerTypeFromString(root.value(QStringLiteral("eulerType")).toString());
-
         data.invertRobotPose = root.value(QStringLiteral("invertRobot")).toBool();
-
+    }
+    else if (root.contains(QStringLiteral("install_type"))
+        || root.contains(QStringLiteral("transformation_matrix")))
+    {
+        // 梅卡眼在手外：矩阵是 T_基座←相机。FANUC 为 Rz(W)Ry(P)Rx(R)，对应 ZYX 内旋。
+        data.hasPoseConvention = true;
+        data.solvedEulerType = RobotEulerType::DynamicRzRyRx;
+        data.invertRobotPose = false;
     }
 
     data.loaded = true;
-
     data.message = root.value(QStringLiteral("message")).toString();
-
     return true;
-
 }
 
-
+bool RobotHandEyeCoordAlign::loadLatest(RobotHandEyeCalibrationData& data, QString* errorMessage)
+{
+    return loadFromFile(RobotCalibrationResultStore::latestResultFilePath(), data, errorMessage);
+}
 
 RobotTransform3d RobotHandEyeCoordAlign::storedTransformMm(const RobotTransform3d& storedTransform)
 

@@ -5,7 +5,10 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
+#include <QFontDatabase>
 #include <QImage>
+#include <QPainter>
 
 namespace
 {
@@ -145,4 +148,56 @@ QImage RobotColorImageLoader::toQImage(const cv::Mat& bgrImage)
         rgb.rows,
         static_cast<int>(rgb.step),
         QImage::Format_RGB888).copy();
+}
+
+void RobotColorImageLoader::drawUtf8LabelsOnBgr(
+    cv::Mat& bgrImage,
+    const std::vector<RobotBgrTextLabel>& labels)
+{
+    if (bgrImage.empty() || labels.empty())
+    {
+        return;
+    }
+
+    QImage image = toQImage(bgrImage);
+    if (image.isNull())
+    {
+        return;
+    }
+
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+
+    QFont font(QStringLiteral("Microsoft YaHei"));
+    if (!QFontDatabase().hasFamily(font.family()))
+    {
+        font.setFamily(QStringLiteral("SimHei"));
+    }
+    if (!QFontDatabase().hasFamily(font.family()))
+    {
+        font = QFont();
+    }
+    font.setPixelSize(18);
+    painter.setFont(font);
+
+    for (const RobotBgrTextLabel& label : labels)
+    {
+        const QColor color(
+            static_cast<int>(label.bgrColor[2]),
+            static_cast<int>(label.bgrColor[1]),
+            static_cast<int>(label.bgrColor[0]));
+        painter.setPen(color);
+        painter.drawText(label.x, label.y, label.text);
+    }
+    painter.end();
+
+    const QImage rgb = image.convertToFormat(QImage::Format_RGB888);
+    const cv::Mat rgbMat(
+        rgb.height(),
+        rgb.width(),
+        CV_8UC3,
+        const_cast<uchar*>(rgb.bits()),
+        static_cast<size_t>(rgb.bytesPerLine()));
+    cv::cvtColor(rgbMat, bgrImage, cv::COLOR_RGB2BGR);
 }

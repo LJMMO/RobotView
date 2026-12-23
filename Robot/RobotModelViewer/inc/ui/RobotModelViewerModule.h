@@ -149,6 +149,7 @@ public slots:
     void importPointCloud();
     void importCadModel();
     void exportPointCloud();
+    void exportPointCloudById(const QString& objectId);
 
 private slots:
     void refreshSceneObjects();

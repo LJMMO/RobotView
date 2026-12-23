@@ -372,7 +372,13 @@ void RobotDataManagerWidget::onCustomContextMenuRequested(const QPoint& position
     QAction* deleteAction = nullptr;
     QAction* clearSceneAction = nullptr;
     QAction* visibilityAction = nullptr;
+    QAction* exportPlyAction = nullptr;
     bool showObject = true;
+
+    if (object.kind == RobotDataKind::PointCloud)
+    {
+        exportPlyAction = menu.addAction(tr("导出为 PLY..."));
+    }
 
     if (isDeletableSceneObject(object))
     {
@@ -394,7 +400,7 @@ void RobotDataManagerWidget::onCustomContextMenuRequested(const QPoint& position
         clearSceneAction = menu.addAction(tr("清空子项"));
     }
 
-    if (!deleteAction && !clearSceneAction && !visibilityAction)
+    if (!deleteAction && !clearSceneAction && !visibilityAction && !exportPlyAction)
     {
         return;
     }
@@ -404,6 +410,11 @@ void RobotDataManagerWidget::onCustomContextMenuRequested(const QPoint& position
     // 只有松开时指针还在菜单上，才执行删除、显隐或清空。
     if (!triggered || !menu.rect().contains(menu.mapFromGlobal(QCursor::pos())))
     {
+        return;
+    }
+    if (triggered == exportPlyAction)
+    {
+        Q_EMIT pointCloudExportRequested(objectId);
         return;
     }
     if (triggered == visibilityAction)

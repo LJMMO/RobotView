@@ -70,6 +70,12 @@ public:
 
     void stopFeatureSelection();
 
+    bool saveToProject(RobotJunProjectWriter& writer, QString& errorMessage) override;
+
+    bool loadFromProject(RobotJunProjectReader& reader, QString& errorMessage) override;
+
+    void resetProjectData() override;
+
 
 
 public slots:

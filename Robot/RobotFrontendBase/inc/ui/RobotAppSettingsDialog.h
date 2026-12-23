@@ -3,9 +3,12 @@
 #include "RobotExport.h"
 
 #include <QDialog>
+#include <QList>
+#include <QStringList>
 
 class QCheckBox;
 class QDialogButtonBox;
+class QVBoxLayout;
 
 class ROBOTFRONTENDBASE_API RobotAppSettingsDialog : public QDialog
 {
@@ -14,6 +17,8 @@ class ROBOTFRONTENDBASE_API RobotAppSettingsDialog : public QDialog
 public:
     explicit RobotAppSettingsDialog(QWidget* parent = nullptr);
 
+    void setInterfaceTitles(const QStringList& titles);
+
 private slots:
     void onSceneLightingToggled(bool checked);
     void onAccepted();
@@ -21,9 +26,13 @@ private slots:
 private:
     void setupUi();
     void loadValues();
+    void rebuildInterfaceChecks();
 
     QCheckBox* sceneLightingCheck_ = nullptr;
     QDialogButtonBox* buttonBox_ = nullptr;
+    QVBoxLayout* interfaceLayout_ = nullptr;
+    QStringList interfaceTitles_;
+    QList<QCheckBox*> interfaceChecks_;
 };
 
 #endif // _ROBOTVIEW_APP_SETTINGS_DIALOG_H_

@@ -138,6 +138,19 @@ RobotView::RobotView(QWidget* parent)
                 }
             }
         });
+    connect(
+        &RobotAppSettings::instance(),
+        &RobotAppSettings::alwaysVisibleDockTitlesChanged,
+        this,
+        [this]() {
+            for (RobotDocument* document : documents_)
+            {
+                if (document)
+                {
+                    document->applyAlwaysVisibleInterfaces();
+                }
+            }
+        });
 
     applyThemeToAll();
     for (RobotDocument* document : documents_)
@@ -597,6 +610,10 @@ void RobotView::onThemeSelected(RobotAppTheme::ThemeId theme)
 void RobotView::onOpenSettings()
 {
     RobotAppSettingsDialog dialog(this);
+    if (RobotDocument* document = currentDocument())
+    {
+        dialog.setInterfaceTitles(document->viewerLeftDockTitles());
+    }
     dialog.exec();
 }
 

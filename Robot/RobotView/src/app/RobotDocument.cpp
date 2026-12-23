@@ -1,4 +1,5 @@
 ﻿#include "app/RobotDocument.h"
+#include "app/RobotAppSettings.h"
 
 #include "app/RobotDocumentContext.h"
 #include "app/RobotMessageStationBundle.h"
@@ -82,7 +83,8 @@ namespace
 
     QSet<QString> pinnedViewerLeftDockTitles()
     {
-        return {QObject::tr("属性"), QObject::tr("设备库"), QObject::tr("数据管理器")};
+        const QStringList titles = RobotAppSettings::instance().alwaysVisibleDockTitles();
+        return QSet<QString>(titles.begin(), titles.end());
     }
 
     void registerObject(
@@ -286,6 +288,57 @@ void RobotDocument::applyAppSettings()
     forEachModule(WorkspaceModuleCapability::Lifecycle, [](RobotWorkspaceModule& module) {
         module.applyAppSettingsToModule();
     });
+}
+
+QStringList RobotDocument::viewerLeftDockTitles() const
+{
+    QStringList titles;
+    for (const ModuleDock& entry : moduleDocks_)
+    {
+        if (entry.tabGroup != QStringLiteral("viewerLeft") || !entry.dock)
+        {
+            continue;
+        }
+        titles.push_back(entry.dock->windowTitle());
+    }
+    return titles;
+}
+
+void RobotDocument::applyAlwaysVisibleInterfaces()
+{
+    applyViewerLeftDockDefaults();
+    if (!dataManager_)
+    {
+        return;
+    }
+
+    const QSet<QString> pinnedTitles = pinnedViewerLeftDockTitles();
+    for (const ModuleDock& entry : moduleDocks_)
+    {
+        if (entry.tabGroup != QStringLiteral("viewerLeft") || !entry.dock)
+        {
+            continue;
+        }
+
+        const QString dockId = frontendDockObjectId(entry.dock->objectName());
+        RobotDataObject object = dataManager_->objectById(dockId);
+        if (!object.isValid())
+        {
+            continue;
+        }
+
+        object.metadata.insert(
+            RobotDataMetadataKey::dockPinned(),
+            pinnedTitles.contains(entry.dock->windowTitle()));
+        object.metadata.insert(RobotDataMetadataKey::dockVisible(), entry.dock->isVisible());
+        dataManager_->upsertObject(object);
+    }
+
+    updateLeftDockWidths();
+    if (QTabBar* tabBar = findViewerLeftTabBar())
+    {
+        onViewerLeftDockTabChanged(tabBar, tabBar->currentIndex());
+    }
 }
 
 void RobotDocument::saveSettings()

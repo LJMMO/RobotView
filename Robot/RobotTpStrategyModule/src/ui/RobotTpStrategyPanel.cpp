@@ -62,6 +62,7 @@
 
 
 #include <QJsonObject>
+#include <QSignalBlocker>
 
 
 #include <QLabel>
@@ -2599,6 +2600,108 @@ void RobotTpStrategyPanel::setStatus(const QString& text)
     }
 
 
+}
+
+QJsonObject RobotTpStrategyPanel::exportProjectState() const
+{
+    QJsonObject root;
+    root.insert(QStringLiteral("processName"), currentRecipe_.processName);
+    root.insert(QStringLiteral("sourcePath"), currentRecipe_.sourcePath);
+    root.insert(QStringLiteral("valid"), currentRecipe_.valid);
+    if (processCombo_)
+    {
+        root.insert(QStringLiteral("processId"), processCombo_->currentData().toString());
+    }
+
+    QJsonArray nodes;
+    for (const RobotTpStrategyNodeSummary& node : currentRecipe_.nodes)
+    {
+        QJsonObject item;
+        item.insert(QStringLiteral("index"), node.index);
+        item.insert(QStringLiteral("name"), node.name);
+        item.insert(QStringLiteral("displayName"), node.displayName);
+        item.insert(QStringLiteral("operationType"), static_cast<int>(node.operationType));
+        item.insert(QStringLiteral("params"), node.params);
+        nodes.append(item);
+    }
+    root.insert(QStringLiteral("nodes"), nodes);
+
+    QJsonArray features;
+    for (const PickedFeature& feature : pickedFeatures_)
+    {
+        QJsonObject item;
+        item.insert(QStringLiteral("dataObjectId"), feature.dataObjectId);
+        item.insert(QStringLiteral("modelDisplayName"), feature.modelDisplayName);
+        item.insert(QStringLiteral("kind"), static_cast<int>(feature.kind));
+        item.insert(QStringLiteral("featureIndex"), feature.featureIndex);
+        features.append(item);
+    }
+    root.insert(QStringLiteral("features"), features);
+    return root;
+}
+
+void RobotTpStrategyPanel::importProjectState(const QJsonObject& state)
+{
+    const QString processId = state.value(QStringLiteral("processId")).toString();
+    if (processCombo_ && !processId.isEmpty())
+    {
+        const int index = processCombo_->findData(processId);
+        if (index >= 0)
+        {
+            const QSignalBlocker blocker(processCombo_);
+            processCombo_->setCurrentIndex(index);
+        }
+    }
+
+    currentRecipe_ = {};
+    currentRecipe_.processName = state.value(QStringLiteral("processName")).toString();
+    currentRecipe_.sourcePath = state.value(QStringLiteral("sourcePath")).toString();
+    currentRecipe_.valid = state.value(QStringLiteral("valid")).toBool();
+    for (const QJsonValue& value : state.value(QStringLiteral("nodes")).toArray())
+    {
+        const QJsonObject item = value.toObject();
+        RobotTpStrategyNodeSummary node;
+        node.index = item.value(QStringLiteral("index")).toInt(-1);
+        node.name = item.value(QStringLiteral("name")).toString();
+        node.displayName = item.value(QStringLiteral("displayName")).toString();
+        node.operationType = static_cast<RobotTpStrategyOperationType>(
+            item.value(QStringLiteral("operationType")).toInt());
+        node.params = item.value(QStringLiteral("params")).toObject();
+        currentRecipe_.nodes.push_back(node);
+    }
+
+    pickedFeatures_.clear();
+    for (const QJsonValue& value : state.value(QStringLiteral("features")).toArray())
+    {
+        const QJsonObject item = value.toObject();
+        PickedFeature feature;
+        feature.dataObjectId = item.value(QStringLiteral("dataObjectId")).toString();
+        feature.modelDisplayName = item.value(QStringLiteral("modelDisplayName")).toString();
+        feature.kind = static_cast<RobotTpFeatureKind>(item.value(QStringLiteral("kind")).toInt());
+        feature.featureIndex = item.value(QStringLiteral("featureIndex")).toInt(1);
+        if (!feature.dataObjectId.isEmpty())
+        {
+            pickedFeatures_.push_back(feature);
+        }
+    }
+
+    planningFingerprint_.clear();
+    cachedPlanningResult_ = {};
+    refreshFeatureTable();
+    refreshPropertyPanel();
+}
+
+void RobotTpStrategyPanel::clearProjectState()
+{
+    onStopSelectFeatures();
+    pickedFeatures_.clear();
+    refreshFeatureTable();
+    QString errorMessage;
+    reloadCurrentRecipe(&errorMessage);
+    refreshPropertyPanel();
+    planningFingerprint_.clear();
+    cachedPlanningResult_ = {};
+    Q_EMIT previewPathRequested({});
 }
 
 

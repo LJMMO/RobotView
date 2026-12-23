@@ -15,7 +15,10 @@ QString calibrationTypeToString(CalibrationType type)
 
 CalibrationType calibrationTypeFromString(const QString& text)
 {
-    if (text.contains(QStringLiteral("眼在手外")) || text.contains(QStringLiteral("Eye-to-Hand"), Qt::CaseInsensitive))
+    if (text.contains(QStringLiteral("眼在手外"))
+        || text.contains(QStringLiteral("Eye-to-Hand"), Qt::CaseInsensitive)
+        || text.contains(QStringLiteral("EyeToHand"), Qt::CaseInsensitive)
+        || text.contains(QStringLiteral("eye_to_hand"), Qt::CaseInsensitive))
     {
         return CalibrationType::EyeToHand;
     }

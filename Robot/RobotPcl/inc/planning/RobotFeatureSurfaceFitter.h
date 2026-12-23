@@ -34,9 +34,25 @@ struct ROBOTPCL_API RobotFeatureSurfaceFitParams
 
     int minBodyPoints = 30;
 
-    /// 曲面网格步长（毫米）。
+    /// 高度场网格的目标格宽（毫米）。实际格宽落在点距的 1.2 倍到 2.5 倍之间，并尽量靠近该步长。
 
     double meshStepMm = 2.0;
+
+    /// 相对二次曲面的高度残差超过该值（毫米）的格点会被删除。实际门槛还与残差的中位绝对偏差取较大者。一轮删点超过三成则放弃，避免把弯曲表面收成平面。
+
+    double maxResidualMm = 0.5;
+
+    /// 保留字段。飞点改为按高度场分格判断，不再使用邻域点数。
+
+    int outlierNeighborCount = 16;
+
+    /// 保留字段。飞点改为按高度场分格判断，不再使用该倍数。
+
+    double outlierStdRatio = 1.0;
+
+    /// 按残差删点并重拟合的次数上限。
+
+    int maxResidualIterations = 3;
 
 };
 
@@ -106,17 +122,23 @@ struct ROBOTPCL_API RobotFeatureSurfaceFitResult
 
     double vMax = 0.0;
 
-    /// 黄色本体邻域点。
+    /// 黄色本体邻域点（飞点与大残差点已去除）。
 
     RobotColoredPointCloud bodyCloud;
 
+    /// 沿切平面分格得到的三角网格，顶点仍是测量点。
+
     RobotFeatureSurfaceMesh mesh;
+
+    int removedFlyingPointCount = 0;
+
+    int removedResidualPointCount = 0;
 
 };
 
 
 
-/// 提取特征周围本体点，并在 PCA 局部坐标下拟合二次曲面。
+/// 提取特征周围本体点，按切平面高度场三角化后拟合局部二次曲面（不是平面）。
 
 class ROBOTPCL_API RobotFeatureSurfaceFitter
 

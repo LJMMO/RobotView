@@ -4,6 +4,8 @@
 
 #include "ui/RobotTpStrategyPanel.h"
 
+#include "io/RobotJunProject.h"
+
 
 
 #include "events/RobotCommandEvents.h"
@@ -412,6 +414,48 @@ void RobotTpStrategyModule::stopFeatureSelection()
 
     }
 
+}
+
+bool RobotTpStrategyModule::saveToProject(RobotJunProjectWriter& writer, QString& errorMessage)
+{
+    errorMessage.clear();
+    if (!panel_)
+    {
+        return true;
+    }
+    if (!writer.putJson(RobotJun::trajectoryEntry(), panel_->exportProjectState()))
+    {
+        errorMessage = writer.errorString();
+        return false;
+    }
+    writer.markSection(RobotJun::trajectorySection());
+    return true;
+}
+
+bool RobotTpStrategyModule::loadFromProject(RobotJunProjectReader& reader, QString& errorMessage)
+{
+    errorMessage.clear();
+    if (!reader.hasSection(RobotJun::trajectorySection()) || !panel_)
+    {
+        return true;
+    }
+    bool ok = false;
+    const QJsonObject state = reader.jsonObject(RobotJun::trajectoryEntry(), &ok);
+    if (!ok)
+    {
+        errorMessage = tr("工程包缺少轨迹工艺：%1").arg(RobotJun::trajectoryEntry());
+        return false;
+    }
+    panel_->importProjectState(state);
+    return true;
+}
+
+void RobotTpStrategyModule::resetProjectData()
+{
+    if (panel_)
+    {
+        panel_->clearProjectState();
+    }
 }
 
 
