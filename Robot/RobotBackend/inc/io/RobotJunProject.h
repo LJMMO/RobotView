@@ -35,6 +35,7 @@ ROBOTBACKEND_API QString calibrationEntry();
 ROBOTBACKEND_API QString calibrationBindingsEntry();
 ROBOTBACKEND_API QString yoloSessionEntry();
 ROBOTBACKEND_API QString yoloMaskEntry(const QString& imageKey, int detectionIndex);
+ROBOTBACKEND_API QString depthColorAlignEntry();
 ROBOTBACKEND_API QString commEntry();
 ROBOTBACKEND_API QString trajectoryEntry();
 

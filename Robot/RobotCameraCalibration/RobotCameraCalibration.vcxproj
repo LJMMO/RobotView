@@ -142,6 +142,8 @@
     <ClInclude Include="inc\calibration\RobotCalibrationSample.h" />
     <ClInclude Include="inc\calibration\RobotHandEyeEngine.h" />
     <ClInclude Include="inc\calibration\RobotCalibrationSession.h" />
+    <ClInclude Include="inc\calibration\RobotDepthColorAligner.h" />
+    <ClInclude Include="inc\calibration\RobotDepthColorAlignSession.h" />
     <ClInclude Include="inc\handeye\RobotHandEyeTypes.h" />
     <ClInclude Include="inc\handeye\RobotMath.h" />
     <ClInclude Include="inc\handeye\RobotPose3D.h" />
@@ -166,6 +168,8 @@
     <ClCompile Include="src\vision\RobotColorImageLoader.cpp" />
     <ClCompile Include="src\calibration\RobotHandEyeEngine.cpp" />
     <ClCompile Include="src\calibration\RobotCalibrationSession.cpp" />
+    <ClCompile Include="src\calibration\RobotDepthColorAligner.cpp" />
+    <ClCompile Include="src\calibration\RobotDepthColorAlignSession.cpp" />
     <ClCompile Include="src\handeye\RobotChessboardDetector.cpp" />
     <ClCompile Include="src\handeye\RobotHandEyeCoordAlign.cpp" />
     <ClCompile Include="src\handeye\RobotCameraCalibrator3D.cpp" />

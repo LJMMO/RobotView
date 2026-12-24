@@ -78,6 +78,11 @@ QString yoloSessionEntry()
     return QStringLiteral("calibration/yolo.json");
 }
 
+QString depthColorAlignEntry()
+{
+    return QStringLiteral("calibration/depth-color.json");
+}
+
 QString commEntry()
 {
     return QStringLiteral("comm/signal_graph.json");

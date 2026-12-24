@@ -4,8 +4,10 @@
 
 #include "ui/RobotWorkspaceModule.h"
 #include "ui/RobotYoloSegPanelWidget.h"
+#include "ui/RobotDepthColorAlignPanelWidget.h"
 
 #include "calibration/RobotCalibrationSession.h"
+#include "calibration/RobotDepthColorAlignSession.h"
 #include "core/RobotColoredPointCloud.h"
 #include "core/RobotTypes.h"
 #include "model/RobotPointCloudFeatureBlock.h"
@@ -46,7 +48,16 @@ public:
     enum class PreviewMode
     {
         Calibration = 0,
-        YoloSeg
+        YoloSeg,
+        DepthAlign
+    };
+
+    enum class AlignImageView
+    {
+        ColorCorners = 0,
+        DepthPolygon,
+        OverlayBefore,
+        OverlayAfter
     };
 
     enum class YoloImageView
@@ -87,6 +98,7 @@ public:
     void setCalibrationDockActive(bool active);
     // 左侧停靠标签是否为「YOLO 分割」（多图模式下控制翻页）。
     void setYoloDockActive(bool active);
+    void setDepthAlignDockActive(bool active);
 
 public slots:
     void saveSettings();
@@ -119,6 +131,14 @@ private slots:
     void onYoloViewDetectionResults();
     void onYoloRecordFlangePoseRequested();
     void onYoloMergeWorkpieceCloudRequested();
+    void onDepthAlignLoadFolder();
+    void onDepthAlignAddPair();
+    void onDepthAlignRecircle();
+    void onDepthAlignSolveAndAlign();
+    void onDepthAlignShowResult();
+    void onDepthAlignExport();
+    void onDepthAlignPoseSelected(int index);
+    void onDepthAlignParametersChanged();
 
 signals:
     // 标定/YOLO 图像是否可用（用于启用「显示图像/同时显示」）。
@@ -132,6 +152,17 @@ private:
     void setupCalibrationPanel();
     void showCalibrationPanelPage(int pageIndex);
     void setupYoloSegPanel();
+    void setupDepthAlignPanel();
+    void applyDepthAlignParametersFromPanel();
+    void refreshDepthAlignPanel();
+    void showDepthAlignPose(int index);
+    void prepareAndShowDepthAlignPose(int index);
+    void chooseDepthAlignPreview();
+    void rebuildDepthAlignPreview();
+    bool mapAlignPreviewClick(const QPoint& labelPos, cv::Point2f& imagePoint) const;
+    void handleDepthAlignClick(const QPoint& labelPos, bool closePolygon);
+    QString formatDepthAlignExtrinsics() const;
+    QString depthAlignGuideText() const;
     QString resolvePairedDepthPath(const QString& rgbPath) const;
     QStringList collectYoloRgbImagesFromFolder(
         const QString& folderPath,
@@ -215,6 +246,8 @@ private:
     QPointer<QPushButton> calibrationParamsPageButton_;
     QPointer<QPushButton> calibrationOperationPageButton_;
     QPointer<RobotYoloSegPanelWidget> yoloSegPanel_;
+    QPointer<RobotDepthColorAlignPanelWidget> depthAlignPanel_;
+    RobotDepthColorAlignSession depthAlignSession_;
     QPointer<QWidget> centralPlaceholder_;
     QPointer<QWidget> imagePage_;
     QLabel* imageLabel_ = nullptr;
@@ -265,6 +298,14 @@ private:
     bool imagePreviewAvailable_ = false;
     bool calibrationDockActive_ = true;
     bool yoloDockActive_ = false;
+    bool depthAlignDockActive_ = false;
+    bool alignShowResult_ = false;
+    AlignImageView alignImageView_ = AlignImageView::ColorCorners;
+    QImage alignPreviewImage_;
+    cv::Mat alignColorBgr_;
+    cv::Mat alignDepthMm_;
+    cv::Mat alignAlignedDepthMm_;
+    std::vector<cv::Point2f> alignDraftPolygon_;
     bool yoloFusionRunning_ = false;
 
     PreviewMode previewMode_ = PreviewMode::Calibration;

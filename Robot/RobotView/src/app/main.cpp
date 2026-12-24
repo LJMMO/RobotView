@@ -17,7 +17,7 @@ int main(int argc, char *argv[])
     RobotInputEditHelper::installGlobal(&app);
     RobotView window;
     RobotInputEditHelper::installForWidgetTree(&window);
-    window.setWindowState(window.windowState() | Qt::WindowMaximized);
     window.show();
+    window.showMaximized();
     return app.exec();
 }

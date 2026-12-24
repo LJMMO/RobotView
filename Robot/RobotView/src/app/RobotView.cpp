@@ -51,7 +51,6 @@ RobotView::RobotView(QWidget* parent)
     ui.setupUi(this);
     setWindowTitle(tr("RobotView"));
     setDockNestingEnabled(true);
-    setWindowState(Qt::WindowMaximized);
 
     // 运行信息面板由当前文档嵌套窗口底部承载（中间视口下方），不挂在外壳整窗底栏。
     logPanel_ = new RobotLogPanelWidget;

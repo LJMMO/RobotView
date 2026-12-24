@@ -3,6 +3,9 @@
 #include "ui/RobotPoseInputDialog.h"
 #include "ui/RobotYoloDetectionResultDialog.h"
 #include "ui/RobotYoloSegPanelWidget.h"
+#include "ui/RobotDepthColorAlignPanelWidget.h"
+#include "calibration/RobotDepthColorAligner.h"
+#include "io/RobotYoloSettingsStore.h"
 #include "ui/RobotYoloLoadModelDialog.h"
 #include "app/RobotAppPaths.h"
 #include "ui/RobotAppTheme.h"
@@ -18,6 +21,7 @@
 #include "io/RobotJunProject.h"
 
 #include <opencv2/imgproc.hpp>
+#include <opencv2/calib3d.hpp>
 
 #include "events/RobotCommandEvents.h"
 #include "events/RobotDataEvents.h"
@@ -72,6 +76,8 @@
 #include <QTextStream>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <QMouseEvent>
+#include <QListWidget>
 
 #include <QtConcurrent/QtConcurrentRun>
 #include <QFutureWatcher>
@@ -186,6 +192,7 @@ RobotHandEyeModule::RobotHandEyeModule(QWidget* parent)
 {
     setupCalibrationPanel();
     setupYoloSegPanel();
+    setupDepthAlignPanel();
     setupImageCentralPage();
 }
 
@@ -231,6 +238,10 @@ bool RobotHandEyeModule::isImagePreviewAvailable() const
     {
         return !yoloSourceImage_.isNull() || !yoloAnnotatedImage_.isNull() || !yoloDepthSegImage_.isNull();
     }
+    if (previewMode_ == PreviewMode::DepthAlign)
+    {
+        return !alignPreviewImage_.isNull();
+    }
     return !currentDisplayImage_.isNull();
 }
 
@@ -251,7 +262,15 @@ QList<RobotWorkspaceModule::DockSpec> RobotHandEyeModule::docks() const
     yoloSeg.area = Qt::LeftDockWidgetArea;
     yoloSeg.preferredWidth = kYoloSegDockMinimumWidth;
     yoloSeg.tabGroup = QStringLiteral("viewerLeft");
-    return {calibration, yoloSeg};
+
+    DockSpec depthAlign;
+    depthAlign.dockId = QStringLiteral("handeye.depthAlign");
+    depthAlign.title = tr("深度图对齐");
+    depthAlign.widget = depthAlignPanel_;
+    depthAlign.area = Qt::LeftDockWidgetArea;
+    depthAlign.preferredWidth = kYoloSegDockMinimumWidth;
+    depthAlign.tabGroup = QStringLiteral("viewerLeft");
+    return {calibration, yoloSeg, depthAlign};
 }
 
 void RobotHandEyeModule::setDataManager(RobotDataManager* manager)
@@ -451,7 +470,9 @@ bool RobotHandEyeModule::eventFilter(QObject* watched, QEvent* event)
             auto* wheelEvent = static_cast<QWheelEvent*>(event);
             const bool hasPreviewImage = previewMode_ == PreviewMode::YoloSeg
                 ? !yoloSourceImage_.isNull()
-                : !currentDisplayImage_.isNull();
+                : (previewMode_ == PreviewMode::DepthAlign
+                    ? !alignPreviewImage_.isNull()
+                    : !currentDisplayImage_.isNull());
             if ((wheelEvent->modifiers() & Qt::ControlModifier) && hasPreviewImage)
             {
                 const int delta = wheelEvent->angleDelta().y();
@@ -494,6 +515,23 @@ bool RobotHandEyeModule::eventFilter(QObject* watched, QEvent* event)
     if (imagePage_ && watched == imagePage_ && eventType == QEvent::Resize)
     {
         updateImagePreview();
+    }
+
+    if (imageLabel_ && watched == imageLabel_ && previewMode_ == PreviewMode::DepthAlign
+        && alignImageView_ == AlignImageView::DepthPolygon
+        && eventType == QEvent::MouseButtonPress)
+    {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() == Qt::LeftButton)
+        {
+            handleDepthAlignClick(mouseEvent->pos(), false);
+            return true;
+        }
+        if (mouseEvent->button() == Qt::RightButton)
+        {
+            handleDepthAlignClick(mouseEvent->pos(), true);
+            return true;
+        }
     }
     return QWidget::eventFilter(watched, event);
 }
@@ -2486,6 +2524,7 @@ void RobotHandEyeModule::setupImageCentralPage()
             .arg(RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).mutedText,
                  RobotAppTheme::colorsFor(RobotAppTheme::currentTheme()).inputBackground));
     imageLabel_->setText(tr("请加载标定板图像"));
+    imageLabel_->installEventFilter(this);
     imageScroll->setWidget(imageLabel_);
     imageScrollViewport_ = imageScroll->viewport();
     imageScrollViewport_->installEventFilter(this);
@@ -2926,6 +2965,18 @@ void RobotHandEyeModule::updateImagePreview()
             return;
         }
     }
+    else if (previewMode_ == PreviewMode::DepthAlign)
+    {
+        previewImage = alignPreviewImage_;
+        if (previewImage.isNull())
+        {
+            imageLabel_->clear();
+            imageLabel_->setText(tr("请在深度图对齐面板加载姿态组"));
+            imageScroll_->setWidgetResizable(true);
+            notifyImagePreviewAvailabilityChanged();
+            return;
+        }
+    }
     else if (currentDisplayImage_.isNull())
     {
         resetImageZoom();
@@ -3217,6 +3268,16 @@ bool RobotHandEyeModule::loadImageAtIndex(int index)
 
 void RobotHandEyeModule::showPreviousImage()
 {
+    if (depthAlignDockActive_)
+    {
+        const int index = depthAlignSession_.currentIndex();
+        if (index > 0)
+        {
+            prepareAndShowDepthAlignPose(index - 1);
+        }
+        return;
+    }
+
     if (calibrationDockActive_)
     {
         if (imagePaths_.size() <= 1 || currentImageIndex_ <= 0)
@@ -3248,6 +3309,16 @@ void RobotHandEyeModule::showPreviousImage()
 
 void RobotHandEyeModule::showNextImage()
 {
+    if (depthAlignDockActive_)
+    {
+        const int index = depthAlignSession_.currentIndex();
+        if (index >= 0 && index + 1 < static_cast<int>(depthAlignSession_.poses().size()))
+        {
+            prepareAndShowDepthAlignPose(index + 1);
+        }
+        return;
+    }
+
     if (calibrationDockActive_)
     {
         if (imagePaths_.size() <= 1 || currentImageIndex_ < 0 || currentImageIndex_ >= imagePaths_.size() - 1)
@@ -3289,6 +3360,9 @@ void RobotHandEyeModule::setCalibrationDockActive(bool active)
     if (active)
     {
         yoloDockActive_ = false;
+        depthAlignDockActive_ = false;
+        previewMode_ = PreviewMode::Calibration;
+        updateImagePreview();
     }
     updateImageNavigationControls();
 }
@@ -3304,6 +3378,35 @@ void RobotHandEyeModule::setYoloDockActive(bool active)
     if (active)
     {
         calibrationDockActive_ = false;
+        depthAlignDockActive_ = false;
+        previewMode_ = PreviewMode::YoloSeg;
+        updateImagePreview();
+    }
+    updateImageNavigationControls();
+}
+
+void RobotHandEyeModule::setDepthAlignDockActive(bool active)
+{
+    if (depthAlignDockActive_ == active)
+    {
+        return;
+    }
+
+    depthAlignDockActive_ = active;
+    if (active)
+    {
+        calibrationDockActive_ = false;
+        yoloDockActive_ = false;
+        previewMode_ = PreviewMode::DepthAlign;
+        applyDepthAlignParametersFromPanel();
+        if (depthAlignSession_.currentIndex() >= 0)
+        {
+            prepareAndShowDepthAlignPose(depthAlignSession_.currentIndex());
+        }
+        else
+        {
+            updateImagePreview();
+        }
     }
     updateImageNavigationControls();
 }
@@ -3331,6 +3434,15 @@ void RobotHandEyeModule::updateImageNavigationControls()
         showFolderNav = total > 0;
         canGoPrev = total > 1 && yoloCurrentRgbIndex_ > 0;
         canGoNext = total > 1 && yoloCurrentRgbIndex_ >= 0 && yoloCurrentRgbIndex_ < total - 1;
+    }
+    else if (depthAlignDockActive_)
+    {
+        total = static_cast<int>(depthAlignSession_.poses().size());
+        current = depthAlignSession_.currentIndex() >= 0 ? depthAlignSession_.currentIndex() + 1 : 0;
+        showFolderNav = total > 0;
+        canGoPrev = total > 1 && depthAlignSession_.currentIndex() > 0;
+        canGoNext = total > 1 && depthAlignSession_.currentIndex() >= 0
+            && depthAlignSession_.currentIndex() < total - 1;
     }
 
     if (imageIndexLabel_)
@@ -3627,6 +3739,9 @@ void RobotHandEyeModule::saveSettings()
 void RobotHandEyeModule::saveModuleSettings()
 {
     RobotCalibrationSettingsStore::save(collectSettingsFromUi());
+    applyDepthAlignParametersFromPanel();
+    QString alignMessage;
+    depthAlignSession_.saveSettings(alignMessage);
 }
 
 void RobotHandEyeModule::onDockActivated(const QString& dockId, bool active)
@@ -3638,6 +3753,10 @@ void RobotHandEyeModule::onDockActivated(const QString& dockId, bool active)
     else if (dockId == QStringLiteral("handeye.yolo"))
     {
         setYoloDockActive(active);
+    }
+    else if (dockId == QStringLiteral("handeye.depthAlign"))
+    {
+        setDepthAlignDockActive(active);
     }
 }
 
@@ -3788,6 +3907,14 @@ void RobotHandEyeModule::resetProjectData()
     yoloAllDetections_.clear();
     yoloDetectionRemovedFlags_.clear();
     clearYoloMultiFolderState();
+    depthAlignSession_.clear();
+    alignPreviewImage_ = QImage();
+    alignColorBgr_.release();
+    alignDepthMm_.release();
+    alignAlignedDepthMm_.release();
+    alignDraftPolygon_.clear();
+    alignShowResult_ = false;
+    refreshDepthAlignPanel();
 
     syncUiFromSession();
     updateImagePreview();
@@ -3991,6 +4118,13 @@ bool RobotHandEyeModule::saveToProject(RobotJunProjectWriter& writer, QString& e
         return false;
     }
 
+    applyDepthAlignParametersFromPanel();
+    if (!writer.putJson(RobotJun::depthColorAlignEntry(), depthAlignSession_.toJson()))
+    {
+        errorMessage = writer.errorString();
+        return false;
+    }
+
     writer.markSection(RobotJun::calibrationSection());
     return true;
 }
@@ -4154,6 +4288,23 @@ bool RobotHandEyeModule::loadFromProject(RobotJunProjectReader& reader, QString&
         updateYoloPoseBindingSummary();
     }
 
+    bool alignOk = false;
+    const QJsonObject alignRoot = reader.jsonObject(RobotJun::depthColorAlignEntry(), &alignOk);
+    if (alignOk)
+    {
+        QString alignMessage;
+        if (!depthAlignSession_.fromJson(alignRoot, alignMessage))
+        {
+            errorMessage = alignMessage;
+            return false;
+        }
+        refreshDepthAlignPanel();
+        if (depthAlignSession_.currentIndex() >= 0)
+        {
+            prepareAndShowDepthAlignPose(depthAlignSession_.currentIndex());
+        }
+    }
+
     refreshDataManagerState();
     return true;
 }
@@ -4216,4 +4367,540 @@ void RobotHandEyeModule::exportResult()
     stream << "TranslationErrorMm: " << result.translationErrorMm << "\n";
 
     updateStatus(tr("标定结果已导出: %1").arg(filePath));
+}
+
+void RobotHandEyeModule::setupDepthAlignPanel()
+{
+    depthAlignPanel_ = new RobotDepthColorAlignPanelWidget;
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::loadFolderRequested, this, &RobotHandEyeModule::onDepthAlignLoadFolder);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::addPairRequested, this, &RobotHandEyeModule::onDepthAlignAddPair);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::recircleRequested, this, &RobotHandEyeModule::onDepthAlignRecircle);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::solveAndAlignRequested, this, &RobotHandEyeModule::onDepthAlignSolveAndAlign);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::showAlignResultRequested, this, &RobotHandEyeModule::onDepthAlignShowResult);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::exportAlignedRequested, this, &RobotHandEyeModule::onDepthAlignExport);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::poseSelected, this, &RobotHandEyeModule::onDepthAlignPoseSelected);
+    connect(depthAlignPanel_, &RobotDepthColorAlignPanelWidget::parametersChanged, this, &RobotHandEyeModule::onDepthAlignParametersChanged);
+
+    QString message;
+    if (depthAlignSession_.loadSettings(message))
+    {
+        refreshDepthAlignPanel();
+    }
+    else
+    {
+        RobotCameraIntrinsics color = currentCameraIntrinsics();
+        if (qFuzzyCompare(color.fx, 800.0) && qFuzzyCompare(color.cx, 320.0))
+        {
+            RobotYoloUiSettings yoloSettings;
+            if (RobotYoloSettingsStore::load(yoloSettings))
+            {
+                color.fx = yoloSettings.intrinsics.fx;
+                color.fy = yoloSettings.intrinsics.fy;
+                color.cx = yoloSettings.intrinsics.cx;
+                color.cy = yoloSettings.intrinsics.cy;
+            }
+        }
+        depthAlignSession_.setColorIntrinsics(color);
+        depthAlignSession_.setDepthSameAsColor(true);
+        depthAlignSession_.setBoardParams(currentBoardParams());
+        refreshDepthAlignPanel();
+    }
+}
+
+void RobotHandEyeModule::applyDepthAlignParametersFromPanel()
+{
+    if (!depthAlignPanel_)
+    {
+        return;
+    }
+    depthAlignSession_.setColorIntrinsics(depthAlignPanel_->colorIntrinsics());
+    depthAlignSession_.setDepthSameAsColor(depthAlignPanel_->depthSameAsColor());
+    depthAlignSession_.setDepthIntrinsics(depthAlignPanel_->depthIntrinsics());
+    depthAlignSession_.setBoardParams(depthAlignPanel_->boardParams());
+    depthAlignSession_.setDepthMmScale(depthAlignPanel_->depthMmScale());
+}
+
+void RobotHandEyeModule::refreshDepthAlignPanel()
+{
+    if (!depthAlignPanel_)
+    {
+        return;
+    }
+    depthAlignPanel_->setColorIntrinsics(depthAlignSession_.colorIntrinsics());
+    depthAlignPanel_->setDepthIntrinsics(depthAlignSession_.depthIntrinsics(), depthAlignSession_.depthSameAsColor());
+    depthAlignPanel_->setBoardParams(depthAlignSession_.boardParams());
+    depthAlignPanel_->setDepthMmScale(depthAlignSession_.depthMmScale());
+
+    QStringList rows;
+    for (const RobotDepthColorAlignPose& pose : depthAlignSession_.poses())
+    {
+        rows << tr("%1 | %2")
+                    .arg(QFileInfo(pose.colorPath).fileName(), pose.statusText);
+    }
+    depthAlignPanel_->setPoseRows(rows, depthAlignSession_.currentIndex());
+    depthAlignPanel_->setResultText(formatDepthAlignExtrinsics());
+    depthAlignPanel_->setAlignResultVisible(alignShowResult_ && depthAlignSession_.extrinsics().valid);
+}
+
+QString RobotHandEyeModule::formatDepthAlignExtrinsics() const
+{
+    const RobotDepthColorExtrinsics extrinsics = depthAlignSession_.extrinsics();
+    if (!extrinsics.valid)
+    {
+        return tr("尚未求解外参");
+    }
+    return tr("R_CD = [%1 %2 %3; %4 %5 %6; %7 %8 %9]\nt_CD = (%10, %11, %12) mm\nRMS = %13 mm")
+        .arg(extrinsics.rotation(0, 0), 0, 'f', 5)
+        .arg(extrinsics.rotation(0, 1), 0, 'f', 5)
+        .arg(extrinsics.rotation(0, 2), 0, 'f', 5)
+        .arg(extrinsics.rotation(1, 0), 0, 'f', 5)
+        .arg(extrinsics.rotation(1, 1), 0, 'f', 5)
+        .arg(extrinsics.rotation(1, 2), 0, 'f', 5)
+        .arg(extrinsics.rotation(2, 0), 0, 'f', 5)
+        .arg(extrinsics.rotation(2, 1), 0, 'f', 5)
+        .arg(extrinsics.rotation(2, 2), 0, 'f', 5)
+        .arg(extrinsics.translationMm[0], 0, 'f', 3)
+        .arg(extrinsics.translationMm[1], 0, 'f', 3)
+        .arg(extrinsics.translationMm[2], 0, 'f', 3)
+        .arg(extrinsics.rmsMm, 0, 'f', 3);
+}
+
+QString RobotHandEyeModule::depthAlignGuideText() const
+{
+    const int total = static_cast<int>(depthAlignSession_.poses().size());
+    if (total <= 0)
+    {
+        return tr("请先加载成对的彩色图和深度图。");
+    }
+    const int index = depthAlignSession_.currentIndex();
+    if (index < 0)
+    {
+        return tr("请选择一组姿态。");
+    }
+    const RobotDepthColorAlignPose& pose = depthAlignSession_.poses().at(static_cast<size_t>(index));
+    if (!pose.colorPlaneReady)
+    {
+        return pose.statusText.isEmpty()
+            ? tr("当前组未检出角点，请检查标定板参数。")
+            : pose.statusText;
+    }
+    if (!pose.polygonClosed)
+    {
+        return tr("请在深度图上圈选标定板，左键加点，右键闭合。");
+    }
+    if (!pose.depthPlaneReady)
+    {
+        return pose.statusText.isEmpty() ? tr("当前组深度平面尚未拟合。") : pose.statusText;
+    }
+    const int ready = depthAlignSession_.readyPoseCount();
+    if (depthAlignSession_.extrinsics().valid)
+    {
+        return tr("外参已求出。已就绪 %1 / %2 组，可查看对齐结果或导出。").arg(ready).arg(total);
+    }
+    if (ready < 3)
+    {
+        return tr("当前组已就绪。已就绪 %1 / %2 组，求解至少需要 3 组。").arg(ready).arg(total);
+    }
+    return tr("已就绪 %1 / %2 组，可以求解并对齐。").arg(ready).arg(total);
+}
+
+void RobotHandEyeModule::chooseDepthAlignPreview()
+{
+    const int index = depthAlignSession_.currentIndex();
+    if (index < 0)
+    {
+        alignImageView_ = AlignImageView::ColorCorners;
+        return;
+    }
+    const RobotDepthColorAlignPose& pose = depthAlignSession_.poses().at(static_cast<size_t>(index));
+    if (alignShowResult_ && depthAlignSession_.extrinsics().valid && !alignAlignedDepthMm_.empty())
+    {
+        alignImageView_ = AlignImageView::OverlayAfter;
+        return;
+    }
+    if (!pose.colorPlaneReady)
+    {
+        alignImageView_ = AlignImageView::ColorCorners;
+        return;
+    }
+    if (!pose.polygonClosed || !pose.depthPlaneReady)
+    {
+        alignImageView_ = AlignImageView::DepthPolygon;
+        return;
+    }
+    alignImageView_ = AlignImageView::ColorCorners;
+}
+
+void RobotHandEyeModule::showDepthAlignPose(int index)
+{
+    if (!depthAlignSession_.setCurrentIndex(index))
+    {
+        return;
+    }
+    const RobotDepthColorAlignPose& pose = depthAlignSession_.poses().at(static_cast<size_t>(index));
+    QString message;
+    alignColorBgr_.release();
+    alignDepthMm_.release();
+    alignAlignedDepthMm_.release();
+    alignDraftPolygon_ = pose.polygon;
+    if (!depthAlignSession_.loadColorBgr(pose.colorPath, alignColorBgr_, message))
+    {
+        if (depthAlignPanel_)
+        {
+            depthAlignPanel_->setStatusText(message);
+        }
+        alignPreviewImage_ = QImage();
+        previewMode_ = PreviewMode::DepthAlign;
+        updateImagePreview();
+        refreshDepthAlignPanel();
+        return;
+    }
+    depthAlignSession_.loadDepthMillimeters(pose.depthPath, alignDepthMm_, message);
+    previewMode_ = PreviewMode::DepthAlign;
+    if (alignShowResult_ && depthAlignSession_.extrinsics().valid)
+    {
+        QString alignMessage;
+        depthAlignSession_.alignCurrent(alignAlignedDepthMm_, alignMessage);
+    }
+    chooseDepthAlignPreview();
+    rebuildDepthAlignPreview();
+    refreshDepthAlignPanel();
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(depthAlignGuideText());
+    }
+    updateImageNavigationControls();
+}
+
+void RobotHandEyeModule::prepareAndShowDepthAlignPose(int index)
+{
+    if (!depthAlignSession_.setCurrentIndex(index))
+    {
+        return;
+    }
+    QString message;
+    depthAlignSession_.prepareCurrentPose(message);
+    showDepthAlignPose(index);
+    if (depthAlignPanel_ && !message.isEmpty() && !depthAlignSession_.poses().at(static_cast<size_t>(index)).colorPlaneReady)
+    {
+        depthAlignPanel_->setStatusText(message);
+    }
+}
+
+void RobotHandEyeModule::rebuildDepthAlignPreview()
+{
+    cv::Mat preview;
+    if (alignImageView_ == AlignImageView::DepthPolygon)
+    {
+        if (!alignDepthMm_.empty())
+        {
+            preview = RobotDepthPointCloudBuilder::depthToDisplayBgr(alignDepthMm_);
+        }
+        const std::vector<cv::Point2f>& polygon = alignDraftPolygon_;
+        for (size_t i = 0; i < polygon.size(); ++i)
+        {
+            cv::circle(preview, polygon[i], 4, cv::Scalar(0, 255, 255), -1);
+            if (i > 0)
+            {
+                cv::line(preview, polygon[i - 1], polygon[i], cv::Scalar(0, 255, 0), 2);
+            }
+        }
+        const int index = depthAlignSession_.currentIndex();
+        if (index >= 0 && depthAlignSession_.poses().at(static_cast<size_t>(index)).polygonClosed && polygon.size() >= 3)
+        {
+            cv::line(preview, polygon.back(), polygon.front(), cv::Scalar(0, 255, 0), 2);
+        }
+    }
+    else if (alignImageView_ == AlignImageView::OverlayBefore)
+    {
+        preview = RobotDepthColorAligner::renderDepthEdgesOnColor(alignColorBgr_, alignDepthMm_);
+    }
+    else if (alignImageView_ == AlignImageView::OverlayAfter)
+    {
+        preview = RobotDepthColorAligner::renderDepthEdgesOnColor(alignColorBgr_, alignAlignedDepthMm_);
+    }
+    else
+    {
+        preview = alignColorBgr_.clone();
+        const int index = depthAlignSession_.currentIndex();
+        if (index >= 0)
+        {
+            const RobotDepthColorAlignPose& pose = depthAlignSession_.poses().at(static_cast<size_t>(index));
+            if (pose.cornersDetected && !pose.corners.empty())
+            {
+                cv::drawChessboardCorners(
+                    preview,
+                    cv::Size(depthAlignSession_.boardParams().innerCornerCols(), depthAlignSession_.boardParams().innerCornerRows()),
+                    pose.corners,
+                    true);
+            }
+        }
+    }
+
+    alignPreviewImage_ = preview.empty() ? QImage() : RobotColorImageLoader::toQImage(preview);
+    updateImagePreview();
+}
+
+bool RobotHandEyeModule::mapAlignPreviewClick(const QPoint& labelPos, cv::Point2f& imagePoint) const
+{
+    if (!imageLabel_ || alignPreviewImage_.isNull() || imageLabel_->width() <= 0 || imageLabel_->height() <= 0)
+    {
+        return false;
+    }
+    const double x = static_cast<double>(labelPos.x()) * alignPreviewImage_.width() / imageLabel_->width();
+    const double y = static_cast<double>(labelPos.y()) * alignPreviewImage_.height() / imageLabel_->height();
+    if (x < 0.0 || y < 0.0 || x >= alignPreviewImage_.width() || y >= alignPreviewImage_.height())
+    {
+        return false;
+    }
+    imagePoint = cv::Point2f(static_cast<float>(x), static_cast<float>(y));
+    return true;
+}
+
+void RobotHandEyeModule::handleDepthAlignClick(const QPoint& labelPos, bool closePolygon)
+{
+    cv::Point2f imagePoint;
+    if (!mapAlignPreviewClick(labelPos, imagePoint))
+    {
+        return;
+    }
+    if (!closePolygon)
+    {
+        alignDraftPolygon_.push_back(imagePoint);
+    }
+    QString message;
+    depthAlignSession_.setCurrentPolygon(alignDraftPolygon_, closePolygon || alignDraftPolygon_.size() >= 3 && closePolygon, message);
+    if (closePolygon)
+    {
+        depthAlignSession_.setCurrentPolygon(alignDraftPolygon_, true, message);
+    }
+    if (closePolygon)
+    {
+        QString fitMessage;
+        if (!depthAlignSession_.fitCurrentPlanes(fitMessage))
+        {
+            rebuildDepthAlignPreview();
+            refreshDepthAlignPanel();
+            if (depthAlignPanel_)
+            {
+                depthAlignPanel_->setStatusText(fitMessage);
+            }
+            QMessageBox::information(this, tr("圈选板面"), fitMessage);
+            return;
+        }
+        alignShowResult_ = false;
+        chooseDepthAlignPreview();
+    }
+    rebuildDepthAlignPreview();
+    refreshDepthAlignPanel();
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(closePolygon ? depthAlignGuideText() : tr("已添加圈选点，右键闭合。"));
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignLoadFolder()
+{
+    const QString folder = QFileDialog::getExistingDirectory(this, tr("选择姿态文件夹"), depthAlignSession_.folderPath());
+    if (folder.isEmpty())
+    {
+        return;
+    }
+    applyDepthAlignParametersFromPanel();
+    QString message;
+    if (!depthAlignSession_.loadFolder(folder, message))
+    {
+        QMessageBox::warning(this, tr("加载失败"), message);
+        return;
+    }
+    alignShowResult_ = false;
+    prepareAndShowDepthAlignPose(0);
+}
+
+void RobotHandEyeModule::onDepthAlignAddPair()
+{
+    const QString colorPath = QFileDialog::getOpenFileName(this, tr("选择彩色图"), QString(), tr("图像 (*.png *.jpg *.jpeg *.bmp *.tif *.tiff)"));
+    if (colorPath.isEmpty())
+    {
+        return;
+    }
+    QString depthPath = RobotDepthColorAlignSession::pairedDepthPath(colorPath);
+    if (depthPath.isEmpty())
+    {
+        depthPath = QFileDialog::getOpenFileName(this, tr("选择深度图"), QFileInfo(colorPath).absolutePath(), tr("深度图 (*.png *.tif *.tiff *.exr)"));
+    }
+    if (depthPath.isEmpty())
+    {
+        return;
+    }
+    applyDepthAlignParametersFromPanel();
+    QString message;
+    if (!depthAlignSession_.addPose(colorPath, depthPath, message))
+    {
+        QMessageBox::warning(this, tr("添加失败"), message);
+        return;
+    }
+    alignShowResult_ = false;
+    prepareAndShowDepthAlignPose(depthAlignSession_.currentIndex());
+}
+
+void RobotHandEyeModule::onDepthAlignRecircle()
+{
+    if (depthAlignSession_.currentIndex() < 0)
+    {
+        return;
+    }
+    depthAlignSession_.clearCurrentPolygon();
+    alignDraftPolygon_.clear();
+    alignShowResult_ = false;
+    alignImageView_ = AlignImageView::DepthPolygon;
+    rebuildDepthAlignPreview();
+    refreshDepthAlignPanel();
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(tr("请重新圈选当前组标定板，右键闭合。"));
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignSolveAndAlign()
+{
+    applyDepthAlignParametersFromPanel();
+    QString message;
+    const bool ok = depthAlignSession_.solve(message);
+    if (!ok)
+    {
+        refreshDepthAlignPanel();
+        if (depthAlignPanel_)
+        {
+            depthAlignPanel_->setStatusText(message);
+            depthAlignPanel_->setResultText(message);
+        }
+        QMessageBox::information(this, tr("求解并对齐"), message);
+        return;
+    }
+
+    QString alignMessage;
+    if (!depthAlignSession_.alignCurrent(alignAlignedDepthMm_, alignMessage))
+    {
+        refreshDepthAlignPanel();
+        if (depthAlignPanel_)
+        {
+            depthAlignPanel_->setStatusText(alignMessage);
+            depthAlignPanel_->setResultText(formatDepthAlignExtrinsics());
+        }
+        QMessageBox::information(this, tr("求解并对齐"), alignMessage);
+        return;
+    }
+
+    alignShowResult_ = true;
+    chooseDepthAlignPreview();
+    rebuildDepthAlignPreview();
+    refreshDepthAlignPanel();
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(message);
+        depthAlignPanel_->setResultText(formatDepthAlignExtrinsics());
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignShowResult()
+{
+    if (!depthAlignSession_.extrinsics().valid)
+    {
+        alignShowResult_ = false;
+        if (depthAlignPanel_)
+        {
+            depthAlignPanel_->setAlignResultVisible(false);
+            depthAlignPanel_->setStatusText(tr("请先求解并对齐。"));
+        }
+        return;
+    }
+
+    alignShowResult_ = !alignShowResult_;
+    if (alignShowResult_ && alignAlignedDepthMm_.empty())
+    {
+        QString message;
+        if (!depthAlignSession_.alignCurrent(alignAlignedDepthMm_, message))
+        {
+            alignShowResult_ = false;
+            if (depthAlignPanel_)
+            {
+                depthAlignPanel_->setStatusText(message);
+            }
+            QMessageBox::information(this, tr("查看对齐结果"), message);
+            chooseDepthAlignPreview();
+            rebuildDepthAlignPreview();
+            refreshDepthAlignPanel();
+            return;
+        }
+    }
+    chooseDepthAlignPreview();
+    rebuildDepthAlignPreview();
+    refreshDepthAlignPanel();
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(alignShowResult_ ? tr("正在显示对齐后的深度边缘。") : depthAlignGuideText());
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignExport()
+{
+    if (alignAlignedDepthMm_.empty())
+    {
+        QString message;
+        if (!depthAlignSession_.extrinsics().valid || !depthAlignSession_.alignCurrent(alignAlignedDepthMm_, message))
+        {
+            QMessageBox::information(this, tr("导出对齐深度"), message.isEmpty() ? tr("请先求解并对齐。") : message);
+            return;
+        }
+    }
+    if (alignAlignedDepthMm_.empty())
+    {
+        return;
+    }
+    const QString path = QFileDialog::getSaveFileName(this, tr("导出对齐深度"), QString(), tr("TIFF (*.tif *.tiff)"));
+    if (path.isEmpty())
+    {
+        return;
+    }
+    std::vector<uchar> encoded;
+    if (!cv::imencode(".tiff", alignAlignedDepthMm_, encoded))
+    {
+        QMessageBox::warning(this, tr("导出失败"), tr("无法编码对齐深度。"));
+        return;
+    }
+    QFile outFile(path);
+    if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)
+        || outFile.write(reinterpret_cast<const char*>(encoded.data()), static_cast<qint64>(encoded.size()))
+            != static_cast<qint64>(encoded.size()))
+    {
+        QMessageBox::warning(this, tr("导出失败"), tr("无法写入对齐深度。"));
+        return;
+    }
+    if (depthAlignPanel_)
+    {
+        depthAlignPanel_->setStatusText(tr("已导出对齐深度：%1").arg(path));
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignPoseSelected(int index)
+{
+    if (index >= 0)
+    {
+        prepareAndShowDepthAlignPose(index);
+    }
+}
+
+void RobotHandEyeModule::onDepthAlignParametersChanged()
+{
+    applyDepthAlignParametersFromPanel();
+    depthAlignSession_.invalidateObservations();
+    alignShowResult_ = false;
+    alignAlignedDepthMm_.release();
+    if (depthAlignSession_.currentIndex() >= 0)
+    {
+        prepareAndShowDepthAlignPose(depthAlignSession_.currentIndex());
+        return;
+    }
+    refreshDepthAlignPanel();
 }

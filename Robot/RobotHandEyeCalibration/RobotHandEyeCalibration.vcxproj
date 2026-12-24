@@ -139,6 +139,7 @@
   <ItemGroup>
     <QtMoc Include="inc\ui\RobotHandEyeModule.h" />
     <QtMoc Include="inc\ui\RobotYoloSegPanelWidget.h" />
+    <QtMoc Include="inc\ui\RobotDepthColorAlignPanelWidget.h" />
     <QtMoc Include="inc\ui\RobotYoloLoadModelDialog.h" />
     <QtMoc Include="inc\ui\RobotYoloDetectionResultDialog.h" />
     <QtMoc Include="inc\ui\RobotPoseInputDialog.h" />
@@ -149,6 +150,7 @@
     <ClCompile Include="..\RobotBackend\src\RobotDllMain.cpp" />
     <ClCompile Include="src\ui\RobotHandEyeModule.cpp" />
     <ClCompile Include="src\ui\RobotYoloSegPanelWidget.cpp" />
+    <ClCompile Include="src\ui\RobotDepthColorAlignPanelWidget.cpp" />
     <ClCompile Include="src\ui\RobotYoloLoadModelDialog.cpp" />
     <ClCompile Include="src\ui\RobotYoloDetectionResultDialog.cpp" />
     <ClCompile Include="src\ui\RobotPoseInputDialog.cpp" />
